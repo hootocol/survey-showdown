@@ -45,6 +45,24 @@ function cuesFor(events: GameEvent[], from?: GameState) {
 describe('board cues', () => {
   it('stays quiet for the first view the board receives', () => {
     expect(boardCues(null, toBoardView(run(opening)))).toEqual([])
+    // Even if that first view is a game just started: no intro mid-way in.
+    expect(boardCues(null, toBoardView(run([startGame()])))).toEqual([])
+  })
+
+  it('plays the intro when a game starts', () => {
+    expect(cuesFor([startGame()])).toEqual([{ type: Cue.GAME_START }])
+    // Only then: not for the first round, nor for undoing the start.
+    expect(cuesFor([startGame(), startRound()])).toEqual([])
+    const started = toBoardView(run([startGame()]))
+    const setup = toBoardView(run([]))
+    expect(boardCues(started, setup)).toEqual([])
+  })
+
+  it('treats undoing the start of a game as going back', () => {
+    const started = toBoardView(run([startGame()]))
+    const setup = toBoardView(run([]))
+    expect(wentBackwards(started, setup)).toBe(true)
+    expect(wentBackwards(setup, started)).toBe(false)
   })
 
   it('celebrates an answer found during the face-off', () => {

@@ -33,6 +33,7 @@ export const SoundName = {
   TICK: 'tick',
   TIME_UP: 'timeUp',
   FALL: 'fall',
+  INTRO: 'intro',
 } as const
 export type SoundNameId = (typeof SoundName)[keyof typeof SoundName]
 
@@ -45,6 +46,27 @@ export const CROWD_VOICES = 10
 
 /** A short pause so the first sound never starts in the past. */
 const START_DELAY = 0.03
+
+/** A MIDI note number's pitch (Hz): 69 is A 440. */
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
+/** The intro's eighth note (s): about 165 beats a minute. */
+const INTRO_STEP = 0.18
+const STEPS_PER_BAR = 8
+/** The intro's chords, one bar each (an original I–vi–IV–V in D): root as MIDI. */
+const INTRO_BARS = [
+  { root: 62, third: 4 }, // D
+  { root: 59, third: 3 }, // B minor
+  { root: 55, third: 4 }, // G
+  { root: 57, third: 4 }, // A
+]
+/** The lead's arpeggio over a chord, in semitones above the root's octave. */
+const leadPattern = (third: number) => [0, third, 7, 12, 7, 12 + third, 12, 7]
+/** The last bar's lead climbs instead, into the final chord. */
+const LEAD_CLIMB = [0, 4, 7, 12, 16, 19, 22, 24]
+/** Brass stabs fall on these eighths of each bar: 3 + 3 + 2, so it pushes. */
+const STAB_STEPS = new Set([0, 3, 6])
+/** How long the final chord rings (s). */
+const INTRO_FINISH = 1.4
 /** The mix runs hot into the saturator, then the compressor holds it in (user: "bolder"). */
 const MASTER_VOLUME = 1.1
 /** Make-up gain after the compressor: brings its held-down peaks back near full scale. */
@@ -96,10 +118,23 @@ export function createSoundPlayer(
 ): SoundPlayer {
   // Every source started, until it ends, so stop() can cut them all off.
   let scheduled: Scheduled[] = []
+  // The intro tune's sources: anything that happens on the board cuts them off.
+  let music: Scheduled[] = []
+  let musicFrom = 0
+  let composing = false
   // When the last queued sound finishes; the next batch starts after it.
   let busyUntil = 0
   const track = (node: AudioScheduledSourceNode, endAt: number) => {
-    scheduled.push({ node, endAt })
+    ;(composing ? music : scheduled).push({ node, endAt })
+  }
+  const stopAll = (sources: Scheduled[]) => {
+    for (const { node } of sources) {
+      try {
+        node.stop(ctx.currentTime)
+      } catch {
+        // Already stopped: nothing to cut off.
+      }
+    }
   }
 
   // Mix → saturator → compressor → speakers. The compressor clamps quickly so the
@@ -446,7 +481,107 @@ export function createSoundPlayer(
     return 1.4
   }
 
+  /** A short burst of filtered noise: a hi-hat, snare or cymbal. */
+  const hit = (
+    at: number,
+    duration: number,
+    type: BiquadFilterType,
+    freq: number,
+    volume: number,
+  ) => {
+    noise(at, duration)
+      .connect(filter(type, freq))
+      .connect(envelope(at, duration, volume, 0.002))
+      .connect(master)
+  }
+
+  /**
+   * The game's intro: an original, electronic game-show tune. Four bars of synth
+   * brass stabs over a bouncing octave bass, an arpeggiated lead and drums, then
+   * one big chord with a cymbal.
+   */
+  const intro = (at: number) => {
+    composing = true
+    const brass = filter('lowpass', 2400)
+    brass.connect(master)
+    const bassTone = filter('lowpass', 700)
+    bassTone.connect(master)
+    const leadTone = filter('lowpass', 3500)
+    leadTone.connect(master)
+
+    INTRO_BARS.forEach(({ root, third }, bar) => {
+      const last = bar === INTRO_BARS.length - 1
+      const lead = last ? LEAD_CLIMB : leadPattern(third)
+      for (let step = 0; step < STEPS_PER_BAR; step++) {
+        const t = at + (bar * STEPS_PER_BAR + step) * INTRO_STEP
+        const note = { at: t, duration: INTRO_STEP * 0.9 }
+        // Bass: the root, jumping an octave every eighth.
+        tone(
+          {
+            ...note,
+            wave: 'sawtooth',
+            freq: hz(root - (step % 2 === 0 ? 24 : 12)),
+            volume: 0.2,
+            attack: 0.005,
+          },
+          bassTone,
+        )
+        tone(
+          {
+            ...note,
+            wave: 'square',
+            freq: hz(root + 12 + lead[step]),
+            volume: 0.07,
+            attack: 0.005,
+          },
+          leadTone,
+        )
+        if (STAB_STEPS.has(step)) {
+          // Brass: the chord, each note doubled slightly sharp for width.
+          for (const interval of [0, third, 7]) {
+            for (const detune of [1, 1.006]) {
+              tone(
+                {
+                  at: t,
+                  duration: 0.16,
+                  wave: 'sawtooth',
+                  freq: hz(root + interval) * detune,
+                  volume: 0.06,
+                  attack: 0.008,
+                },
+                brass,
+              )
+            }
+          }
+        }
+        // Drums: a kick on every beat, snare on 2 and 4, hi-hats between.
+        if (step % 2 === 0) thump(t, 130, 0.4)
+        if (step % 4 === 2) hit(t, 0.12, 'bandpass', 1800, 0.35)
+        if (step % 2 === 1) hit(t, 0.04, 'highpass', 7000, 0.15)
+      }
+    })
+
+    // The finish: a big D major chord, the bass an octave lower, and a cymbal.
+    const end = at + INTRO_BARS.length * STEPS_PER_BAR * INTRO_STEP
+    const held = { at: end, duration: INTRO_FINISH, attack: 0.01 }
+    for (const midi of [62, 66, 69, 74]) {
+      for (const detune of [1, 1.006]) {
+        tone(
+          { ...held, wave: 'sawtooth', freq: hz(midi) * detune, volume: 0.07 },
+          brass,
+        )
+      }
+    }
+    tone({ ...held, wave: 'square', freq: hz(86), volume: 0.06 }, leadTone)
+    tone({ ...held, wave: 'sawtooth', freq: hz(38), volume: 0.25 }, bassTone)
+    thump(end, 130, 0.55)
+    hit(end, INTRO_FINISH, 'highpass', 5000, 0.3)
+    composing = false
+    return end + INTRO_FINISH - at
+  }
+
   const sounds: Record<SoundNameId, (at: number) => number> = {
+    [SoundName.INTRO]: intro,
     [SoundName.FLIP]: flip,
     [SoundName.CHIME]: chime,
     [SoundName.BUZZ]: buzz,
@@ -461,6 +596,7 @@ export function createSoundPlayer(
   }
 
   const SEQUENCES: Record<BoardCue['type'], SoundNameId[]> = {
+    [Cue.GAME_START]: [SoundName.INTRO],
     [Cue.CORRECT]: [SoundName.FLIP, SoundName.CHIME],
     [Cue.SHOW]: [SoundName.FLIP],
     [Cue.STRIKE]: [SoundName.BUZZ, SoundName.GROAN],
@@ -479,9 +615,16 @@ export function createSoundPlayer(
     play(cues) {
       const now = ctx.currentTime
       scheduled = scheduled.filter((s) => s.endAt > now)
+      // Anything new on the board cuts the intro short, rather than waiting for it.
+      if (music.some((s) => s.endAt > now)) {
+        stopAll(music)
+        busyUntil = Math.min(busyUntil, musicFrom)
+      }
+      music = []
       let at = Math.max(now + START_DELAY, busyUntil)
       for (const cue of cues) {
         for (const name of SEQUENCES[cue.type]) {
+          if (name === SoundName.INTRO) musicFrom = at
           onSound(name, at)
           at += sounds[name](at)
         }
@@ -489,14 +632,10 @@ export function createSoundPlayer(
       busyUntil = at
     },
     stop() {
-      for (const { node } of scheduled) {
-        try {
-          node.stop(ctx.currentTime)
-        } catch {
-          // Already stopped: nothing to cut off.
-        }
-      }
+      stopAll(scheduled)
+      stopAll(music)
       scheduled = []
+      music = []
       busyUntil = 0
     },
   }

@@ -83,10 +83,40 @@ describe('sound player', () => {
     Cue.TRY_AGAIN,
     Cue.TIME_UP,
     Cue.BONUS_MISS,
+    Cue.GAME_START,
   ] as const)('gives %s a bass layer for punch', (type) => {
     const { started } = played([{ type, marks: 1 } as BoardCue])
     const bass = started.filter((s) => s.freq !== undefined && s.freq < 130)
     expect(bass.length).toBeGreaterThan(0)
+  })
+
+  it('opens the game with an intro tune: bars of music with a big finish', () => {
+    const { log, started } = played([{ type: Cue.GAME_START }])
+    expect(log.map((s) => s.name)).toEqual([SoundName.INTRO])
+    const end = Math.max(...started.map((s) => s.at))
+    const length = end - log[0].at
+    expect(length).toBeGreaterThan(5)
+    expect(length).toBeLessThan(9)
+    // Music, not one hit: many notes at many pitches, on a steady beat.
+    expect(new Set(started.map((s) => s.freq)).size).toBeGreaterThan(12)
+    expect(new Set(started.map((s) => s.at)).size).toBeGreaterThan(24)
+    // Electronic: synth waves carry it.
+    const waves = new Set(started.map((s) => s.wave))
+    expect(waves.has('sawtooth') && waves.has('square')).toBe(true)
+  })
+
+  it('cuts the intro short for anything that happens on the board', () => {
+    const { ctx, started, stopsAt } = fakeContext()
+    const log: { name: string; at: number }[] = []
+    const player = createSoundPlayer(ctx, (name, at) => log.push({ name, at }))
+    player.play([{ type: Cue.GAME_START }])
+    const intro = [...started]
+    player.play([{ type: Cue.CORRECT }])
+    const flip = log.find((s) => s.name === SoundName.FLIP)!
+    // Straight away, not after the tune...
+    expect(flip.at).toBeLessThan(log[0].at + 0.5)
+    // ...and the tune stops, rather than playing under it.
+    for (const s of intro) expect(stopsAt(s)).toBeLessThanOrEqual(flip.at)
   })
 
   it('queues a new batch after the sounds still playing', () => {

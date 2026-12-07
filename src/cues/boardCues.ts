@@ -1,8 +1,10 @@
 import type { BoardView, BonusView } from '../engine/boardView'
-import { BonusPhase, RoundPhase } from '../engine/types'
+import { BonusPhase, GamePhase, RoundPhase } from '../engine/types'
 
 /** Moments on the board that get a sound and/or an on-screen effect. */
 export const Cue = {
+  /** A game has just started: the intro tune. */
+  GAME_START: 'gameStart',
   /** A played answer was found: chime and flip. */
   CORRECT: 'correct',
   /** An answer turned over after the round, for show: flip only. */
@@ -48,6 +50,9 @@ const revealedRanks = (view: BoardView) =>
  * same round with anything taken back. Starting the next round is not going back.
  */
 export function wentBackwards(prev: BoardView, next: BoardView): boolean {
+  if (next.gamePhase === GamePhase.NOT_STARTED) {
+    return prev.gamePhase !== GamePhase.NOT_STARTED
+  }
   if (prev.bonus || next.bonus) {
     if (!next.bonus) return true
     if (!prev.bonus) return false
@@ -67,12 +72,19 @@ export function wentBackwards(prev: BoardView, next: BoardView): boolean {
 
 /**
  * What just happened on the board, worked out from the view before and after one
- * change. Silent for the first view a board window receives, for a change of
+ * change. The intro plays when a game starts. Silent for the first view a board window receives, for a change of
  * round (either way: two different rounds' boards can't be compared), and for an
  * undo.
  */
 export function boardCues(prev: BoardView | null, next: BoardView): BoardCue[] {
-  if (!prev || prev.roundNumber === null) return []
+  if (!prev) return []
+  if (
+    prev.gamePhase === GamePhase.NOT_STARTED &&
+    next.gamePhase === GamePhase.IN_PROGRESS
+  ) {
+    return [{ type: Cue.GAME_START }]
+  }
+  if (prev.roundNumber === null) return []
   if (prev.bonus || next.bonus) {
     if (!prev.bonus || !next.bonus || wentBackwards(prev, next)) return []
     return bonusCues(prev.bonus, next.bonus)

@@ -54,6 +54,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D22 | **Bonus answers show as they're given; points wait** (user, 2026-12-07)       | Each answer's words appear on the board the moment the host records it (for one not on the survey, what the host typed in "What they said", or nothing). After the clock, **Reveal** turns over the points one answer at a time. Player 1's answers and points stay up after their last reveal; the host clicks **Hide player 1's answers** before player 2 comes back. Replaces the earlier words-then-points reveal.                                                                                |
 | D23 | **Bold, forceful sounds** (user, 2026-12-07)                                  | Every sound is louder and carries a low-end layer (a diving "thump" or a sub-bass note) for weight, except the clock tick and the points chime. The mix runs hot through a soft saturator (grit), a fast compressor, then make-up gain: peaks sit near 0.9 of full scale, never clipping; 10–24 dB louder than before.                                                                                                                                                                                |
 | D24 | **Fast money shows what the player actually said** (user, 2026-12-07)         | The host types the player's words in **What they said**, then clicks the survey answer they match (or **Not on the survey**); the board shows those words, scored by the matched answer. Nothing typed: the survey's words. The words box and **Not on the survey** sit above the answer list. Ultimately the AI makes the match from what was said (§7.1); the host can still override.                                                                                                              |
+| D25 | **An intro tune when a game starts** (user, 2026-12-07)                       | About 7 s of electronic game-show music: synth brass stabs, an arpeggiated lead, an octave-bouncing bass and drums over an original I–vi–IV–V in D, ending on one big chord. The user asked for something resembling the show's theme, "just different enough": declined, a deliberate near-copy of a copyrighted melody is still a copy (§9). It is original, in the same spirit. Anything on the board cuts it short, so play never waits for it.                                                   |
 
 ---
 
@@ -446,6 +447,7 @@ Original direction (as first planned):
   "oooo", clock tick (last 5 s), time-up horn, quick low "dn-dn" buzzer for a repeated
   answer (D21), falling notes for a missed goal, victory when the goal is reached.
   All bold and forceful: loud, with bass weight, through saturation and compression (D23).
+  An original intro tune plays as a game starts (D25); the next board event cuts it off.
 
 ---
 
