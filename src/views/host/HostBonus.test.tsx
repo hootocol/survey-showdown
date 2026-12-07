@@ -24,7 +24,7 @@ async function smithsWinTheGame(
   await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
   await user.clear(screen.getByLabelText('Family 2 name'))
   await user.type(screen.getByLabelText('Family 2 name'), 'Joneses')
-  await user.selectOptions(screen.getByLabelText('Survey pack'), 'General Fun')
+  await user.selectOptions(screen.getByLabelText('Question set'), 'General Fun')
   await user.clear(screen.getByLabelText('Points to win'))
   await user.type(screen.getByLabelText('Points to win'), '20')
   await user.click(button('Start game'))

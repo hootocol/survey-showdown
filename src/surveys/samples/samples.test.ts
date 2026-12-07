@@ -1,6 +1,7 @@
 import { BONUS_QUESTIONS } from '../../engine/types'
 import { MAX_ANSWERS, MIN_ANSWERS } from '../types'
 import { describe, expect, it } from 'vitest'
+import { packProblems, questionProblems } from '../validation'
 import { SAMPLE_PACKS } from './index'
 
 describe('sample survey packs', () => {
@@ -22,6 +23,13 @@ describe('sample survey packs', () => {
 
   for (const pack of SAMPLE_PACKS) {
     describe(pack.title, () => {
+      it('passes every check the editor makes', () => {
+        expect(packProblems(pack)).toEqual([])
+        for (const q of [...pack.questions, ...(pack.bonusQuestions ?? [])]) {
+          expect(questionProblems(q)).toEqual([])
+        }
+      })
+
       it('has at least six questions', () => {
         expect(pack.questions.length).toBeGreaterThanOrEqual(6)
       })

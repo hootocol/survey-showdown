@@ -3,14 +3,33 @@ import type { FormEvent } from 'react'
 import type { GameConfig } from '../../engine/types'
 import { DEFAULT_CONFIG } from '../../engine/types'
 import { SAMPLE_PACKS } from '../../surveys/samples'
+import type { SurveyPack } from '../../surveys/types'
+import {
+  MIN_PLAYABLE_QUESTIONS,
+  packTitle,
+  playablePack,
+} from '../../surveys/validation'
 
 interface GameSetupProps {
-  packId: string
+  /** The sets you made or imported, listed after the samples. */
+  ownPacks: SurveyPack[]
+  /** The chosen set. Only its complete questions are played. */
+  pack: SurveyPack
   onPackChange: (packId: string) => void
-  /** Questions in the chosen pack: the rounds plus one sudden-death round must fit. */
-  questionCount: number
   onStart: (config: GameConfig) => void
   error: string | null
+}
+
+const playableCount = (pack: SurveyPack) => playablePack(pack).questions.length
+
+function PackOption({ pack }: { pack: SurveyPack }) {
+  const ready = playableCount(pack) >= MIN_PLAYABLE_QUESTIONS
+  return (
+    <option value={pack.id}>
+      {packTitle(pack)}
+      {ready ? '' : ' (not ready)'}
+    </option>
+  )
 }
 
 const TARGET_HELP = 'Points to win must be a number above zero'
@@ -33,12 +52,14 @@ function parseMultipliers(text: string): number[] | null {
 }
 
 export function GameSetup({
-  packId,
-  questionCount,
+  ownPacks,
+  pack,
   onPackChange,
   onStart,
   error,
 }: GameSetupProps) {
+  // The rounds plus one sudden-death round must fit in the set's complete questions.
+  const questionCount = playableCount(pack)
   const [familyA, setFamilyA] = useState(DEFAULT_CONFIG.teamNames.A)
   const [familyB, setFamilyB] = useState(DEFAULT_CONFIG.teamNames.B)
   const [targetScore, setTargetScore] = useState(
@@ -79,9 +100,15 @@ export function GameSetup({
       setFormError(BONUS_HELP)
       return
     }
+    if (questionCount < MIN_PLAYABLE_QUESTIONS) {
+      setFormError(
+        `"${packTitle(pack)}" needs at least ${MIN_PLAYABLE_QUESTIONS} complete questions. Finish it under Question sets.`,
+      )
+      return
+    }
     if (parsed.length >= questionCount) {
       setFormError(
-        `This survey pack has ${questionCount} questions, so use at most ${questionCount - 1} rounds (one is kept for a sudden-death tie-break).`,
+        `This question set has ${questionCount} complete questions, so use at most ${questionCount - 1} rounds (one is kept for a sudden-death tie-break).`,
       )
       return
     }
@@ -115,13 +142,23 @@ export function GameSetup({
           <input value={familyB} onChange={(e) => setFamilyB(e.target.value)} />
         </label>
         <label>
-          Survey pack
-          <select value={packId} onChange={(e) => onPackChange(e.target.value)}>
-            {SAMPLE_PACKS.map((pack) => (
-              <option key={pack.id} value={pack.id}>
-                {pack.title}
-              </option>
-            ))}
+          Question set
+          <select
+            value={pack.id}
+            onChange={(e) => onPackChange(e.target.value)}
+          >
+            <optgroup label="Samples">
+              {SAMPLE_PACKS.map((p) => (
+                <PackOption key={p.id} pack={p} />
+              ))}
+            </optgroup>
+            {ownPacks.length > 0 && (
+              <optgroup label="Your sets">
+                {ownPacks.map((p) => (
+                  <PackOption key={p.id} pack={p} />
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
         <label>

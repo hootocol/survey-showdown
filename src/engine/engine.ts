@@ -1,4 +1,5 @@
-import type { SurveyQuestion } from '../surveys/types'
+import type { SurveyPack, SurveyQuestion } from '../surveys/types'
+import { readPack } from '../surveys/packFile'
 import * as bonusRules from './bonus'
 import { assertPlayableQuestion } from './questionRules'
 import type {
@@ -72,6 +73,7 @@ export const initialGameState: GameState = {
   completedRounds: [],
   winner: null,
   bonus: null,
+  pack: null,
 }
 
 export function otherTeam(team: TeamId): TeamId {
@@ -85,7 +87,7 @@ export function otherTeam(team: TeamId): TeamId {
 export function applyEvent(state: GameState, event: GameEvent): GameState {
   switch (event.type) {
     case GameEventType.START_GAME:
-      return startGame(state, event.config)
+      return startGame(state, event.config, event.pack)
     case GameEventType.START_ROUND:
       return startRound(state, event.question)
     case GameEventType.REVEAL:
@@ -129,7 +131,11 @@ export function canApply(state: GameState, event: GameEvent): boolean {
   }
 }
 
-function startGame(state: GameState, config: GameConfig): GameState {
+function startGame(
+  state: GameState,
+  config: GameConfig,
+  pack: SurveyPack | undefined,
+): GameState {
   if (state.phase !== GamePhase.NOT_STARTED)
     throw new GameRuleError('The game has already started')
   // Games saved before the bonus round existed have no bonus settings.
@@ -144,7 +150,16 @@ function startGame(state: GameState, config: GameConfig): GameState {
       : config
   ) as GameConfig
   assertValidConfig(full)
-  return { ...initialGameState, phase: GamePhase.IN_PROGRESS, config: full }
+  // Games saved before the set was kept with the game have none.
+  if (pack !== undefined && readPack(pack) === null) {
+    throw new GameRuleError('The question set is unreadable')
+  }
+  return {
+    ...initialGameState,
+    phase: GamePhase.IN_PROGRESS,
+    config: full,
+    pack: pack ?? null,
+  }
 }
 
 function assertValidConfig(config: GameConfig | undefined): void {

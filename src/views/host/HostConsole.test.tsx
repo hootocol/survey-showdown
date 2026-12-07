@@ -10,7 +10,17 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { BoardSnapshot } from '../../sync/boardSync'
 import { createBoardSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
+import { blankPack, saveLibrary } from '../../surveys/library'
+import { buildQuestion } from '../../surveys/samples/build'
 import { HostConsole } from './HostConsole'
+
+const fruitQuestion = (id: string, text: string) =>
+  buildQuestion(id, text, [
+    ['Apple', 40],
+    ['Cherry', 30],
+    ['Strawberry', 20],
+    ['Plum', 5],
+  ])
 
 async function startSmithsVsJoneses() {
   return (await startSmithsVsJonesesWithUnmount()).user
@@ -23,7 +33,7 @@ async function startSmithsVsJonesesWithUnmount() {
   await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
   await user.clear(screen.getByLabelText('Family 2 name'))
   await user.type(screen.getByLabelText('Family 2 name'), 'Joneses')
-  await user.selectOptions(screen.getByLabelText('Survey pack'), 'General Fun')
+  await user.selectOptions(screen.getByLabelText('Question set'), 'General Fun')
   await user.click(screen.getByRole('button', { name: 'Start game' }))
   return { user, unmount }
 }
@@ -193,6 +203,83 @@ describe('host console', () => {
       screen.queryByRole('button', { name: 'Yes, end this game' }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: 'New game' })).toBeEnabled()
+  })
+
+  it('plays a set of your own from the library', async () => {
+    const pack = {
+      ...blankPack('2026-12-07T00:00:00Z'),
+      title: 'Fruit',
+      questions: [
+        fruitQuestion('f1', 'Name a red fruit'),
+        fruitQuestion('f2', 'Name a green fruit'),
+      ],
+    }
+    saveLibrary(localStorage, [pack])
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.selectOptions(screen.getByLabelText('Question set'), 'Fruit')
+    await user.clear(screen.getByLabelText('Round multipliers'))
+    await user.type(screen.getByLabelText('Round multipliers'), '1')
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(
+      screen.getByRole('heading', { name: 'Name a red fruit' }),
+    ).toBeInTheDocument()
+  })
+
+  it("won't start a set that isn't ready, and says why", async () => {
+    saveLibrary(localStorage, [
+      { ...blankPack('2026-12-07T00:00:00Z'), title: 'Empty' },
+    ])
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.selectOptions(
+      screen.getByLabelText('Question set'),
+      'Empty (not ready)',
+    )
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '"Empty" needs at least 2 complete questions. Finish it under Question sets.',
+    )
+  })
+
+  it('keeps playing the set the game started with, even if another is picked during an undo', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.selectOptions(
+      screen.getByLabelText('Question set'),
+      'Holiday Party',
+    )
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(
+      screen.getByRole('heading', {
+        name: 'Name something you might find in a junk drawer',
+      }),
+    ).toBeInTheDocument()
+    // Rounds after this one still come from the game's own set.
+    await user.click(answerButton(/answer 1: batteries/i))
+    await user.click(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Play' }))
+    for (let i = 0; i < 4; i++) {
+      await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    }
+    await user.click(screen.getByRole('button', { name: 'Next round' }))
+    expect(
+      screen.getByRole('heading', {
+        name: 'Name a reason you might be late for work',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('links to the question set library', () => {
+    render(<HostConsole />)
+    expect(screen.getByRole('link', { name: 'Question sets' })).toHaveAttribute(
+      'href',
+      '#/library',
+    )
   })
 
   it('refuses more rounds than the pack has questions', async () => {

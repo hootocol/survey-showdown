@@ -3,6 +3,9 @@ export const STORAGE_KEYS = {
   GAME_HISTORY: 'survey-showdown:game-history',
   THEME: 'survey-showdown:theme',
   SURVEY_PACK: 'survey-showdown:survey-pack',
+  SURVEY_LIBRARY: 'survey-showdown:survey-library',
+  /** What the library held when some of it couldn't be read, kept for recovery. */
+  SURVEY_LIBRARY_BACKUP: 'survey-showdown:survey-library-backup',
 } as const
 
 /** Reads a saved choice, falling back when nothing (or something invalid) is saved. */

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 export const Route = {
   HOST: 'host',
   BOARD: 'board',
+  LIBRARY: 'library',
 } as const
 export type RouteId = (typeof Route)[keyof typeof Route]
 

@@ -1,4 +1,4 @@
-import type { SurveyQuestion } from '../surveys/types'
+import type { SurveyPack, SurveyQuestion } from '../surveys/types'
 
 export const Team = { A: 'A', B: 'B' } as const
 export type TeamId = (typeof Team)[keyof typeof Team]
@@ -157,6 +157,11 @@ export interface GameState {
   winner: TeamId | null
   /** The bonus round, once the winners start it. */
   bonus: BonusState | null
+  /**
+   * The question set this game plays, copied in when it started, so editing or
+   * switching sets can't change a game under way. Null in older saves.
+   */
+  pack: SurveyPack | null
 }
 
 export const GameEventType = {
@@ -176,7 +181,12 @@ export const GameEventType = {
 } as const
 
 export type GameEvent =
-  | { type: typeof GameEventType.START_GAME; config: GameConfig }
+  | {
+      type: typeof GameEventType.START_GAME
+      config: GameConfig
+      /** The question set to play (optional: older saves have none). */
+      pack?: SurveyPack
+    }
   | { type: typeof GameEventType.START_ROUND; question: SurveyQuestion }
   | { type: typeof GameEventType.REVEAL; answerId: string }
   | { type: typeof GameEventType.STRIKE }

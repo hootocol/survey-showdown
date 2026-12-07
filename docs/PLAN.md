@@ -7,10 +7,11 @@
 
 Last updated: 2026-12-07
 
-**Status:** Phases 0, 1, 3, 4 and 5 done — a full game, including the bonus round,
-plays on the TV with sound, both themes, undo/redo and saved games. Not built yet:
-the survey library and editor (Phase 2; two original sample packs ship meanwhile),
-mic + matching (Phase 6) and Claude (Phase 7). Next up: Phase 2.
+**Status:** Phases 0–5 done — a full game, including the bonus round, plays on the
+TV with sound, both themes, undo/redo and saved games, from the sample sets or your
+own (question set library with editor and import/export). Not built yet: Claude
+(Phase 7) and mic + matching (Phase 6). Next up: Phase 7, then Phase 6 (user,
+2026-12-07: library, then AI, then the mic).
 
 ---
 
@@ -42,7 +43,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D11 | **Undo is built into the game engine** (event log), not bolted on             | Any number of steps back, plus redo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | D12 | **Two windows: Host Console + Game Board**, synced via `BroadcastChannel`     | Works with HDMI as an extended display (board window full-screen on the TV) or by casting just the board tab.                                                                                                                                                                                                                                                                                                                                                                                         |
 | D13 | **AI-generated surveys are labeled as AI-generated**                          | Point values are Claude's estimates, not real 100-person polls. All values editable before play.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| D14 | **Hash-based routing** (`#/host`, `#/board`, `#/surveys`, `#/settings`)       | GitHub Pages has no SPA fallback; hash routes avoid 404s on refresh.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| D14 | **Hash-based routing** (`#/host`, `#/board`, `#/library`, `#/settings`)       | GitHub Pages has no SPA fallback; hash routes avoid 404s on refresh.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | D15 | **Themes: "Classic" (year-round, default) and "Holiday" (switchable)**        | Holiday = an original CSS/SVG stage built from the user's reference image (2026-12-07): neon side panels with holly / snowflake / gift icons, red-green-blue bulb rows, garland with gold star and red bow, presents and ornaments, reflective red floor. The reference image itself is **not** used or committed (it shows the TV show's name, and its rights are unknown); our centre marquee says **SURVEY SHOWDOWN**. Theme is a host setting, saved in the browser and sent to the board window. |
 | D16 | **A board holds 4 to 10 answers** (user, 2026-12-07)                          | Replaces the earlier 3–8. The engine refuses a round outside 4–10; the board lays out 8 slots (two columns of 4) for up to 8 answers and 10 slots (two columns of 5) for 9–10. A sudden-death board shows its single tile in the 4-slot column.                                                                                                                                                                                                                                                       |
 | D17 | **A wrong answer plays the crowd's "oooo"** (user, 2026-12-07)                | Original Web Audio synthesis of a disappointed crowd, played right after the strike buzz on every wrong answer: main-round strikes, face-off misses and a failed steal. Not a recording.                                                                                                                                                                                                                                                                                                              |
@@ -250,16 +251,18 @@ src/
   sound/         # Web Audio synth (sounds.ts), useSound, fakeAudioContext (tests)
   sync/          # BroadcastChannel host/board bridge + hooks
   settings/      # theme + persisted choices
-  surveys/       # survey types (MIN/MAX_ANSWERS), samples/ (two original packs)
+  surveys/       # survey types, validation (editor checks, playablePack), packFile
+                 #   (import/export, reading stored sets), library storage +
+                 #   useLibrary, samples/ (two original packs)
   storage.ts     # localStorage keys
   views/
     host/        # Host Console: setup, game controls, bonus round, undo shortcuts
     board/       # Game Board (TV): stage, panel, tiles, bonus board, marquee, decor
+    library/     # Question sets (#/library): list, set editor, question editor
 ```
 
-Still to come: `surveys/` validation + import/export and `views/surveys/` (library,
-editor, AI generate) in Phase 2/7; `matching/`, `speech/` in Phase 6; `ai/` (Anthropic
-client, key storage) and `views/settings/` in Phase 7.
+Still to come: `ai/` (Anthropic client, key storage), `views/settings/` and AI generate
+in the library (Phase 7); `matching/`, `speech/` in Phase 6.
 
 ---
 
@@ -304,7 +307,13 @@ Validation rules:
 
 Storage & sharing:
 
-- Survey packs live in browser storage; **Import/Export as JSON** files.
+- Your sets live in browser storage (`survey-showdown:survey-library`); **Import/Export
+  as JSON** files (`*.survey.json`, max 1 MB). An imported set gets all-new ids. A stored
+  set that can't be read is skipped, after the stored text is copied to a backup key.
+- A set is played as it was when the game started: the START_GAME event carries a copy
+  (`GameState.pack`), so editing or switching sets can't change a game under way.
+- Unfinished questions are left out of play; a set needs 2 complete questions to start.
+  A missing title or 1–4 bonus questions are notes, not blockers.
 - A few **original** sample packs ship in `src/surveys/samples/` (written by us / AI —
   never copied from the TV show). Each mixes board sizes from 4 to 10 answers, with at
   least three big boards (8+), so games don't all look alike (user, 2026-12-07).
@@ -463,15 +472,17 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 
 ### Phase 2 — Surveys
 
-- [ ] Types + validation (4–10 answers per question, D16 — the engine already refuses
-      rounds outside it)
-- [ ] Survey library: a list of question sets (create, rename, edit, delete, duplicate;
-      remove individual questions) — also the home for AI-generated sets (D18)
-- [ ] Editor (header, questions, answers, points, aliases) with validation feedback
-- [ ] Import / export JSON
-- [ ] Save the chosen survey pack with the game (today the pack is a separate setting:
-      undo back to setup, switch pack, redo, and later rounds come from the new pack).
-      Found in the Phase 3 review; belongs with the survey library's storage.
+- [x] Types + validation (4–10 answers per question, D16 — the engine already refuses
+      rounds outside it) — `src/surveys/validation.ts`
+- [x] Survey library: a list of question sets (create, rename, edit, delete, duplicate;
+      remove individual questions) — also the home for AI-generated sets (D18).
+      `#/library`, linked from the host bar as "Question sets"
+- [x] Editor (header, questions, answers, points, aliases) with validation feedback
+- [x] Import / export JSON
+- [x] Save the chosen survey pack with the game (START_GAME carries it)
+- [ ] Follow-up (from the Phase 2 review): keyboard focus after editor buttons that
+      remove what had focus (Delete confirm, Done, Remove question/answer); an undo or
+      confirm for Remove question
 - [x] Original sample packs (2–3 packs) — a General pack and a Holiday pack land in
       Phase 3 so a game can be played; more later
 

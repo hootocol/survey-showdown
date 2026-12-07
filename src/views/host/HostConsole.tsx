@@ -16,11 +16,9 @@ import {
 } from '../../settings/theme'
 import { usePersistentChoice } from '../../settings/usePersistentChoice'
 import { STORAGE_KEYS } from '../../storage'
-import {
-  findSamplePack,
-  isSamplePackId,
-  SAMPLE_PACKS,
-} from '../../surveys/samples'
+import { SAMPLE_PACKS } from '../../surveys/samples'
+import { useLibrary } from '../../surveys/useLibrary'
+import { playablePack } from '../../surveys/validation'
 import { useHostSync } from '../../sync/useSync'
 import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
@@ -30,6 +28,8 @@ import './host.css'
 
 const BOARD_WINDOW_NAME = 'survey-showdown-board'
 
+const isString = (value: unknown): value is string => typeof value === 'string'
+
 export function HostConsole() {
   const game = useGame(localStorage)
   const [theme, setTheme] = usePersistentChoice<ThemeId>(
@@ -38,10 +38,11 @@ export function HostConsole() {
     isTheme,
     DEFAULT_THEME,
   )
+  const library = useLibrary(localStorage)
   const [packId, setPackId] = usePersistentChoice<string>(
     localStorage,
     STORAGE_KEYS.SURVEY_PACK,
-    isSamplePackId,
+    isString,
     SAMPLE_PACKS[0].id,
   )
   // The game the "end this game?" question was asked about. Any later change
@@ -52,8 +53,12 @@ export function HostConsole() {
   const cancelRef = useRef<HTMLButtonElement>(null)
   const newGameRef = useRef<HTMLButtonElement>(null)
   const returnFocusToNewGame = useRef(false)
-  const pack = findSamplePack(packId)
+  // The chosen set (a deleted one falls back to the first sample).
+  const chosen =
+    library.allPacks.find((p) => p.id === packId) ?? SAMPLE_PACKS[0]
   const { state } = game
+  // A game plays the copy of the set it started with; older saves have none.
+  const pack = state.pack ?? playablePack(chosen)
 
   useEffect(() => {
     if (confirmingNewGame) {
@@ -72,8 +77,14 @@ export function HostConsole() {
   useUndoShortcuts(game.undo, game.redo)
 
   const startGame = (config: GameConfig) => {
-    if (!game.dispatch({ type: GameEventType.START_GAME, config })) return
-    const first = nextQuestion(pack, state)
+    const gamePack = playablePack(chosen)
+    const started = game.dispatch({
+      type: GameEventType.START_GAME,
+      config,
+      pack: gamePack,
+    })
+    if (!started) return
+    const first = nextQuestion(gamePack, state)
     if (first)
       game.dispatch({ type: GameEventType.START_ROUND, question: first })
   }
@@ -104,6 +115,9 @@ export function HostConsole() {
             ))}
           </select>
         </label>
+        <a className="button" href={routeHref(Route.LIBRARY)}>
+          Question sets
+        </a>
         <button type="button" className="button" onClick={openBoard}>
           Open board window
         </button>
@@ -167,11 +181,11 @@ export function HostConsole() {
       <main className="host__main">
         {notStarted ? (
           <GameSetup
-            packId={packId}
-            questionCount={pack.questions.length}
-            onPackChange={(id) => isSamplePackId(id) && setPackId(id)}
+            ownPacks={library.packs}
+            pack={chosen}
+            onPackChange={setPackId}
             onStart={startGame}
-            error={game.error}
+            error={game.error ?? library.error}
           />
         ) : (
           <>

@@ -1,0 +1,137 @@
+.library a.button {
+  text-decoration: none;
+}
+
+.library__section {
+  margin-top: 1.75rem;
+}
+.library__section h2,
+.library__section h3 {
+  margin: 0 0 0.5rem;
+}
+
+.library__sets,
+.library__questions {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.library__set {
+  padding: 0.9rem 1rem;
+  border-radius: 0.6rem;
+  background: #1c1245;
+  border: 1px solid #2f2566;
+}
+.library__set .actions {
+  margin-top: 0.6rem;
+}
+.library__set p {
+  margin: 0.2rem 0 0;
+}
+
+.library__flag,
+.library__ready {
+  margin-left: 0.6rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 99rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.library__flag {
+  color: #1a1030;
+  background: #ffd86b;
+}
+.library__ready {
+  color: #0d2b20;
+  background: #7fe0b0;
+}
+
+/* The file picker stays reachable by keyboard inside its button-styled label. */
+.library__import:focus-within {
+  outline: 2px solid #19d3c5;
+  outline-offset: 2px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.library__fields {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 1rem;
+}
+.library__fields label,
+.question-editor__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.library__problems {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  font-weight: 400;
+}
+
+.library__question {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.5rem;
+  background: #221a4d;
+}
+.library__question-text {
+  font-weight: 600;
+}
+.library__question .library__flag,
+.library__question .library__ready {
+  margin-left: 0;
+}
+
+.question-editor {
+  padding: 0.9rem 1rem;
+  border-radius: 0.6rem;
+  background: #221a4d;
+  border: 1px solid #4b3f8f;
+}
+.question-editor__answers {
+  display: grid;
+  grid-template-columns: 2fr 6rem 2fr auto;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.9rem;
+  align-items: center;
+}
+.question-editor__row {
+  display: contents;
+}
+.question-editor__head {
+  font-size: 0.85rem;
+  color: #c9c2ee;
+}
+.question-editor__remove {
+  padding-inline: 0.7rem;
+}
+.question-editor__total {
+  color: #c9c2ee;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+  .library__fields,
+  .question-editor__answers {
+    grid-template-columns: 1fr;
+  }
+  .library__question {
+    grid-template-columns: 1fr auto;
+  }
+}

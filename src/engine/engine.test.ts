@@ -18,6 +18,7 @@ import {
   startRound,
   strike,
 } from './testFixtures'
+import { generalPack } from '../surveys/samples/generalPack'
 import type { GameEvent, TeamId } from './types'
 import {
   DEFAULT_CONFIG,
@@ -130,6 +131,21 @@ describe('starting a game', () => {
     expect(state.scores).toEqual({ A: 0, B: 0 })
     expect(state.round).toBeNull()
     expect(state.config).toEqual(DEFAULT_CONFIG)
+  })
+
+  it('keeps its own copy of the question set it was started with', () => {
+    const pack = generalPack
+    const state = run([{ ...startGame(), pack } as GameEvent])
+    expect(state.pack).toEqual(pack)
+    // Games saved before sets were kept with the game have none.
+    expect(run([startGame()]).pack).toBeNull()
+    expect(() =>
+      run([malformed({ ...startGame(), pack: { title: 'no questions' } })]),
+    ).toThrow(GameRuleError)
+    const brokenQuestion = { ...pack, questions: [null] }
+    expect(() =>
+      run([malformed({ ...startGame(), pack: brokenQuestion })]),
+    ).toThrow(GameRuleError)
   })
 
   it('cannot start a round before the game starts', () => {
