@@ -1,3 +1,4 @@
+import { MAX_ANSWERS, MIN_ANSWERS } from '../types'
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PACKS } from './index'
 
@@ -26,8 +27,8 @@ describe('sample survey packs', () => {
       for (const question of pack.questions) {
         it(`"${question.text}" is a valid board`, () => {
           const { answers } = question
-          expect(answers.length).toBeGreaterThanOrEqual(3)
-          expect(answers.length).toBeLessThanOrEqual(8)
+          expect(answers.length).toBeGreaterThanOrEqual(MIN_ANSWERS)
+          expect(answers.length).toBeLessThanOrEqual(MAX_ANSWERS)
           expect(new Set(answers.map((a) => a.id)).size).toBe(answers.length)
           for (const a of answers) {
             expect(a.text.trim()).not.toBe('')

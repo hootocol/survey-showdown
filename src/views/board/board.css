@@ -7,8 +7,17 @@
   place-items: center;
   background: #05030c;
   overflow: hidden;
-  font-family: 'Arial Black', 'Helvetica Neue', Impact, sans-serif;
+  --font-display: 'Bungee', 'Arial Black', Impact, sans-serif;
+  --font-title: 'Bungee Inline', var(--font-display);
+  --font-text: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-family: var(--font-text);
+  font-weight: 700;
   color: #fff;
+}
+
+/* Full screen on the TV: no stray mouse pointer over the board. */
+:root:fullscreen .stage {
+  cursor: none;
 }
 
 .stage__frame {
@@ -60,22 +69,21 @@
 
 /* Classic theme: indigo stage, magenta/teal accents (original, year-round). */
 .stage--classic .stage__frame {
+  /* One soft studio spotlight on the board. */
   background:
-    radial-gradient(ellipse 45% 60% at 50% 45%, #3b2a8a55, transparent 70%),
-    radial-gradient(ellipse 30% 50% at 15% 0%, #19d3c522, transparent 70%),
-    radial-gradient(ellipse 30% 50% at 85% 0%, #ff3fa422, transparent 70%),
-    linear-gradient(#120a2e, #070414);
+    radial-gradient(ellipse 42% 75% at 50% 18%, #6d5bd033, transparent 70%),
+    linear-gradient(#140c30, #08051a);
 }
 .stage--classic .stage__side {
   justify-content: center;
-  background: linear-gradient(#1c1245cc, #0d0826cc);
+  background: linear-gradient(#1f1550, #120b33);
   box-shadow:
-    0 0 0 0.25cqw #19d3c5,
-    0 0 2cqw #19d3c566;
+    0 0 0 0.2cqw #ff3fa4,
+    0 0 1.6cqw #ff3fa455;
 }
 .stage--classic .stage__floor {
-  background: linear-gradient(#0d0826, #1a0f3d);
-  box-shadow: inset 0 0.4cqh 1.5cqh #ff3fa444;
+  background: linear-gradient(#0c0722, #1b1046);
+  box-shadow: inset 0 0.3cqh 0 #ff3fa466;
 }
 
 /* Holiday theme: red neon stage, bulb wall, garland, gifts, reflective floor. */
@@ -98,6 +106,24 @@
     radial-gradient(ellipse 4% 40% at 60% 25%, #6bff8a44, transparent),
     radial-gradient(ellipse 4% 40% at 80% 20%, #ff4d6d55, transparent),
     linear-gradient(#7a0a1c, #b3122b 60%, #5c0614);
+}
+
+/* Classic: the title, small, above the board during play. */
+.stage__wordmark {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 3cqw;
+  color: #ffd86b;
+  text-shadow:
+    0 0 1cqw #ff3fa4,
+    0 0.3cqh 0 #ff3fa4;
 }
 
 /* ───────────── Holiday decorations ───────────── */
@@ -258,14 +284,23 @@
   text-align: center;
 }
 .family__name {
-  font-size: 1.7cqw;
+  font-size: 2.1cqw;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .family__score {
-  font-size: 4.6cqw;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 4.4cqw;
+  line-height: 1.1;
   color: #ffd86b;
   text-shadow: 0 0 1cqw #ffd86b99;
+  animation: score-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes score-pop {
+  from {
+    transform: scale(1.4);
+  }
 }
 .family--playing {
   box-shadow:
@@ -273,7 +308,7 @@
     0 0 1.5cqw #ffd86b;
 }
 .family__badge {
-  font-size: 1.4cqw;
+  font-size: 1.8cqw;
   color: #57ff8a;
 }
 
@@ -363,29 +398,28 @@
 
 .marquee__title {
   margin: 0;
-  width: 80%;
+  width: 84%;
   text-align: center;
-  font-size: 5.6cqw;
-  line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 6cqw;
+  line-height: 1.05;
   color: #57ff8a;
-  -webkit-text-stroke: 0.25cqw #f2c14e;
   text-shadow:
-    0 0 1.5cqw #57ff8acc,
-    0 0.4cqh 0 #0b3d1e;
+    0 0 1.2cqw #57ff8acc,
+    0 0.5cqh 0 #f2c14e;
 }
 .stage--classic .marquee__title {
-  color: #fff;
-  -webkit-text-stroke: 0.25cqw #ff3fa4;
-  text-shadow: 0 0 1.5cqw #19d3c5cc;
+  color: #ffd86b;
+  text-shadow:
+    0 0 1.4cqw #ff3fa4,
+    0 0.5cqh 0 #ff3fa4;
 }
 
 .marquee__note {
   margin-top: 2cqh;
-  font-family: system-ui, sans-serif;
   font-weight: 600;
-  font-size: 1.6cqw;
+  font-size: 2cqw;
   color: #fffc;
 }
 
@@ -406,10 +440,10 @@
     inset 0 0 2cqw #000c;
 }
 .stage--classic .board {
-  background: linear-gradient(#1c1245, #0b0722);
+  background: linear-gradient(#1f1550, #110a30);
   box-shadow:
-    0 0 0 0.45cqw #ff3fa4,
-    0 0 2.5cqw #ff3fa499,
+    0 0 0 0.35cqw #ff3fa4,
+    0 2cqh 4cqw #000a,
     inset 0 0 2cqw #000c;
 }
 
@@ -420,14 +454,28 @@
   font-size: 2cqw;
 }
 .board__multiplier {
-  color: #ffd86b;
-  text-transform: uppercase;
+  justify-self: start;
+  padding: 0.3cqh 1.2cqw;
+  border-radius: 99cqw;
+  font-size: 2.2cqw;
+  color: #fff;
+  background: #ff3fa4;
+  box-shadow: 0 0 1.4cqw #ff3fa499;
+}
+.board__multiplier:empty {
+  visibility: hidden;
+}
+.stage--holiday .board__multiplier {
+  background: #c8102e;
+  box-shadow: 0 0 1.4cqw #ff2d4b99;
 }
 .board__bank {
   min-width: 9cqw;
   padding: 0.6cqh 1.5cqw;
   text-align: center;
-  font-size: 3.6cqw;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 3.4cqw;
   border-radius: 0.8cqw;
   background: #000;
   color: #ffd86b;
@@ -439,7 +487,8 @@
   gap: 0.6cqw;
 }
 .strike {
-  font-size: 3.4cqw;
+  font-family: var(--font-display);
+  font-size: 3.2cqw;
   color: #ff2d4b;
   text-shadow: 0 0 1cqw #ff2d4b;
   animation: strike-in 0.35s ease-out;
@@ -456,7 +505,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-rows: repeat(4, 1fr);
+  /* rows are set inline: 4, or 5 for a 9–10 answer board */
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 1.2cqh 1.2cqw;
@@ -466,10 +515,9 @@
 .board__question {
   margin: 0;
   text-align: center;
-  font-family: system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 1.9cqw;
-  color: #fffd;
+  font-size: 2.5cqw;
+  line-height: 1.15;
+  color: #fff;
 }
 
 /* Tiles flip down to reveal the answer. */
@@ -514,6 +562,7 @@
   height: 70%;
   aspect-ratio: 1;
   border-radius: 50%;
+  font-family: var(--font-display);
   font-size: 2.6cqw;
   background: #c8102e;
   box-shadow: 0 0 1cqw #ff2d4b88;
@@ -521,24 +570,155 @@
 .stage--classic .tile__rank {
   background: #ff3fa4;
 }
+/* A revealed answer is a tear-off survey card: rank on a perforated stub. */
 .tile__face--back {
   transform: rotateX(180deg);
-  justify-content: space-between;
-  gap: 1cqw;
-  padding: 0 1.4cqw;
-  background: linear-gradient(#fff8e6, #f2dfb0);
-  color: #1d1205;
+  display: grid;
+  grid-template-columns: 4.2cqw 1fr auto;
+  align-items: center;
+  gap: 1.2cqw;
+  padding-right: 1.4cqw;
+  background: #fff3d6;
+  color: #26153f;
+  overflow: hidden;
+}
+.tile__stub {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.9cqw;
+  background: #f1dfb4;
+  border-right: 0.22cqw dashed #26153f55;
 }
 .tile__text {
-  font-size: 2.1cqw;
-  text-transform: uppercase;
-  line-height: 1.05;
+  font-size: 2.6cqw;
+  /* Room for descenders (g, y, p) inside the two-line clamp. */
+  line-height: 1.1;
+  /* At most two lines; tileTextSize() steps long answers down so they fit. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tile__text--long {
+  font-size: 2.05cqw;
+}
+.tile__text--longest {
+  font-size: 1.65cqw;
 }
 .tile__points {
-  font-size: 2.6cqw;
+  font-family: var(--font-display);
+  font-size: 2.7cqw;
+  color: #b0126b;
+}
+.stage--holiday .tile__points {
   color: #a1102a;
 }
 .tile--shown .tile__face--back {
-  background: linear-gradient(#d9d2c4, #b8ae9b);
-  color: #3b3328;
+  background: #ddd3c0;
+  color: #4a3f52;
+}
+.tile--shown .tile__stub {
+  background: #cfc3ad;
+}
+.tile--shown .tile__points {
+  color: #6d5f6f;
+}
+
+/* ───────────── Strike flash: big marks over the whole stage ───────────── */
+
+.strike-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  pointer-events: none;
+  animation: strike-flash 1.4s ease-out forwards;
+}
+.strike-flash__mark {
+  font-family: var(--font-display);
+  font-size: 16cqw;
+  line-height: 1;
+  color: #ff2d4b;
+  text-shadow:
+    0 0 0.6cqw #fff,
+    0 0 3cqw #ff2d4b,
+    0 0 6cqw #ff2d4b;
+}
+@keyframes strike-flash {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ───────────── Window controls (hidden in full screen) ───────────── */
+
+.board-controls {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  display: flex;
+  gap: 0.5rem;
+}
+.board-controls__button {
+  font:
+    600 0.85rem system-ui,
+    sans-serif;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.4rem;
+  border: 1px solid #ffffff40;
+  background: #000a;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.board-controls__button:hover,
+.board-controls__button:focus-visible {
+  opacity: 1;
+}
+.board-controls__button[aria-pressed='true'] {
+  border-color: #57ff8a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb,
+  .marquee__bulb,
+  .family__score,
+  .strike {
+    animation: none;
+  }
+  .tile__inner {
+    transition-duration: 0.01s;
+  }
+  /* Still fades (and still ends), but without the zoom. */
+  .strike-flash {
+    animation-name: strike-flash-fade;
+  }
+}
+@keyframes strike-flash-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

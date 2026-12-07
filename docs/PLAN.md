@@ -7,6 +7,11 @@
 
 Last updated: 2026-12-07
 
+**Status:** Phases 0, 1, 3 and 4 done — a full main game plays on the TV with
+sound, both themes, undo/redo and saved games. Not built yet: the survey library
+and editor (Phase 2; two original sample packs ship meanwhile), the bonus round
+(Phase 5), mic + matching (Phase 6) and Claude (Phase 7). Next up: Phase 2 or 5.
+
 ---
 
 ## 1. What this is
@@ -39,6 +44,9 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D13 | **AI-generated surveys are labeled as AI-generated**                          | Point values are Claude's estimates, not real 100-person polls. All values editable before play.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | D14 | **Hash-based routing** (`#/host`, `#/board`, `#/surveys`, `#/settings`)       | GitHub Pages has no SPA fallback; hash routes avoid 404s on refresh.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | D15 | **Themes: "Classic" (year-round, default) and "Holiday" (switchable)**        | Holiday = an original CSS/SVG stage built from the user's reference image (2026-12-07): neon side panels with holly / snowflake / gift icons, red-green-blue bulb rows, garland with gold star and red bow, presents and ornaments, reflective red floor. The reference image itself is **not** used or committed (it shows the TV show's name, and its rights are unknown); our centre marquee says **SURVEY SHOWDOWN**. Theme is a host setting, saved in the browser and sent to the board window. |
+| D16 | **A board holds 4 to 10 answers** (user, 2026-12-07)                          | Replaces the earlier 3–8. The engine refuses a round outside 4–10; the board lays out 8 slots (two columns of 4) for up to 8 answers and 10 slots (two columns of 5) for 9–10. A sudden-death board shows its single tile in the 4-slot column.                                                                                                                                                                                                                                                       |
+| D17 | **A wrong answer plays the crowd's "oooo"** (user, 2026-12-07)                | Original Web Audio synthesis of a disappointed crowd, played right after the strike buzz on every wrong answer: main-round strikes, face-off misses and a failed steal. Not a recording.                                                                                                                                                                                                                                                                                                              |
+| D18 | **AI question sets load straight into the library** (user, 2026-12-07)        | From the survey library: give a topic and how many questions; Claude's questions are added to a new (or the chosen) question set immediately, no copy/paste. Remove any question you don't want; ask for N more for the same set, and Claude is told the questions already in it so it doesn't repeat them. Every question stays editable (D13).                                                                                                                                                      |
 
 ---
 
@@ -61,6 +69,12 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
     - user enters a **question** and AI generates **just the answers**.
 13. **Board with tiles that flip/roll down** to reveal answers, with a **reveal sound**
     (original design and sound — see D2/§9).
+14. **A crowd "oooo" sound** when an answer isn't on the board (D17).
+15. **4 to 10 answers** on a board (D16).
+16. **Manage a list of game question sets**; give a **topic** and the **number of
+    questions** and have AI generate them **straight into a set**; **remove** unwanted
+    questions and **request more** for the same set (D18).
+17. **Runs on a MacBook** as well as Windows (any modern browser; §8).
 
 ---
 
@@ -166,7 +180,7 @@ First family to reach the target score (after a round is banked) wins and goes t
 │         │
 │         ├─ Speech (Web Speech API) → transcript
 │         ├─ Matcher: local fuzzy → Claude Haiku fallback
-│         └─ Storage: localStorage / IndexedDB (surveys, settings, saved game)
+│         └─ Storage: localStorage (saved game, theme, pack; surveys in Ph. 2)
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -177,28 +191,45 @@ First family to reach the target score (after a round is banked) wins and goes t
   **board-safe projection** of state (unrevealed answer text is never sent to the board
   window). The board window renders it and sends nothing back except "ready".
 - **Persistence**: the in-progress game (event log) is saved to `localStorage` after every
-  event, so an accidental refresh resumes exactly where play stopped.
-- **Audio**: sounds are **synthesized with the Web Audio API** (original tones), played by
-  the board window so they come out of the TV speakers.
+  event, so an accidental refresh resumes exactly where play stopped. A second host
+  tab adopts the other's saves (the `storage` event), so two consoles can't drift
+  apart. If the browser refuses to save, play continues and the host is told.
+- **Cues**: the board window compares each snapshot with the previous one
+  (`src/cues/boardCues.ts`) to decide what just happened — answer found, answer shown
+  for show, strike (with how many marks), steal, round win, game win. Anything that
+  goes backwards (undo), a change of round, and the first snapshot after opening are
+  silent; an undo also cuts off any sound the undone action was still playing.
+  Cues drive the strike flash and the sounds; the host sends nothing extra.
+- **Audio**: sounds are **synthesized with the Web Audio API** (original tones,
+  `src/sound/sounds.ts`), played by the board window so they come out of the TV
+  speakers, queued after anything still playing so they never talk over each other.
+  Off until a click or key press in the board window (browser rule); turning sound
+  off closes the audio so nothing queued plays later.
 
-### Proposed source layout
+### Source layout
+
+Built so far (Phases 0–4):
 
 ```
 src/
-  engine/        # pure game reducer, events, rules, selectors (+ tests)
-  surveys/       # survey types, validation, import/export, sample packs
-  matching/      # normalize, fuzzy match, Claude matcher
-  ai/            # Anthropic client, generation, key storage
-  speech/        # Web Speech API wrapper
-  sync/          # BroadcastChannel host/board bridge
-  audio/         # Web Audio sound synthesis
+  app/           # hash routes (#/host, #/board)
+  engine/        # pure game reducer, events, rules, undo/redo history, board-safe
+                 #   view, save/load (+ tests; testFixtures.ts for tests)
+  game/          # useGame (host-side state, saving, multi-tab) + next-question picker
+  cues/          # boardCues: what just happened, from two board views
+  sound/         # Web Audio synth (sounds.ts), useSound, fakeAudioContext (tests)
+  sync/          # BroadcastChannel host/board bridge + hooks
+  settings/      # theme + persisted choices
+  surveys/       # survey types (MIN/MAX_ANSWERS), samples/ (two original packs)
+  storage.ts     # localStorage keys
   views/
-    host/        # Host Console
-    board/       # Game Board (TV)
-    surveys/     # Survey library + editor + AI generate
-    settings/    # API key, timers, target scores, multipliers
-  components/    # shared UI (Tile, ScorePanel, StrikeOverlay, Timer…)
+    host/        # Host Console: setup, game controls, undo shortcuts
+    board/       # Game Board (TV): stage, panel, tiles, marquee, holiday decor
 ```
+
+Still to come: `surveys/` validation + import/export and `views/surveys/` (library,
+editor, AI generate) in Phase 2/7; `matching/`, `speech/` in Phase 6; `ai/` (Anthropic
+client, key storage) and `views/settings/` in Phase 7.
 
 ---
 
@@ -220,7 +251,7 @@ interface SurveyQuestion {
   text: string // "Name something people bring to a picnic"
   surveyed: number // default 100
   source: 'manual' | 'ai'
-  answers: SurveyAnswer[] // sorted by points desc; 3–8 answers (board holds max 8)
+  answers: SurveyAnswer[] // sorted by points desc; 4–10 answers (D16)
 }
 
 interface SurveyAnswer {
@@ -233,7 +264,8 @@ interface SurveyAnswer {
 
 Validation rules:
 
-- 3–8 answers per question; points are integers ≥ 2 (the show's minimum: an answer
+- 4–10 answers per question (D16; `MIN_ANSWERS`/`MAX_ANSWERS` in `src/surveys/types.ts`,
+  enforced by the engine at round start); points are integers ≥ 2 (the show's minimum: an answer
   needs at least two respondents); sum ≤ `surveyed`.
 - Answers are displayed ranked by points (ties keep entry order).
 - Bonus-round questions use the same model (only points matter, not board position).
@@ -264,10 +296,18 @@ Storage & sharing:
 
 ### 7.2 Survey generation
 
-- **Mode A — full**: input a theme/topic (optional), count of questions, answers per
-  question → Claude returns questions + answers + estimated points (sum ≤ 100) + aliases.
+- **Mode A — full**: input a topic (optional) and how many questions (answers per
+  question 4–10, D16) → Claude returns questions + answers + estimated points
+  (sum ≤ 100) + aliases.
+- **Into the library (D18)**: the generated questions are saved straight into a question
+  set (a new one named after the topic, or the set being edited) — they appear in the
+  survey library ready to play.
+- **Curate**: each question in a set has Remove; the set has "Generate more" with a
+  count. The request includes the set's existing question texts (and the topic) so
+  Claude adds new questions rather than repeats; returned near-duplicates of existing
+  questions are dropped before saving.
 - **Mode B — answers only**: input a question → Claude returns answers + points + aliases.
-- Output goes into the **editor** for review before saving. Marked `source: 'ai'`.
+- AI questions are marked `source: 'ai'` and stay fully editable in the editor (D13).
 - Prompt asks for family-friendly content and realistic popular answers.
 
 ### 7.3 Mic flow
@@ -301,7 +341,16 @@ Storage & sharing:
   would be visible — use extended display or cast only the board tab.
 - **Chrome "Cast tab"**: cast the board window's tab only.
 - Board is designed at 16:9, scales to any resolution, readable from across a room.
-- Sound plays from the board window so it comes out of the TV.
+- Sound plays from the board window so it comes out of the TV. Browsers only allow
+  audio after a click or key press in that window, so it has a "Turn sound on"
+  button; "Full screen" and the `F` key turn sound on too — unless the host has
+  already turned it on or off themselves. `F` toggles full screen; the pointer is hidden
+  while full screen.
+- **Mac**: runs in Chrome, Edge or Safari (⌘Z / ⌘⇧Z undo and redo). TV options: a
+  USB-C/HDMI adapter as an extended display (System Settings → Displays → "Extended"),
+  AirPlay to an Apple TV / AirPlay TV choosing "Use as Separate Display", or Chrome's
+  "Cast tab". The mic (Phase 6) is most reliable in Chrome; Safari's speech
+  recognition is partial.
 
 ---
 
@@ -310,7 +359,26 @@ Storage & sharing:
 **Must not use:** the TV show's name, logo, board design/colour scheme, theme music,
 "ding"/buzzer recordings, or catchphrases. **Must** be our own look and sound.
 
-Planned original direction (to be designed in Phase 4):
+Design (Phase 4 pass, 2026-12-07):
+
+- **Classic tokens**: night `#140c30` (stage), board well `#1f1550`, hidden tile teal
+  `#14a195→#0a5550`, magenta `#ff3fa4` (rank discs, frames, multiplier badge), card
+  cream `#fff3d6` with ink `#26153f`, score yellow `#ffd86b`, strike red `#ff2d4b`.
+- **Type** (self-hosted via `@fontsource`, OFL): **Bungee** for numbers (ranks, bank,
+  scores, points, strike marks), **Bungee Inline** for the title only, **Barlow
+  Condensed** 600/700 for answers, questions and names. Answers in sentence case.
+  Long answers step down a size and wrap to two lines (`tileText.ts`).
+- **Signature**: a revealed answer is a tear-off survey card — cream card, rank on a
+  perforated stub, points in magenta. Classic stage is lit by one soft studio
+  spotlight (the earlier coloured neon haze was the stock "synthwave game" look,
+  replaced in the review of the design plan). Classic shows a small title above the
+  board during play.
+- **Motion**: only on events — tile roll-down, a full-stage flash of big ✕ marks for
+  each wrong answer (marks = strikes so far; one for a face-off miss or failed steal),
+  scores pop when they change. Bulbs twinkle on the title screen. `prefers-reduced-motion`
+  removes the zoom/twinkle/pop and shortens the flip.
+
+Original direction (as first planned):
 
 - **Themes (D15):** _Classic_ (year-round default) and _Holiday_. The Holiday stage is
   original artwork in code, inspired by the user's reference image: red neon side
@@ -324,7 +392,8 @@ Planned original direction (to be designed in Phase 4):
   down** (CSS 3D transform) to show answer text + points.
 - Score panels for both families, round bank, multiplier badge (×1/×2/×3), strike
   indicators (big ✕ overlay animation).
-- Sounds (Web Audio synthesis, original): correct-answer chime, strike buzz, tile flip
+- Sounds (Web Audio synthesis, original): correct-answer chime, strike buzz followed by the
+  crowd's "oooo" (D17), tile flip
   whoosh, steal tension, round win fanfare, bonus timer tick and time-up, duplicate "try again".
 
 ---
@@ -356,8 +425,10 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 
 ### Phase 2 — Surveys
 
-- [ ] Types + validation
-- [ ] Survey library (list, create, edit, delete, duplicate)
+- [ ] Types + validation (4–10 answers per question, D16 — the engine already refuses
+      rounds outside it)
+- [ ] Survey library: a list of question sets (create, rename, edit, delete, duplicate;
+      remove individual questions) — also the home for AI-generated sets (D18)
 - [ ] Editor (header, questions, answers, points, aliases) with validation feedback
 - [ ] Import / export JSON
 - [ ] Save the chosen survey pack with the game (today the pack is a separate setting:
@@ -381,13 +452,17 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 - [x] Holiday theme stage (D15) — first version built with Phase 3's board window
       (`src/views/board/HolidayDecor.tsx`, `Marquee.tsx`, `board.css`); checked in
       Chrome on 2026-12-07 with both themes
-- [ ] Classic theme: original visual design (palette, type, layout) — design pass before coding
-- [ ] Tile flip/roll-down reveal animation
-- [ ] Scores, bank, multiplier badge, strike overlay
+- [x] Classic theme: original visual design (palette, type, layout) — design pass before coding
+- [x] Tile flip/roll-down reveal animation
+- [x] Scores, bank, multiplier badge, strike overlay
       (decide how face-off misses display: `faceoffMisses` keeps counting up while
-      players alternate, so show one ✕ flash per miss rather than a growing row)
-- [ ] Web Audio sound set (original)
-- [ ] Full-screen + scaling for TV
+      players alternate, so show one ✕ flash per miss rather than a growing row) —
+      done: one-mark flash per face-off miss
+- [x] Web Audio sound set (original): tile flip, correct chime, strike buzz + crowd
+      "oooo" (D17), steal tension, round fanfare, game-win victory
+      (`src/sound/sounds.ts`; cues from `src/cues/boardCues.ts`, silent on undo).
+      Bonus-round timer tick, time-up and duplicate "try again" come with Phase 5.
+- [x] Full-screen + scaling for TV
 
 ### Phase 5 — Bonus round
 
@@ -405,7 +480,11 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 
 - [ ] Settings: API key entry, test, clear (localStorage only)
 - [ ] Claude matcher fallback (structured output)
-- [ ] Survey generation: Mode A (full) and Mode B (answers for a question)
+- [ ] Survey generation, Mode A: topic + number of questions → a new question set saved
+      to the library (D18)
+- [ ] "Generate more" for an existing set: count in, existing questions sent so none
+      repeat; near-duplicates dropped
+- [ ] Survey generation, Mode B: answers for a question you typed
 - [ ] Error handling: no key, invalid key, offline, rate limit → fall back to manual
 
 ### Phase 8 — Polish
@@ -418,7 +497,8 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 
 ## 11. Open questions
 
-- Exact default multiplier schedule and sudden-death rule — confirm in Phase 1.
+- ~~Exact default multiplier schedule and sudden-death rule~~ — settled in Phase 1
+  (§4.3: ×1, ×1, ×2, ×3, then sudden death; all configurable at game setup).
 - Should the Host Console show the transcript on the board too (fun) or only to the host?
 - Team player names: needed, or just family names?
 - Do we want a "buzzer" input for the face-off (e.g. two keyboard keys), or does the host
@@ -432,3 +512,6 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 2. Find the first unchecked item in §10.
 3. `git log --oneline` to see what landed.
 4. Run `npm install && npm test && npm run dev`.
+5. Before committing: `npm run lint`, `npm run format:check`, `npm run test:run`,
+   `npm run build`; for UI work, check the host and board windows in a browser
+   (both themes). An independent review runs before each phase's commit.

@@ -1,3 +1,4 @@
+import { GAME_TITLE } from '../../app/brand'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { routeHref, Route } from '../../app/useHashRoute'
 import { toBoardView } from '../../engine/boardView'
@@ -88,7 +89,7 @@ export function HostConsole() {
   return (
     <div className="host">
       <header className="host__bar">
-        <h1>Survey Showdown</h1>
+        <h1>{GAME_TITLE}</h1>
         <label className="host__theme">
           Board theme
           <select

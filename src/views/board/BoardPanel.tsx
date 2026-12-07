@@ -1,7 +1,13 @@
 import type { BoardTile, BoardView } from '../../engine/boardView'
+import { tileTextSize } from './tileText'
 
-const SMALL_BOARD_SLOTS = 4
+/** Two columns of 4 slots for up to 8 answers, of 5 for 9–10 (D16). */
 const FULL_BOARD_SLOTS = 8
+const TALL_BOARD_SLOTS = 10
+/** Sudden death shows only the top answer: one column of 4 slots. */
+const SUDDEN_DEATH_SLOTS = 4
+const ROWS = 4
+const TALL_ROWS = 5
 
 function multiplierLabel(view: BoardView): string | null {
   if (view.isSuddenDeath) return 'Sudden death'
@@ -13,10 +19,12 @@ function multiplierLabel(view: BoardView): string | null {
 
 /** The answer board for the current round: bank, multiplier, strikes and tiles. */
 export function BoardPanel({ view }: { view: BoardView }) {
-  const slots =
-    view.tiles.length <= SMALL_BOARD_SLOTS
-      ? SMALL_BOARD_SLOTS
-      : FULL_BOARD_SLOTS
+  const slots = view.isSuddenDeath
+    ? SUDDEN_DEATH_SLOTS
+    : view.tiles.length <= FULL_BOARD_SLOTS
+      ? FULL_BOARD_SLOTS
+      : TALL_BOARD_SLOTS
+  const rows = slots === TALL_BOARD_SLOTS ? TALL_ROWS : ROWS
   const empties = Array.from({ length: slots - view.tiles.length })
   const label = multiplierLabel(view)
 
@@ -29,7 +37,10 @@ export function BoardPanel({ view }: { view: BoardView }) {
         </span>
         <Strikes count={view.strikes} />
       </header>
-      <ol className="board__tiles">
+      <ol
+        className="board__tiles"
+        style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}
+      >
         {view.tiles.map((tile) => (
           <Tile key={tile.rank} tile={tile} />
         ))}
@@ -64,7 +75,14 @@ function Tile({ tile }: { tile: BoardTile }) {
         <div className="tile__face tile__face--back">
           {tile.revealed && (
             <>
-              <span className="tile__text">{tile.text}</span>
+              <span className="tile__stub" aria-hidden="true">
+                {tile.rank}
+              </span>
+              <span
+                className={`tile__text tile__text--${tileTextSize(tile.text)}`}
+              >
+                {tile.text}
+              </span>
               <span className="tile__points">{tile.points}</span>
             </>
           )}

@@ -14,6 +14,9 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/bungee-inline": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

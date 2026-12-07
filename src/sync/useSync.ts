@@ -28,14 +28,30 @@ export function useHostSync(snapshot: BoardSnapshot | null): void {
   }, [snapshot])
 }
 
-/** Board window: the latest snapshot from the host, or null until one arrives. */
-export function useBoardSync(): BoardSnapshot | null {
+/**
+ * Board window: the latest snapshot from the host, or null until one arrives.
+ * `onChange` hears each arrival with the snapshot it replaces.
+ */
+export function useBoardSync(
+  onChange?: (prev: BoardSnapshot | null, next: BoardSnapshot) => void,
+): BoardSnapshot | null {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null)
+  const latest = useRef<BoardSnapshot | null>(null)
+  const listener = useRef(onChange)
+  useEffect(() => {
+    listener.current = onChange
+  })
+
   useEffect(() => {
     if (!syncAvailable()) return
     const board = createBoardSync(
       new BroadcastChannel(SYNC_CHANNEL_NAME),
-      setSnapshot,
+      (next) => {
+        const prev = latest.current
+        latest.current = next
+        setSnapshot(next)
+        listener.current?.(prev, next)
+      },
     )
     return board.close
   }, [])

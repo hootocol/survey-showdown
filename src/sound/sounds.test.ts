@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import type { BoardCue } from '../cues/boardCues'
+import { Cue } from '../cues/boardCues'
+import { fakeAudioContext as fakeContext } from './fakeAudioContext'
+import { CROWD_VOICES, createSoundPlayer, SoundName } from './sounds'
+
+function played(cues: BoardCue[]) {
+  const { ctx, started } = fakeContext()
+  const log: { name: string; at: number }[] = []
+  createSoundPlayer(ctx, (name, at) => log.push({ name, at })).play(cues)
+  return { started, log }
+}
+
+describe('sound player', () => {
+  it('follows a strike buzz with the crowd groaning "oooo"', () => {
+    const { log, started } = played([{ type: Cue.STRIKE, marks: 1 }])
+    expect(log.map((s) => s.name)).toEqual([SoundName.BUZZ, SoundName.GROAN])
+    const [buzz, groan] = log
+    expect(groan.at).toBeGreaterThan(buzz.at)
+    // The groan is a crowd: many voices at once.
+    const crowd = started.filter(
+      (s) => s.at === groan.at && s.wave === 'sawtooth',
+    )
+    expect(crowd.length).toBeGreaterThanOrEqual(CROWD_VOICES)
+  })
+
+  it('flips the tile, then chimes, for a found answer', () => {
+    const { log } = played([{ type: Cue.CORRECT }])
+    expect(log.map((s) => s.name)).toEqual([SoundName.FLIP, SoundName.CHIME])
+  })
+
+  it('only flips for an answer shown after the round', () => {
+    const { log } = played([{ type: Cue.SHOW }])
+    expect(log.map((s) => s.name)).toEqual([SoundName.FLIP])
+  })
+
+  it('queues a new batch after the sounds still playing', () => {
+    const { ctx } = fakeContext()
+    const log: { name: string; at: number }[] = []
+    const player = createSoundPlayer(ctx, (name, at) => log.push({ name, at }))
+    player.play([{ type: Cue.STRIKE, marks: 3 }, { type: Cue.STEAL }])
+    player.play([{ type: Cue.CORRECT }])
+    const tension = log.find((s) => s.name === SoundName.TENSION)!
+    const flip = log.find((s) => s.name === SoundName.FLIP)!
+    expect(flip.at).toBeGreaterThan(tension.at)
+  })
+
+  it('stops everything still playing or queued', () => {
+    const audio = fakeContext()
+    const player = createSoundPlayer(audio.ctx)
+    player.play([{ type: Cue.STRIKE, marks: 3 }, { type: Cue.STEAL }])
+    player.stop()
+    expect(audio.started.length).toBeGreaterThan(0)
+    expect(audio.started.every((s) => audio.stopsAt(s) <= 10)).toBe(true)
+    // And the queue is empty again: the next sound starts right away.
+    player.play([{ type: Cue.SHOW }])
+    const flip = audio.started.at(-1)!
+    expect(flip.at).toBeLessThan(10.1)
+  })
+
+  it('plays cues in order without talking over each other', () => {
+    const { log } = played([
+      { type: Cue.STRIKE, marks: 3 },
+      { type: Cue.STEAL },
+    ])
+    const groan = log.find((s) => s.name === SoundName.GROAN)!
+    const tension = log.find((s) => s.name === SoundName.TENSION)!
+    expect(tension.at).toBeGreaterThan(groan.at)
+  })
+
+  it('plays the bigger fanfare for the game win', () => {
+    expect(played([{ type: Cue.ROUND_WIN }]).log.map((s) => s.name)).toEqual([
+      SoundName.FANFARE,
+    ])
+    expect(played([{ type: Cue.GAME_WIN }]).log.map((s) => s.name)).toEqual([
+      SoundName.FANFARE,
+      SoundName.VICTORY,
+    ])
+  })
+
+  it('starts nothing in the past', () => {
+    const { started } = played([
+      { type: Cue.CORRECT },
+      { type: Cue.STRIKE, marks: 1 },
+      { type: Cue.STEAL },
+      { type: Cue.GAME_WIN },
+    ])
+    expect(started.length).toBeGreaterThan(0)
+    expect(started.every((s) => s.at >= 10)).toBe(true)
+  })
+})

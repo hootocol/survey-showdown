@@ -6,6 +6,10 @@ export const SurveySource = {
 } as const
 export type SurveySource = (typeof SurveySource)[keyof typeof SurveySource]
 
+/** A board holds 4 to 10 answers. */
+export const MIN_ANSWERS = 4
+export const MAX_ANSWERS = 10
+
 export interface SurveyAnswer {
   id: string
   /** Shown on the tile, e.g. "Sandwiches". */

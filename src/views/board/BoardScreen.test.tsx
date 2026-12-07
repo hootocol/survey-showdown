@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
 import {
   faceoffWon,
+  questionWithAnswers,
   play,
   reveal,
   run,
@@ -83,6 +84,61 @@ describe('board screen', () => {
       />,
     )
     expect(familyPanel()).not.toHaveClass('family--playing')
+  })
+
+  it('sizes the board to the answers: 8 slots for 4–8 answers, 10 for 9 or 10', () => {
+    const boardWith = (count: number) => {
+      const view = toBoardView(
+        run([startGame(config), startRound(questionWithAnswers(count))]),
+      )
+      const { container, unmount } = render(
+        <BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />,
+      )
+      const slots = container.querySelectorAll('.tile').length
+      const rows = (container.querySelector('.board__tiles') as HTMLElement)
+        .style.gridTemplateRows
+      const answers = screen.getAllByLabelText(/^Answer \d+ hidden$/).length
+      unmount()
+      return { slots, answers, rows }
+    }
+    expect(boardWith(4)).toEqual({
+      slots: 8,
+      answers: 4,
+      rows: 'repeat(4, 1fr)',
+    })
+    expect(boardWith(6)).toEqual({
+      slots: 8,
+      answers: 6,
+      rows: 'repeat(4, 1fr)',
+    })
+    expect(boardWith(10)).toEqual({
+      slots: 10,
+      answers: 10,
+      rows: 'repeat(5, 1fr)',
+    })
+  })
+
+  it('shows a sudden-death board as a single column of 4 slots', () => {
+    // One regular round, then round 2 is sudden death: only the top answer shows.
+    const sd = toBoardView(
+      run([
+        startGame({ ...config, multipliers: [1] }),
+        startRound(),
+        reveal('q1-sandwiches'),
+        faceoffWon(Team.A),
+        play,
+        strike(),
+        strike(),
+        strike(),
+        strike(),
+        startRound(questionWithAnswers(6)),
+      ]),
+    )
+    expect(sd.isSuddenDeath).toBe(true)
+    const { container } = render(
+      <BoardScreen snapshot={{ view: sd, theme: Theme.CLASSIC }} />,
+    )
+    expect(container.querySelectorAll('.tile')).toHaveLength(4)
   })
 
   it('names the doubled round', () => {

@@ -49,25 +49,3 @@ body {
 .button--danger:hover:not(:disabled) {
   background: #c0173a;
 }
-
-.fullscreen-button {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 10;
-  font:
-    600 0.9rem system-ui,
-    sans-serif;
-  padding: 0.5rem 0.9rem;
-  border-radius: 0.5rem;
-  border: 1px solid #fff6;
-  background: #000a;
-  color: #fff;
-  cursor: pointer;
-  opacity: 0.35;
-  transition: opacity 0.2s;
-}
-.fullscreen-button:hover,
-.fullscreen-button:focus-visible {
-  opacity: 1;
-}

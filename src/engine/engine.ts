@@ -1,4 +1,5 @@
 import type { SurveyQuestion } from '../surveys/types'
+import { MAX_ANSWERS, MIN_ANSWERS } from '../surveys/types'
 import type {
   GameConfig,
   GameEvent,
@@ -112,8 +113,11 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
   if (state.round && state.round.awardedTo === null) {
     throw new GameRuleError('Finish the current round before starting another')
   }
-  if (question.answers.length === 0) {
-    throw new GameRuleError('A question needs at least one answer')
+  const count = question.answers.length
+  if (count < MIN_ANSWERS || count > MAX_ANSWERS) {
+    throw new GameRuleError(
+      `A question needs ${MIN_ANSWERS} to ${MAX_ANSWERS} answers (this one has ${count})`,
+    )
   }
   if (
     new Set(question.answers.map((a) => a.id)).size !== question.answers.length

@@ -3,6 +3,7 @@ import { applyEvent, canApply, initialGameState } from './engine'
 import {
   faceoffWon,
   makeQuestion,
+  questionWithAnswers,
   pass,
   play,
   reveal,
@@ -69,9 +70,18 @@ describe('rejecting malformed events', () => {
     expect(() => run([event])).toThrow(GameRuleError)
   })
 
-  it('rejects a question with no answers', () => {
-    const empty = { ...makeQuestion(), answers: [] }
-    expect(() => run([startGame(), startRound(empty)])).toThrow(GameRuleError)
+  it('rejects a question with fewer than 4 or more than 10 answers', () => {
+    const withAnswers = questionWithAnswers
+    for (const count of [0, 3, 11]) {
+      expect(() => run([startGame(), startRound(withAnswers(count))])).toThrow(
+        /4 to 10 answers/,
+      )
+    }
+    for (const count of [4, 10]) {
+      expect(
+        run([startGame(), startRound(withAnswers(count))]).round,
+      ).not.toBeNull()
+    }
   })
 
   it('rejects a question with two answers sharing an id', () => {
@@ -244,16 +254,18 @@ describe('playing the board', () => {
   })
 
   it('awards immediately if the face-off already cleared the board', () => {
-    const q = makeQuestion()
-    const tiny = { ...q, answers: q.answers.slice(0, 1) } // Blanket only
+    // Every answer came out during the face-off, so there is nothing left to play.
     const state = run([
       startGame(),
-      startRound(tiny),
+      startRound(),
       reveal('q1-blanket'),
+      reveal('q1-sandwiches'),
+      reveal('q1-chips'),
+      reveal('q1-drinks'),
       faceoffWon(Team.B),
       play,
     ])
-    expect(state.scores).toEqual({ A: 0, B: 25 })
+    expect(state.scores).toEqual({ A: 0, B: 90 })
     expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
   })
 

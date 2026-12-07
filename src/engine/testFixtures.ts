@@ -22,6 +22,19 @@ export function makeQuestion(id = 'q1'): SurveyQuestion {
   }
 }
 
+/** A question with `count` answers (points 30, 29, …), for board-size rules. */
+export function questionWithAnswers(count: number, id = 'qn'): SurveyQuestion {
+  return {
+    ...makeQuestion(id),
+    answers: Array.from({ length: count }, (_, i) => ({
+      id: `${id}-a${i}`,
+      text: `Answer ${i}`,
+      points: 30 - i,
+      aliases: [],
+    })),
+  }
+}
+
 export const startGame = (config: GameConfig = DEFAULT_CONFIG): GameEvent => ({
   type: GameEventType.START_GAME,
   config,

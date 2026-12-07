@@ -1,3 +1,4 @@
+import { GAME_TITLE } from '../../app/brand'
 import { isBoardInPlay } from '../../engine/engine'
 import type { BoardView } from '../../engine/boardView'
 import type { TeamId } from '../../engine/types'
@@ -7,14 +8,31 @@ import type { BoardSnapshot } from '../../sync/boardSync'
 import { BoardPanel } from './BoardPanel'
 import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
+import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/bungee/400.css'
+import '@fontsource/bungee-inline/400.css'
 import './board.css'
+
+/** Big ✕ marks flashed over the board after a wrong answer. */
+export interface StrikeFlash {
+  marks: number
+  /** Changes with every flash, so a repeat plays its animation again. */
+  id: number
+}
 
 interface BoardScreenProps {
   snapshot: BoardSnapshot | null
+  strikeFlash?: StrikeFlash | null
+  onStrikeFlashEnd?: () => void
 }
 
 /** The TV board. Pure: draws whatever snapshot the host last sent. */
-export function BoardScreen({ snapshot }: BoardScreenProps) {
+export function BoardScreen({
+  snapshot,
+  strikeFlash = null,
+  onStrikeFlashEnd,
+}: BoardScreenProps) {
   const theme = snapshot?.theme ?? DEFAULT_THEME
   const view = snapshot?.view
   const holiday = theme === Theme.HOLIDAY
@@ -24,6 +42,11 @@ export function BoardScreen({ snapshot }: BoardScreenProps) {
     <div className={`stage stage--${theme}`}>
       <div className="stage__frame">
         {holiday && <HolidayDecor />}
+        {!holiday && inRound && (
+          <p className="stage__wordmark" aria-hidden="true">
+            {GAME_TITLE}
+          </p>
+        )}
         <aside className="stage__side stage__side--left">
           {holiday && <PanelIcons />}
           {view && <FamilyPanel view={view} team={Team.A} />}
@@ -46,6 +69,23 @@ export function BoardScreen({ snapshot }: BoardScreenProps) {
           {view && <FamilyPanel view={view} team={Team.B} />}
         </aside>
         <div className="stage__floor" aria-hidden="true" />
+        {strikeFlash && (
+          <div
+            key={strikeFlash.id}
+            className="strike-flash"
+            data-testid="strike-flash"
+            aria-hidden="true"
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) onStrikeFlashEnd?.()
+            }}
+          >
+            {Array.from({ length: strikeFlash.marks }, (_, i) => (
+              <span key={i} className="strike-flash__mark">
+                ✕
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -60,7 +100,10 @@ function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
       className={`family ${playing ? 'family--playing' : ''} ${winner ? 'family--winner' : ''}`}
     >
       <span className="family__name">{view.teamNames[team]}</span>
-      <span className="family__score">{view.scores[team]}</span>
+      {/* Keyed by score so the number pops each time it changes. */}
+      <span key={view.scores[team]} className="family__score">
+        {view.scores[team]}
+      </span>
       {winner && <span className="family__badge">Winners!</span>}
     </div>
   )

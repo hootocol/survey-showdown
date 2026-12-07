@@ -1,3 +1,4 @@
+import { GAME_TITLE } from '../../app/brand'
 import type { ReactNode } from 'react'
 import { Bow, Star } from './HolidayDecor'
 
@@ -36,7 +37,7 @@ export function Marquee({
             />
           )
         })}
-        <h1 className="marquee__title">Survey Showdown</h1>
+        <h1 className="marquee__title">{GAME_TITLE}</h1>
       </div>
       {children}
     </div>

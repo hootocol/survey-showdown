@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toBoardView } from '../../engine/boardView'
+import {
+  faceoffWon,
+  play,
+  reveal,
+  run,
+  startGame,
+  startRound,
+  strike,
+} from '../../engine/testFixtures'
+import type { GameEvent } from '../../engine/types'
+import { Team } from '../../engine/types'
+import { Theme } from '../../settings/theme'
+import { fakeAudioContext } from '../../sound/fakeAudioContext'
+import { CROWD_VOICES } from '../../sound/sounds'
+import type { HostSync } from '../../sync/boardSync'
+import { createHostSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
+import { BoardWindow } from './BoardWindow'
+
+const playing: GameEvent[] = [
+  startGame(),
+  startRound(),
+  reveal('q1-sandwiches'),
+  faceoffWon(Team.A),
+  play,
+]
+const snapshotOf = (events: GameEvent[]) => ({
+  view: toBoardView(run(events)),
+  theme: Theme.CLASSIC,
+})
+
+let host: HostSync | null = null
+afterEach(() => {
+  host?.close()
+  host = null
+  vi.unstubAllGlobals()
+})
+
+/** Opens the board, then has the host send each step in turn. */
+async function hostSends(...steps: GameEvent[][]) {
+  host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+  for (const events of steps) {
+    host.publish(snapshotOf(events))
+    // Wait until the board shows this step: its bank and both scores.
+    const state = run(events)
+    await waitFor(() => {
+      expect(screen.getByLabelText('Round bank')).toHaveTextContent(
+        String(state.round!.bank),
+      )
+      expect(
+        [...document.querySelectorAll('.family__score')].map(
+          (s) => s.textContent,
+        ),
+      ).toEqual([String(state.scores.A), String(state.scores.B)])
+    })
+  }
+}
+
+describe('board window', () => {
+  it('flashes big strike marks when a wrong answer is given', async () => {
+    render(<BoardWindow />)
+    await hostSends(playing, [...playing, strike(), strike()])
+    const flash = await screen.findByTestId('strike-flash')
+    expect(flash.querySelectorAll('.strike-flash__mark')).toHaveLength(2)
+  })
+
+  it('stays silent and still when a failed steal is undone', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    const stealing = [...playing, strike(), strike(), strike()]
+    await hostSends([...stealing, strike()], stealing)
+    expect(audio.started).toHaveLength(0)
+    expect(screen.queryByTestId('strike-flash')).toBeNull()
+  })
+
+  it('cuts off sounds still playing when an action is undone', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    const twoStrikes = [...playing, strike(), strike()]
+    await hostSends(twoStrikes, [...twoStrikes, strike()])
+    await waitFor(() => expect(audio.started.length).toBeGreaterThan(0))
+    await hostSends(twoStrikes)
+    expect(audio.started.every((s) => audio.stopsAt(s) <= 10)).toBe(true)
+  })
+
+  it('turns sound on with the F key when no choice has been made', async () => {
+    vi.stubGlobal('AudioContext', fakeAudioContext().AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.keyboard('f')
+    expect(
+      screen.getByRole('button', { name: 'Turn sound off' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps sound off after the host turns it off, even going full screen', async () => {
+    vi.stubGlobal('AudioContext', fakeAudioContext().AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    await user.click(screen.getByRole('button', { name: 'Turn sound off' }))
+    await user.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(
+      screen.getByRole('button', { name: 'Turn sound on' }),
+    ).toBeInTheDocument()
+  })
+
+  it('closes the audio when sound is turned off, so nothing queued plays later', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    await user.click(screen.getByRole('button', { name: 'Turn sound off' }))
+    expect(audio.lifecycle.closed).toBe(1)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    expect(audio.lifecycle.created).toBe(2)
+  })
+
+  it('plays the crowd "oooo" for a wrong answer once sound is on', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    expect(
+      screen.getByRole('button', { name: 'Turn sound off' }),
+    ).toBeInTheDocument()
+
+    await hostSends(playing, [...playing, strike()])
+    await waitFor(() =>
+      expect(
+        audio.started.filter((s) => s.wave === 'sawtooth').length,
+      ).toBeGreaterThanOrEqual(CROWD_VOICES),
+    )
+  })
+
+  it('plays nothing while sound is turned off, even after it was on', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    await user.click(screen.getByRole('button', { name: 'Turn sound off' }))
+    await hostSends(playing, [...playing, strike()])
+    await screen.findByTestId('strike-flash')
+    expect(audio.started).toHaveLength(0)
+  })
+
+  it('stays silent until sound is turned on', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    render(<BoardWindow />)
+    await hostSends(playing, [...playing, strike()])
+    await screen.findByTestId('strike-flash')
+    expect(audio.started).toHaveLength(0)
+  })
+})
