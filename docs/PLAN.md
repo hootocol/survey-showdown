@@ -47,6 +47,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D16 | **A board holds 4 to 10 answers** (user, 2026-12-07)                          | Replaces the earlier 3–8. The engine refuses a round outside 4–10; the board lays out 8 slots (two columns of 4) for up to 8 answers and 10 slots (two columns of 5) for 9–10. A sudden-death board shows its single tile in the 4-slot column.                                                                                                                                                                                                                                                       |
 | D17 | **A wrong answer plays the crowd's "oooo"** (user, 2026-12-07)                | Original Web Audio synthesis of a disappointed crowd, played right after the strike buzz on every wrong answer: main-round strikes, face-off misses and a failed steal. Not a recording.                                                                                                                                                                                                                                                                                                              |
 | D18 | **AI question sets load straight into the library** (user, 2026-12-07)        | From the survey library: give a topic and how many questions; Claude's questions are added to a new (or the chosen) question set immediately, no copy/paste. Remove any question you don't want; ask for N more for the same set, and Claude is told the questions already in it so it doesn't repeat them. Every question stays editable (D13).                                                                                                                                                      |
+| D19 | **Always show whose turn it is** (user, 2026-12-07)                           | Both the TV and the host console label each family: **Face-off** (both), **Play or pass?** (face-off winner), **Playing** (the family answering), **Steal!** (the other family after three strikes). The family with the turn glows (red and pulsing for a steal); the other dims. One engine rule (`turnRole`) drives both screens.                                                                                                                                                                  |
 
 ---
 
@@ -75,6 +76,8 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
     questions** and have AI generate them **straight into a set**; **remove** unwanted
     questions and **request more** for the same set (D18).
 17. **Runs on a MacBook** as well as Windows (any modern browser; §8).
+18. **It is always clear which family is answering**, on the TV and the host console:
+    the playing family after play/pass, then the stealing family after three strikes (D19).
 
 ---
 

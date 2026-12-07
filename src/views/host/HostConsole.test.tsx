@@ -126,6 +126,27 @@ describe('host console', () => {
     expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
   })
 
+  it('marks which family is answering, and moves it to the stealers after three strikes', async () => {
+    const user = await startSmithsVsJoneses()
+    const card = (family: string) =>
+      screen.getByRole('group', { name: `${family} score` })
+    expect(card('Smiths')).toHaveTextContent('Face-off')
+    await user.click(answerButton(/answer 1: batteries/i))
+    await user.click(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    )
+    expect(card('Smiths')).toHaveTextContent('Play or pass?')
+    await user.click(screen.getByRole('button', { name: 'Play' }))
+    expect(card('Smiths')).toHaveTextContent('Playing')
+    expect(card('Joneses')).not.toHaveTextContent('Playing')
+    for (let i = 0; i < 3; i++) {
+      await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    }
+    expect(card('Joneses')).toHaveTextContent('Steal!')
+    expect(card('Smiths')).not.toHaveTextContent('Playing')
+    expect(card('Smiths')).toHaveClass('score--waiting')
+  })
+
   it('shows face-off misses to the host', async () => {
     const user = await startSmithsVsJoneses()
     await user.click(screen.getByRole('button', { name: /wrong answer/i }))

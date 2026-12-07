@@ -52,6 +52,7 @@ export interface BoardView {
   strikes: number
   faceoffMisses: number
   controllingTeam: TeamId | null
+  faceoffWinner: TeamId | null
 }
 
 export function toBoardView(state: GameState): BoardView {
@@ -86,5 +87,6 @@ export function toBoardView(state: GameState): BoardView {
     strikes: round?.strikes ?? 0,
     faceoffMisses: round?.faceoffMisses ?? 0,
     controllingTeam: round?.controllingTeam ?? null,
+    faceoffWinner: round?.faceoffWinner ?? null,
   }
 }

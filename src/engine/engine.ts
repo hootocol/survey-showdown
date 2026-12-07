@@ -22,12 +22,44 @@ import {
 const TEAM_IDS: readonly unknown[] = TEAMS
 const PLAY_CHOICES: readonly unknown[] = Object.values(PlayChoice)
 
-/**
- * True while a family is answering for the bank (playing, or the other family
- * stealing): the board and host highlight that family only then.
- */
-export function isBoardInPlay(phase: RoundPhase | null): boolean {
-  return phase === RoundPhase.PLAYING || phase === RoundPhase.STEAL
+/** What a family is doing right now in the round, so both screens can show it. */
+export const TurnRole = {
+  /** Both families: one player each is up for the face-off. */
+  FACEOFF: 'faceoff',
+  /** The face-off winner is choosing to play or pass. */
+  DECIDING: 'deciding',
+  /** This family is answering for the bank. */
+  PLAYING: 'playing',
+  /** Three strikes: this family gets one answer to steal the bank. */
+  STEALING: 'stealing',
+  /** The other family has the turn. */
+  WAITING: 'waiting',
+} as const
+export type TurnRoleId = (typeof TurnRole)[keyof typeof TurnRole]
+
+/** The round facts that decide whose turn it is (from the game or the board view). */
+export interface TurnInfo {
+  roundPhase: RoundPhase | null
+  controllingTeam: TeamId | null
+  faceoffWinner: TeamId | null
+}
+
+/** `team`'s part in the round right now; null when nobody is answering. */
+export function turnRole(turn: TurnInfo, team: TeamId): TurnRoleId | null {
+  switch (turn.roundPhase) {
+    case RoundPhase.FACEOFF:
+      return TurnRole.FACEOFF
+    case RoundPhase.PLAY_OR_PASS:
+      return team === turn.faceoffWinner ? TurnRole.DECIDING : TurnRole.WAITING
+    case RoundPhase.PLAYING:
+      return team === turn.controllingTeam ? TurnRole.PLAYING : TurnRole.WAITING
+    case RoundPhase.STEAL:
+      return team === turn.controllingTeam
+        ? TurnRole.WAITING
+        : TurnRole.STEALING
+    default:
+      return null
+  }
 }
 
 export const initialGameState: GameState = {

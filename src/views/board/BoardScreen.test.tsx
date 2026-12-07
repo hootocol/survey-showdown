@@ -59,6 +59,56 @@ describe('board screen', () => {
     expect(screen.getByLabelText('2 strikes')).toBeInTheDocument()
   })
 
+  it('shows the face-off winner deciding to play or pass', () => {
+    const deciding = run([
+      startGame(config),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.B),
+    ])
+    render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(deciding), theme: Theme.CLASSIC }}
+      />,
+    )
+    const panel = (name: string) =>
+      screen.getByText(name).closest('.family') as HTMLElement
+    expect(panel('Joneses')).toHaveTextContent('Play or pass?')
+    expect(panel('Smiths')).toHaveClass('family--waiting')
+  })
+
+  it('shows who is answering: the playing family, then the family stealing', () => {
+    const playing = [
+      startGame(config),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      play,
+    ]
+    const panel = (name: string) =>
+      screen.getByText(name).closest('.family') as HTMLElement
+    const during = render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(run(playing)), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(panel('Smiths')).toHaveTextContent('Playing')
+    expect(panel('Smiths')).toHaveClass('family--playing')
+    expect(panel('Joneses')).toHaveClass('family--waiting')
+    during.unmount()
+
+    const stealing = run([...playing, strike(), strike(), strike()])
+    render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(stealing), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(panel('Joneses')).toHaveTextContent('Steal!')
+    expect(panel('Joneses')).toHaveClass('family--stealing')
+    expect(panel('Smiths')).toHaveClass('family--waiting')
+    expect(panel('Smiths')).not.toHaveTextContent('Playing')
+  })
+
   it('stops highlighting the playing family once the round is won', () => {
     const playing = [
       startGame(config),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { applyEvent, canApply, initialGameState } from './engine'
+import {
+  applyEvent,
+  canApply,
+  initialGameState,
+  TurnRole,
+  turnRole,
+} from './engine'
 import {
   faceoffWon,
   makeQuestion,
@@ -12,7 +18,7 @@ import {
   startRound,
   strike,
 } from './testFixtures'
-import type { GameEvent } from './types'
+import type { GameEvent, TeamId } from './types'
 import {
   DEFAULT_CONFIG,
   GameEventType,
@@ -419,5 +425,50 @@ describe('checking whether an action is allowed', () => {
     expect(canApply(state, reveal('q1-sandwiches'))).toBe(true)
     expect(canApply(state, faceoffWon(Team.A))).toBe(false)
     expect(state.round!.revealedIds).toEqual([])
+  })
+})
+
+describe('whose turn it is', () => {
+  const roleOf = (events: GameEvent[], team: TeamId) => {
+    const round = run(events).round!
+    return turnRole(
+      {
+        roundPhase: round.phase,
+        controllingTeam: round.controllingTeam,
+        faceoffWinner: round.faceoffWinner,
+      },
+      team,
+    )
+  }
+  const faceoff = [startGame(), startRound()]
+  const deciding = [...faceoff, reveal('q1-sandwiches'), faceoffWon(Team.A)]
+
+  it('puts both families in the face-off', () => {
+    expect(roleOf(faceoff, Team.A)).toBe(TurnRole.FACEOFF)
+    expect(roleOf(faceoff, Team.B)).toBe(TurnRole.FACEOFF)
+  })
+
+  it('has the face-off winner decide play or pass', () => {
+    expect(roleOf(deciding, Team.A)).toBe(TurnRole.DECIDING)
+    expect(roleOf(deciding, Team.B)).toBe(TurnRole.WAITING)
+  })
+
+  it('names the family that plays, whether they played or were passed to', () => {
+    expect(roleOf([...deciding, play], Team.A)).toBe(TurnRole.PLAYING)
+    expect(roleOf([...deciding, play], Team.B)).toBe(TurnRole.WAITING)
+    expect(roleOf([...deciding, pass], Team.B)).toBe(TurnRole.PLAYING)
+    expect(roleOf([...deciding, pass], Team.A)).toBe(TurnRole.WAITING)
+  })
+
+  it('hands the turn to the other family for the steal', () => {
+    const steal = [...deciding, play, strike(), strike(), strike()]
+    expect(roleOf(steal, Team.B)).toBe(TurnRole.STEALING)
+    expect(roleOf(steal, Team.A)).toBe(TurnRole.WAITING)
+  })
+
+  it('has nobody answering once the round is won', () => {
+    const over = [...deciding, play, strike(), strike(), strike(), strike()]
+    expect(roleOf(over, Team.A)).toBeNull()
+    expect(roleOf(over, Team.B)).toBeNull()
   })
 })

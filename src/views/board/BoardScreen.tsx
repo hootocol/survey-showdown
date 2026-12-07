@@ -1,5 +1,6 @@
 import { GAME_TITLE } from '../../app/brand'
-import { isBoardInPlay } from '../../engine/engine'
+import { turnRole } from '../../engine/engine'
+import { TURN_LABELS } from '../turnLabels'
 import type { BoardView } from '../../engine/boardView'
 import type { TeamId } from '../../engine/types'
 import { Team } from '../../engine/types'
@@ -92,13 +93,14 @@ export function BoardScreen({
 }
 
 function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
-  const playing =
-    view.controllingTeam === team && isBoardInPlay(view.roundPhase)
+  const role = turnRole(view, team)
+  const turnLabel = role && TURN_LABELS[role]
   const winner = view.winner === team
   return (
     <div
-      className={`family ${playing ? 'family--playing' : ''} ${winner ? 'family--winner' : ''}`}
+      className={`family ${role ? `family--${role}` : ''} ${winner ? 'family--winner' : ''}`}
     >
+      {turnLabel && <span className="family__turn">{turnLabel}</span>}
       <span className="family__name">{view.teamNames[team]}</span>
       {/* Keyed by score so the number pops each time it changes. */}
       <span key={view.scores[team]} className="family__score">

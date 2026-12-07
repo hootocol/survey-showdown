@@ -100,11 +100,47 @@
   background: #1c1245;
   border: 2px solid transparent;
 }
-.score--playing {
-  border-color: #ffd86b;
+.score__who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
 }
 .score__name {
   font-weight: 700;
+}
+/* Whose turn it is, matching the board. */
+.score__turn {
+  padding: 0.1rem 0.55rem;
+  border-radius: 99rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1a1030;
+  background: #ffd86b;
+}
+.score--faceoff .score__turn {
+  background: #e8e4ff;
+}
+.score--deciding {
+  border-color: #ff3fa4;
+}
+.score--deciding .score__turn {
+  color: #fff;
+  background: #ff3fa4;
+}
+.score--playing {
+  border-color: #ffd86b;
+}
+.score--stealing {
+  border-color: #ff2d4b;
+  background: #3a0f2a;
+}
+.score--stealing .score__turn {
+  color: #fff;
+  background: #ff2d4b;
+}
+.score--waiting {
+  opacity: 0.55;
 }
 .score__value {
   font-size: 1.8rem;

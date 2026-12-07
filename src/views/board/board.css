@@ -302,10 +302,58 @@
     transform: scale(1.4);
   }
 }
+/* Whose turn it is: a label above the name, a glow, and the other family dims. */
+.family {
+  transition:
+    opacity 0.4s,
+    filter 0.4s;
+}
+.family__turn {
+  padding: 0.3cqh 1.1cqw;
+  border-radius: 99cqw;
+  font-size: 1.8cqw;
+  line-height: 1.2;
+  color: #1a1030;
+  background: #ffd86b;
+}
+.family--faceoff .family__turn {
+  background: #fff;
+}
+.family--deciding {
+  box-shadow:
+    0 0 0 0.25cqw #ff3fa4,
+    0 0 1.5cqw #ff3fa4;
+}
+.family--deciding .family__turn {
+  color: #fff;
+  background: #ff3fa4;
+}
 .family--playing {
   box-shadow:
     0 0 0 0.25cqw #ffd86b,
     0 0 1.5cqw #ffd86b;
+}
+.family--stealing {
+  box-shadow:
+    0 0 0 0.3cqw #ff2d4b,
+    0 0 2cqw #ff2d4b;
+  animation: steal-pulse 0.9s ease-in-out infinite alternate;
+}
+.family--stealing .family__turn {
+  font-size: 2.3cqw;
+  color: #fff;
+  background: #ff2d4b;
+}
+@keyframes steal-pulse {
+  to {
+    box-shadow:
+      0 0 0 0.3cqw #ff2d4b,
+      0 0 4cqw #ff2d4b;
+  }
+}
+.family--waiting {
+  opacity: 0.45;
+  filter: saturate(0.5);
 }
 .family__badge {
   font-size: 1.8cqw;
@@ -702,6 +750,7 @@
   .bulb,
   .marquee__bulb,
   .family__score,
+  .family--stealing,
   .strike {
     animation: none;
   }

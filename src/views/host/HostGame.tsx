@@ -1,5 +1,6 @@
 import { AnswerStatus, answerStatus } from '../../engine/boardView'
-import { canApply, isBoardInPlay, otherTeam } from '../../engine/engine'
+import { canApply, otherTeam, turnRole } from '../../engine/engine'
+import { TURN_LABELS } from '../turnLabels'
 import type { GameEvent, GameState } from '../../engine/types'
 import {
   GameEventType,
@@ -61,19 +62,35 @@ export function HostGame({ state, upcoming, dispatch }: HostGameProps) {
   return (
     <section className="host-game">
       <div className="scores">
-        {TEAMS.map((team) => (
-          <div
-            key={team}
-            role="group"
-            aria-label={`${names[team]} score`}
-            className={`score ${round?.controllingTeam === team && isBoardInPlay(round.phase) ? 'score--playing' : ''}`}
-          >
-            <span className="score__name">{names[team]}</span>
-            <span className="score__value" data-testid="score">
-              {state.scores[team]}
-            </span>
-          </div>
-        ))}
+        {TEAMS.map((team) => {
+          const role = round
+            ? turnRole(
+                {
+                  roundPhase: round.phase,
+                  controllingTeam: round.controllingTeam,
+                  faceoffWinner: round.faceoffWinner,
+                },
+                team,
+              )
+            : null
+          const turnLabel = role && TURN_LABELS[role]
+          return (
+            <div
+              key={team}
+              role="group"
+              aria-label={`${names[team]} score`}
+              className={`score ${role ? `score--${role}` : ''}`}
+            >
+              <span className="score__who">
+                <span className="score__name">{names[team]}</span>
+                {turnLabel && <span className="score__turn">{turnLabel}</span>}
+              </span>
+              <span className="score__value" data-testid="score">
+                {state.scores[team]}
+              </span>
+            </div>
+          )
+        })}
         {round && (
           <div className="round-info">
             <span>Round {round.number}</span>
