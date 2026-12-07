@@ -48,20 +48,6 @@
   background: #7fe0b0;
 }
 
-/* The file picker stays reachable by keyboard inside its button-styled label. */
-.library__import:focus-within {
-  outline: 2px solid #19d3c5;
-  outline-offset: 2px;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .library__fields {
   display: grid;
   grid-template-columns: 1fr 2fr;

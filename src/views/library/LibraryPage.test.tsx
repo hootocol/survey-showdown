@@ -3,8 +3,6 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadLibrary } from '../../surveys/library'
-import { packFileText } from '../../surveys/packFile'
-import { generalPack } from '../../surveys/samples/generalPack'
 import { LibraryPage } from './LibraryPage'
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -41,6 +39,12 @@ async function fillQuestion(
 describe('question set library', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.unstubAllGlobals())
+
+  it('has no way to import or export files: sets are made in the app', () => {
+    render(<LibraryPage />)
+    expect(screen.queryByText(/import/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+  })
 
   it('lists the sample sets, ready to play', () => {
     render(<LibraryPage />)
@@ -159,63 +163,5 @@ describe('question set library', () => {
     expect(saved()).toHaveLength(1)
     await user.click(button('Yes, delete "New question set"'))
     expect(saved()).toEqual([])
-  })
-
-  it('imports a set from a file', async () => {
-    const user = userEvent.setup()
-    render(<LibraryPage />)
-    const file = new File([packFileText(generalPack)], 'fun.survey.json', {
-      type: 'application/json',
-    })
-    await user.upload(screen.getByLabelText('Import a set from a file'), file)
-    expect(
-      await screen.findByText('Imported "General Fun".'),
-    ).toBeInTheDocument()
-    expect(saved()).toHaveLength(1)
-    expect(saved()[0].id).not.toBe(generalPack.id)
-  })
-
-  it("explains a file that isn't a question set", async () => {
-    const user = userEvent.setup()
-    render(<LibraryPage />)
-    const file = new File(['{"hello": 1}'], 'nope.json', {
-      type: 'application/json',
-    })
-    await user.upload(screen.getByLabelText('Import a set from a file'), file)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "That file isn't a question set",
-    )
-    expect(saved()).toEqual([])
-  })
-
-  it("explains a file that can't be read at all", async () => {
-    const user = userEvent.setup()
-    render(<LibraryPage />)
-    const file = new File(['x'], 'broken.json', { type: 'application/json' })
-    file.text = () => Promise.reject(new Error('gone'))
-    await user.upload(screen.getByLabelText('Import a set from a file'), file)
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "That file couldn't be read.",
-    )
-  })
-
-  it('exports a set as a file', async () => {
-    const createObjectURL = vi.fn(() => 'blob:set')
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        expect(this.download).toBe('general-fun.survey.json')
-        expect(this.href).toBe('blob:set')
-      })
-    const user = userEvent.setup()
-    render(<LibraryPage />)
-    await user.click(
-      within(entry('General Fun')).getByRole('button', { name: 'Export' }),
-    )
-    expect(click).toHaveBeenCalledOnce()
-    const blob = (createObjectURL.mock.calls[0] as unknown[])[0] as Blob
-    expect(JSON.parse(await blob.text()).pack.title).toBe('General Fun')
-    click.mockRestore()
   })
 })

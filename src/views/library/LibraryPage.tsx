@@ -1,15 +1,6 @@
 import { useState } from 'react'
-import type { ChangeEvent } from 'react'
 import { routeHref, Route } from '../../app/useHashRoute'
 import { blankPack, duplicatePack } from '../../surveys/library'
-import {
-  MAX_PACK_FILE_BYTES,
-  PACK_FILE_TOO_BIG,
-  packFileName,
-  packFileText,
-  PackFileError,
-  readPackFile,
-} from '../../surveys/packFile'
 import { SAMPLE_PACKS } from '../../surveys/samples'
 import type { SurveyPack } from '../../surveys/types'
 import { useLibrary } from '../../surveys/useLibrary'
@@ -19,66 +10,18 @@ import '../host/host.css'
 import './library.css'
 
 const now = () => new Date().toISOString()
-const UNREADABLE_FILE = "That file couldn't be read."
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-function downloadPack(pack: SurveyPack) {
-  const url = URL.createObjectURL(
-    new Blob([packFileText(pack)], { type: 'application/json' }),
-  )
-  const link = document.createElement('a')
-  link.href = url
-  link.download = packFileName(pack)
-  link.click()
-  // Revoked later: revoking at once can cancel the download in some browsers.
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
 
 /** The question set library: the samples, your own sets, and the set editor. */
 export function LibraryPage() {
   const library = useLibrary(localStorage)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
-  const [importError, setImportError] = useState<string | null>(null)
   const editing = library.packs.find((p) => p.id === editingId) ?? null
 
   const open = (pack: SurveyPack) => {
     library.savePack(pack)
-    setMessage(null)
     setEditingId(pack.id)
-  }
-
-  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget
-    const file = input.files?.[0]
-    if (!file) return
-    const fail = (why: string) => {
-      setMessage(null)
-      setImportError(why)
-    }
-    try {
-      if (file.size > MAX_PACK_FILE_BYTES) {
-        fail(PACK_FILE_TOO_BIG)
-        return
-      }
-      let text: string
-      try {
-        text = await file.text()
-      } catch {
-        fail(UNREADABLE_FILE)
-        return
-      }
-      const pack = readPackFile(text)
-      library.savePack(pack)
-      setImportError(null)
-      setMessage(`Imported "${packTitle(pack)}".`)
-    } catch (e) {
-      if (!(e instanceof PackFileError)) throw e
-      fail(e.message)
-    } finally {
-      input.value = '' // the same file can be picked again
-    }
   }
 
   const entry = (pack: SurveyPack, own: boolean) => {
@@ -111,13 +54,6 @@ export function LibraryPage() {
             onClick={() => open(duplicatePack(pack, now()))}
           >
             Duplicate
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => downloadPack(pack)}
-          >
-            Export
           </button>
           {own &&
             (deletingId === pack.id ? (
@@ -186,27 +122,7 @@ export function LibraryPage() {
               >
                 New question set
               </button>
-              <label className="button library__import">
-                Import a set from a file
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  className="visually-hidden"
-                  onChange={importFile}
-                />
-              </label>
             </div>
-            {importError && (
-              <p className="host__error" role="alert">
-                {importError}
-              </p>
-            )}
-            {message && (
-              <p className="host__status" role="status">
-                {message}
-              </p>
-            )}
-
             <section className="library__section">
               <h2>Your sets</h2>
               {library.packs.length === 0 ? (

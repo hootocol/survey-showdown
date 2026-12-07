@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from '../storage'
-import { createId, readPack } from './packFile'
+import { createId, readPack } from './storedPack'
 import { SURVEYED_DEFAULT } from './samples/build'
 import type { SurveyAnswer, SurveyPack, SurveyQuestion } from './types'
 import { MIN_ANSWERS, SurveySource } from './types'

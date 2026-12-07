@@ -1,5 +1,5 @@
 import type { SurveyPack, SurveyQuestion } from '../surveys/types'
-import { readPack } from '../surveys/packFile'
+import { readPack } from '../surveys/storedPack'
 import * as bonusRules from './bonus'
 import { assertPlayableQuestion } from './questionRules'
 import type {

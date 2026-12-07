@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 
 **Status:** Phases 0–5 done — a full game, including the bonus round, plays on the
 TV with sound, both themes, undo/redo and saved games, from the sample sets or your
-own (question set library with editor and import/export). Not built yet: Claude
+own (question set library with an editor; no files, D26). Not built yet: Claude
 (Phase 7) and mic + matching (Phase 6). Next up: Phase 7, then Phase 6 (user,
 2026-12-07: library, then AI, then the mic).
 
@@ -55,6 +55,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D23 | **Bold, forceful sounds** (user, 2026-12-07)                                  | Every sound is louder and carries a low-end layer (a diving "thump" or a sub-bass note) for weight, except the clock tick and the points chime. The mix runs hot through a soft saturator (grit), a fast compressor, then make-up gain: peaks sit near 0.9 of full scale, never clipping; 10–24 dB louder than before.                                                                                                                                                                                |
 | D24 | **Fast money: the host picks, the AI summarises** (user, 2026-12-07)          | The host never types what was said. Collecting answers by hand, the host clicks the survey answer given, or **Not on the survey**; the board shows the survey's words (or a dash). When the AI is listening (§7.1), it matches what was said to a listed answer or none, and the board shows a short summary of what the player said; the host can still override. **Not on the survey**, **Pass** and **End turn** sit above the answer list.                                                        |
 | D25 | **An intro tune when a game starts** (user, 2026-12-07)                       | About 7 s of electronic game-show music: synth brass stabs, an arpeggiated lead, an octave-bouncing bass and drums over an original I–vi–IV–V in D, ending on one big chord. The user asked for something resembling the show's theme, "just different enough": declined, a deliberate near-copy of a copyrighted melody is still a copy (§9). It is original, in the same spirit. Anything on the board cuts it short, so play never waits for it.                                                   |
+| D26 | **No question set files** (user, 2026-12-07)                                  | Sets are never imported or exported: they are made in the app, by the AI (Phase 7). The library keeps the editor for fixing a set and the samples; the import/export built in Phase 2 was removed.                                                                                                                                                                                                                                                                                                    |
 
 ---
 
@@ -253,8 +254,8 @@ src/
   sound/         # Web Audio synth (sounds.ts), useSound, fakeAudioContext (tests)
   sync/          # BroadcastChannel host/board bridge + hooks
   settings/      # theme + persisted choices
-  surveys/       # survey types, validation (editor checks, playablePack), packFile
-                 #   (import/export, reading stored sets), library storage +
+  surveys/       # survey types, validation (editor checks, playablePack), storedPack
+                 #   (reading stored sets back safely), library storage +
                  #   useLibrary, samples/ (two original packs)
   storage.ts     # localStorage keys
   views/
@@ -307,11 +308,11 @@ Validation rules:
   A pack's optional `bonusQuestions` holds them (5 are used); without five, the bonus
   round uses main questions not played in this game.
 
-Storage & sharing:
+Storage:
 
-- Your sets live in browser storage (`survey-showdown:survey-library`); **Import/Export
-  as JSON** files (`*.survey.json`, max 1 MB). An imported set gets all-new ids. A stored
-  set that can't be read is skipped, after the stored text is copied to a backup key.
+- Your sets live in browser storage (`survey-showdown:survey-library`), made in the app
+  (by the AI, Phase 7); there are no question set files (D26). A stored set that can't
+  be read is skipped, after the stored text is copied to a backup key.
 - A set is played as it was when the game started: the START_GAME event carries a copy
   (`GameState.pack`), so editing or switching sets can't change a game under way.
 - Unfinished questions are left out of play; a set needs 2 complete questions to start.
@@ -484,7 +485,7 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
       remove individual questions) — also the home for AI-generated sets (D18).
       `#/library`, linked from the host bar as "Question sets"
 - [x] Editor (header, questions, answers, points, aliases) with validation feedback
-- [x] Import / export JSON
+- [x] ~~Import / export JSON~~ — built, then removed: sets are made in the app (D26)
 - [x] Save the chosen survey pack with the game (START_GAME carries it)
 - [ ] Follow-up (from the Phase 2 review): keyboard focus after editor buttons that
       remove what had focus (Delete confirm, Done, Remove question/answer); an undo or
