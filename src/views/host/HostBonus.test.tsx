@@ -2,8 +2,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bonusP1Answering, run } from '../../engine/testFixtures'
-import { HostBonus } from './HostBonus'
 import { HostConsole } from './HostConsole'
 
 beforeEach(() => localStorage.clear())
@@ -83,37 +81,25 @@ describe('bonus round on the host console', () => {
     expect(status()).toHaveTextContent(/turn over player 1's points/i)
   })
 
-  it('lets the host type what was said for an answer not on the survey', async () => {
+  it('records an answer with one click: the answer given, or "Not on the survey"', async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
-    await user.type(screen.getByLabelText('What they said'), 'Kiwi')
+    // Nothing to type: the host only picks.
+    expect(screen.queryByRole('textbox')).toBeNull()
     await user.click(button('Not on the survey'))
-    expect(row(1)).toHaveTextContent('Kiwi 0')
-    // A fresh box for the next question.
-    expect(screen.getByLabelText('What they said')).toHaveValue('')
+    expect(row(1)).toHaveTextContent('Not on the survey 0')
+    expect(
+      screen.getByRole('heading', { name: /question 2 of 5/i }),
+    ).toBeInTheDocument()
   })
 
-  it('puts what they said in the board, whichever answer it matched', async () => {
-    const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
-    await user.type(screen.getByLabelText('What they said'), 'a green apple')
-    await user.click(button('Apple, 38 points'))
-    expect(row(1)).toHaveTextContent('a green apple 38')
-    // Ready for the next answer straight away.
-    expect(screen.getByLabelText('What they said')).toHaveFocus()
-    expect(screen.getByLabelText('What they said')).toHaveValue('')
-  })
-
-  it('puts the words box and "Not on the survey" above the answer list', async () => {
+  it('puts "Not on the survey", Pass and End turn above the answer list', async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
     const firstAnswer = button('Apple, 38 points')
-    for (const control of [
-      screen.getByLabelText('What they said'),
-      button('Not on the survey'),
-    ]) {
+    for (const name of ['Not on the survey', 'Pass', 'End turn']) {
       expect(
-        control.compareDocumentPosition(firstAnswer) &
+        button(name).compareDocumentPosition(firstAnswer) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     }
@@ -140,19 +126,6 @@ describe('bonus round on the host console', () => {
     expect(button('Start the clock (25 seconds)')).toBeInTheDocument()
   })
 
-  it('starts each question with an empty "What they said", even after an undo', async () => {
-    const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
-    await user.click(button('Apple, 38 points'))
-    // Typed for question 2 but never recorded, then back to question 1.
-    await user.type(screen.getByLabelText('What they said'), 'Plum')
-    await user.click(button('Undo'))
-    expect(
-      screen.getByRole('heading', { name: /question 1 of 5/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText('What they said')).toHaveValue('')
-  })
-
   it("asks player 2 to try again when they repeat player 1's answer", async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
@@ -166,8 +139,6 @@ describe('bonus round on the host console', () => {
     await user.click(button('Start the clock (25 seconds)'))
     await user.click(button('Apple, 38 points — player 1 said this'))
     expect(screen.getByRole('alert')).toHaveTextContent(/try again/i)
-    // Same question: the cursor is back in the words box for their next try.
-    expect(screen.getByLabelText('What they said')).toHaveFocus()
     expect(
       screen.getByRole('heading', { name: /question 1 of 5/i }),
     ).toBeInTheDocument()
@@ -212,13 +183,5 @@ describe('bonus round on the host console', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Bonus round points and seconds must be numbers above zero',
     )
-  })
-
-  it('keeps the typed words if the answer is refused', async () => {
-    const user = userEvent.setup()
-    render(<HostBonus state={run(bonusP1Answering())} dispatch={() => false} />)
-    await user.type(screen.getByLabelText('What they said'), 'Kiwi')
-    await user.click(button('Not on the survey'))
-    expect(screen.getByLabelText('What they said')).toHaveValue('Kiwi')
   })
 })

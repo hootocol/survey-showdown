@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
 import {
   bonusClockEndsAt,
@@ -103,12 +102,7 @@ export function HostBonus({ state, dispatch }: HostBonusProps) {
       )}
 
       {bonus.phase === BonusPhase.ANSWERING && (
-        <AnswerControls
-          // A fresh "What they said" box for each question (and after an undo).
-          key={`${bonus.player}-${bonus.current}`}
-          bonus={bonus}
-          dispatch={dispatch}
-        />
+        <AnswerControls bonus={bonus} dispatch={dispatch} />
       )}
 
       {next !== null && (
@@ -149,23 +143,9 @@ function AnswerControls({
 }) {
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
-  const [words, setWords] = useState('')
-  const wordsRef = useRef<HTMLInputElement>(null)
-  // Each question starts with the cursor in the words box, ready to type.
-  useEffect(() => wordsRef.current?.focus(), [])
-
-  /** Records the answer with what they said (D24): the board shows those words. */
-  const record = (answerId: string | null) => {
-    const done = dispatch({
-      type: GameEventType.BONUS_ANSWER,
-      answerId,
-      text: words,
-    })
-    if (done) {
-      setWords('')
-      wordsRef.current?.focus()
-    }
-  }
+  // The host picks what was said; the board shows the survey's words (D24).
+  const record = (answerId: string | null) =>
+    dispatch({ type: GameEventType.BONUS_ANSWER, answerId })
 
   return (
     <>
@@ -179,15 +159,6 @@ function AnswerControls({
       )}
       {/* Above the answers, so they're in reach however long the list is. */}
       <div className="actions host-bonus__answer-bar">
-        <label className="host-bonus__words">
-          What they said
-          <input
-            ref={wordsRef}
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-            placeholder="type it, then click the answer"
-          />
-        </label>
         <button
           type="button"
           className="button button--primary"

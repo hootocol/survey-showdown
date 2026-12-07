@@ -196,7 +196,7 @@ describe('answers on the board as they are given', () => {
     })
   })
 
-  it('shows what the player said, even for an answer on the survey', () => {
+  it("shows words given with the answer (the AI's summary of what was said)", () => {
     const bonus = bonusOf([
       ...p1Answering,
       bonusAnswer('b1-chips', ' potato crisps '),

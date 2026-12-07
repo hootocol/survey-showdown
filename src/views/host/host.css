@@ -265,12 +265,6 @@
   color: #fff;
   background: #ff2d4b;
 }
-.host-bonus__words {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 600;
-}
 .bonus-table {
   width: 100%;
   margin-top: 1.25rem;
@@ -299,7 +293,4 @@
 }
 .host-bonus__answer-bar {
   margin: 0 0 0.9rem;
-}
-.host-bonus__words input {
-  min-width: 18rem;
 }

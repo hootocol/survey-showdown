@@ -196,7 +196,7 @@ export type GameEvent =
   /** `at`: the host's clock (ms since epoch), recorded so replays agree. */
   | { type: typeof GameEventType.BONUS_START_CLOCK; at: number }
   /** `answerId` null: the answer isn't on the survey. */
-  /** `text`: what the player said, shown on the board (optional; D24). */
+  /** `text`: the AI's short summary of what was said, shown on the board (D24). */
   | {
       type: typeof GameEventType.BONUS_ANSWER
       answerId: string | null
