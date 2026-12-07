@@ -106,7 +106,8 @@ export function startClock(state: GameState, at: number): GameState {
 
 /**
  * Records the player's answer; its words show on the board at once (D22), its
- * points wait for the reveal. `text` is what was said, for an answer not on the survey.
+ * points wait for the reveal. `text` is what the player said (D24): shown on the
+ * board whether or not it matched a survey answer.
  */
 export function answer(
   state: GameState,
@@ -134,7 +135,8 @@ export function answer(
     ...emptyEntry,
     status: BonusEntryStatus.ANSWERED,
     answerId: match?.id ?? null,
-    text: match?.text ?? (typeof text === 'string' ? text.trim() : ''),
+    // What the player said, when the host typed it (D24); else the survey's words.
+    text: (typeof text === 'string' ? text.trim() : '') || match?.text || '',
     points: match?.points ?? 0,
     textRevealed: true,
   })

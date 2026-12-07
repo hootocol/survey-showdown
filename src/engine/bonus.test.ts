@@ -196,9 +196,19 @@ describe('answers on the board as they are given', () => {
     })
   })
 
-  it('ignores typed words for an answer that is on the survey', () => {
-    const bonus = bonusOf([...p1Answering, bonusAnswer('b1-chips', 'crisps')])
-    expect(bonus.entries[0][0].text).toBe('Chips')
+  it('shows what the player said, even for an answer on the survey', () => {
+    const bonus = bonusOf([
+      ...p1Answering,
+      bonusAnswer('b1-chips', ' potato crisps '),
+    ])
+    expect(bonus.entries[0][0]).toMatchObject({
+      answerId: 'b1-chips',
+      text: 'potato crisps',
+      points: 10,
+    })
+    // Nothing typed: the survey's own words.
+    const plain = bonusOf([...p1Answering, bonusAnswer('b1-chips', '  ')])
+    expect(plain.entries[0][0].text).toBe('Chips')
   })
 })
 

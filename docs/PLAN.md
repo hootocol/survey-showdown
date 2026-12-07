@@ -53,6 +53,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D21 | **A repeated answer gets a quick "dn-dn" buzzer** (user, 2026-12-07)          | When player 2 repeats player 1's survey answer, the board plays two quick, low buzzer hits and the host sees "ask them to try again"; nothing is recorded, the question stays open.                                                                                                                                                                                                                                                                                                                   |
 | D22 | **Bonus answers show as they're given; points wait** (user, 2026-12-07)       | Each answer's words appear on the board the moment the host records it (for one not on the survey, what the host typed in "What they said", or nothing). After the clock, **Reveal** turns over the points one answer at a time. Player 1's answers and points stay up after their last reveal; the host clicks **Hide player 1's answers** before player 2 comes back. Replaces the earlier words-then-points reveal.                                                                                |
 | D23 | **Bold, forceful sounds** (user, 2026-12-07)                                  | Every sound is louder and carries a low-end layer (a diving "thump" or a sub-bass note) for weight, except the clock tick and the points chime. The mix runs hot through a soft saturator (grit), a fast compressor, then make-up gain: peaks sit near 0.9 of full scale, never clipping; 10–24 dB louder than before.                                                                                                                                                                                |
+| D24 | **Fast money shows what the player actually said** (user, 2026-12-07)         | The host types the player's words in **What they said**, then clicks the survey answer they match (or **Not on the survey**); the board shows those words, scored by the matched answer. Nothing typed: the survey's words. The words box and **Not on the survey** sit above the answer list. Ultimately the AI makes the match from what was said (§7.1); the host can still override.                                                                                                              |
 
 ---
 
@@ -173,8 +174,8 @@ First family to reach the target score (after a round is banked) wins and goes t
   the points one answer at a time (for drama) (D22).
 - **In the app (D20):** after the game is won the host clicks **Play the bonus round**.
   For each player: **Start the clock** (as the first question is read) → click the
-  answer given (its words appear on the TV at once), **Not on the survey** (optionally
-  typing **What they said** first), or **Pass** (passed questions come back) →
+  answer given, or **Not on the survey**, after typing **What they said** (those words
+  appear on the TV at once, D24), or **Pass** (passed questions come back) →
   the turn ends when all five are answered or the host clicks **End turn**. The clock
   ticks through its last 5 seconds and sounds time-up but never ends the turn itself.
   Then **Reveal** turns over each answer's points. Player 1's full column stays up until
@@ -335,6 +336,9 @@ Storage & sharing:
    board (default on; can be switched to auto-accept in Settings). Host can always click
    the right tile manually or call a strike.
 5. Bonus round, Player 2: matcher also checks for **duplicates** of Player 1's answers.
+6. Bonus round (D24): the input is what the player actually said (typed by the host,
+   or the mic transcript); Claude decides which listed answer it is, or none. The board
+   shows the player's words; the host confirms or picks another answer.
 
 ### 7.2 Survey generation
 

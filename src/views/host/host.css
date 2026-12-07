@@ -297,3 +297,9 @@
 .bonus-table__revealed {
   color: #7fe0b0;
 }
+.host-bonus__answer-bar {
+  margin: 0 0 0.9rem;
+}
+.host-bonus__words input {
+  min-width: 18rem;
+}

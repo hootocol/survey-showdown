@@ -93,6 +93,32 @@ describe('bonus round on the host console', () => {
     expect(screen.getByLabelText('What they said')).toHaveValue('')
   })
 
+  it('puts what they said in the board, whichever answer it matched', async () => {
+    const user = await startBonus()
+    await user.click(button('Start the clock (20 seconds)'))
+    await user.type(screen.getByLabelText('What they said'), 'a green apple')
+    await user.click(button('Apple, 38 points'))
+    expect(row(1)).toHaveTextContent('a green apple 38')
+    // Ready for the next answer straight away.
+    expect(screen.getByLabelText('What they said')).toHaveFocus()
+    expect(screen.getByLabelText('What they said')).toHaveValue('')
+  })
+
+  it('puts the words box and "Not on the survey" above the answer list', async () => {
+    const user = await startBonus()
+    await user.click(button('Start the clock (20 seconds)'))
+    const firstAnswer = button('Apple, 38 points')
+    for (const control of [
+      screen.getByLabelText('What they said'),
+      button('Not on the survey'),
+    ]) {
+      expect(
+        control.compareDocumentPosition(firstAnswer) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
+
   it("reveals points one by one, then keeps player 1's answers up until hidden", async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
@@ -140,6 +166,8 @@ describe('bonus round on the host console', () => {
     await user.click(button('Start the clock (25 seconds)'))
     await user.click(button('Apple, 38 points — player 1 said this'))
     expect(screen.getByRole('alert')).toHaveTextContent(/try again/i)
+    // Same question: the cursor is back in the words box for their next try.
+    expect(screen.getByLabelText('What they said')).toHaveFocus()
     expect(
       screen.getByRole('heading', { name: /question 1 of 5/i }),
     ).toBeInTheDocument()

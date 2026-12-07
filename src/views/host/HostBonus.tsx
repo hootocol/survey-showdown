@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
 import {
   bonusClockEndsAt,
@@ -150,15 +150,21 @@ function AnswerControls({
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
   const [words, setWords] = useState('')
-  const answerWith = (answerId: string | null) => () =>
-    dispatch({ type: GameEventType.BONUS_ANSWER, answerId })
-  const notOnSurvey = () => {
+  const wordsRef = useRef<HTMLInputElement>(null)
+  // Each question starts with the cursor in the words box, ready to type.
+  useEffect(() => wordsRef.current?.focus(), [])
+
+  /** Records the answer with what they said (D24): the board shows those words. */
+  const record = (answerId: string | null) => {
     const done = dispatch({
       type: GameEventType.BONUS_ANSWER,
-      answerId: null,
+      answerId,
       text: words,
     })
-    if (done) setWords('')
+    if (done) {
+      setWords('')
+      wordsRef.current?.focus()
+    }
   }
 
   return (
@@ -171,35 +177,22 @@ function AnswerControls({
           Same as player 1: ask them to try again.
         </p>
       )}
-      <ol className="answers">
-        {question.answers.map((answer) => {
-          const repeat = answer.id === firstPlayersAnswer
-          return (
-            <li key={answer.id}>
-              <button
-                type="button"
-                className={`answer ${repeat ? 'answer--repeat' : ''}`}
-                aria-label={`${answer.text}, ${answer.points} points${repeat ? ' — player 1 said this' : ''}`}
-                onClick={answerWith(answer.id)}
-              >
-                <span className="answer__text">{answer.text}</span>
-                {repeat && <span className="answer__note">Player 1</span>}
-                <span className="answer__points">{answer.points}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-      <div className="actions">
+      {/* Above the answers, so they're in reach however long the list is. */}
+      <div className="actions host-bonus__answer-bar">
         <label className="host-bonus__words">
           What they said
           <input
+            ref={wordsRef}
             value={words}
             onChange={(e) => setWords(e.target.value)}
-            placeholder="optional"
+            placeholder="type it, then click the answer"
           />
         </label>
-        <button type="button" className="button" onClick={notOnSurvey}>
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() => record(null)}
+        >
           {NOT_ON_SURVEY}
         </button>
         <button
@@ -217,6 +210,25 @@ function AnswerControls({
           End turn
         </button>
       </div>
+      <ol className="answers">
+        {question.answers.map((answer) => {
+          const repeat = answer.id === firstPlayersAnswer
+          return (
+            <li key={answer.id}>
+              <button
+                type="button"
+                className={`answer ${repeat ? 'answer--repeat' : ''}`}
+                aria-label={`${answer.text}, ${answer.points} points${repeat ? ' — player 1 said this' : ''}`}
+                onClick={() => record(answer.id)}
+              >
+                <span className="answer__text">{answer.text}</span>
+                {repeat && <span className="answer__note">Player 1</span>}
+                <span className="answer__points">{answer.points}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
     </>
   )
 }
