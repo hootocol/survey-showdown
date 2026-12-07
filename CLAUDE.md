@@ -8,6 +8,7 @@ game rules, architecture and the build checklist. Update it in the same commit a
 decision change, and tick checklist items as they land.
 
 ## Hard rules
+
 - **Original identity only.** Never use the TV show's name, logo, board look, theme
   music, sound recordings or catchphrases — in code, assets, sample data or docs.
   Mechanics/rules are fine. (PLAN §9)
@@ -17,15 +18,18 @@ decision change, and tick checklist items as they land.
 - TDD for the game engine, matching and survey validation.
 
 ## Repo
+
 - `github.com/hootocol/survey-showdown` (public), branch `main` only.
 - Commit as the GitHub no-reply address (set in this repo's local git config).
 - Deployed to GitHub Pages by `.github/workflows/deploy.yml` on push to `main`.
 
 ## Commands
+
 ```bash
 npm install
 npm run dev       # local dev server
 npm run build     # typecheck + production build
 npm run lint
-npm test          # (once Vitest is added — PLAN Phase 0)
+npm test          # Vitest watch mode; `npm run test:run` for a single run
+npm run format    # Prettier (no semicolons, single quotes)
 ```

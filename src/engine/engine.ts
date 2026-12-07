@@ -1,0 +1,292 @@
+import type { SurveyQuestion } from '../surveys/types'
+import type {
+  GameConfig,
+  GameEvent,
+  GameState,
+  RoundState,
+  TeamId,
+} from './types'
+import {
+  DEFAULT_CONFIG,
+  GameEventType,
+  GamePhase,
+  GameRuleError,
+  MAX_STRIKES,
+  PlayChoice,
+  RoundPhase,
+  Team,
+} from './types'
+
+const TEAM_IDS: readonly unknown[] = Object.values(Team)
+const PLAY_CHOICES: readonly unknown[] = Object.values(PlayChoice)
+
+export const initialGameState: GameState = {
+  phase: GamePhase.NOT_STARTED,
+  config: DEFAULT_CONFIG,
+  scores: { A: 0, B: 0 },
+  round: null,
+  completedRounds: [],
+  winner: null,
+}
+
+export function otherTeam(team: TeamId): TeamId {
+  return team === Team.A ? Team.B : Team.A
+}
+
+/**
+ * Applies one event and returns the new state. Pure: the input is never mutated.
+ * Throws GameRuleError when the event is not allowed in the current state.
+ */
+export function applyEvent(state: GameState, event: GameEvent): GameState {
+  switch (event.type) {
+    case GameEventType.START_GAME:
+      return startGame(state, event.config)
+    case GameEventType.START_ROUND:
+      return startRound(state, event.question)
+    case GameEventType.REVEAL:
+      return reveal(state, event.answerId)
+    case GameEventType.STRIKE:
+      return strike(state)
+    case GameEventType.FACEOFF_WON:
+      return faceoffWon(state, event.team)
+    case GameEventType.CHOOSE_PLAY_OR_PASS:
+      return choosePlayOrPass(state, event.choice)
+    default:
+      // Unreachable for well-typed events; guards replays of corrupt saves.
+      throw new GameRuleError(
+        `Unknown event type: ${String((event as { type?: unknown }).type)}`,
+      )
+  }
+}
+
+function startGame(state: GameState, config: GameConfig): GameState {
+  if (state.phase !== GamePhase.NOT_STARTED)
+    throw new GameRuleError('The game has already started')
+  assertValidConfig(config)
+  return { ...initialGameState, phase: GamePhase.IN_PROGRESS, config }
+}
+
+function assertValidConfig(config: GameConfig | undefined): void {
+  const isPositive = (n: unknown) =>
+    typeof n === 'number' && Number.isFinite(n) && n > 0
+  const valid =
+    typeof config === 'object' &&
+    config !== null &&
+    typeof config.teamNames?.A === 'string' &&
+    typeof config.teamNames?.B === 'string' &&
+    isPositive(config.targetScore) &&
+    Array.isArray(config.multipliers) &&
+    config.multipliers.length > 0 &&
+    config.multipliers.every(isPositive) &&
+    isPositive(config.suddenDeathMultiplier) &&
+    typeof config.stealAddsAnswerPoints === 'boolean'
+  if (!valid) throw new GameRuleError('The game settings are not valid')
+}
+
+function startRound(state: GameState, question: SurveyQuestion): GameState {
+  if (state.phase !== GamePhase.IN_PROGRESS) {
+    throw new GameRuleError(
+      'A round can only start while the game is in progress',
+    )
+  }
+  if (state.round && state.round.awardedTo === null) {
+    throw new GameRuleError('Finish the current round before starting another')
+  }
+  if (question.answers.length === 0) {
+    throw new GameRuleError('A question needs at least one answer')
+  }
+  if (
+    new Set(question.answers.map((a) => a.id)).size !== question.answers.length
+  ) {
+    throw new GameRuleError('Each answer on a question needs its own id')
+  }
+  const number = state.completedRounds.length + 1
+  const { multipliers, suddenDeathMultiplier } = state.config
+  const isSuddenDeath = number > multipliers.length
+  // Stable sort keeps entry order for ties.
+  const ranked = [...question.answers].sort((a, b) => b.points - a.points)
+  return {
+    ...state,
+    round: {
+      number,
+      question: {
+        ...question,
+        answers: isSuddenDeath ? ranked.slice(0, 1) : ranked,
+      },
+      multiplier: isSuddenDeath
+        ? suddenDeathMultiplier
+        : multipliers[number - 1],
+      isSuddenDeath,
+      phase: RoundPhase.FACEOFF,
+      revealedIds: [],
+      shownIds: [],
+      bank: 0,
+      strikes: 0,
+      faceoffMisses: 0,
+      faceoffWinner: null,
+      controllingTeam: null,
+      awardedTo: null,
+      pointsAwarded: 0,
+    },
+  }
+}
+
+function reveal(state: GameState, answerId: string): GameState {
+  const round = requireRound(state)
+  const answer = round.question.answers.find((a) => a.id === answerId)
+  if (!answer) throw new GameRuleError('That answer is not on the board')
+  if (
+    round.revealedIds.includes(answerId) ||
+    round.shownIds.includes(answerId)
+  ) {
+    throw new GameRuleError('That answer is already revealed')
+  }
+
+  switch (round.phase) {
+    case RoundPhase.FACEOFF:
+      return withRound(state, banked(round, answerId, answer.points))
+    case RoundPhase.PLAYING: {
+      const next = withRound(state, banked(round, answerId, answer.points))
+      return isBoardCleared(next.round!)
+        ? award(next, round.controllingTeam!)
+        : next
+    }
+    case RoundPhase.STEAL: {
+      const points = state.config.stealAddsAnswerPoints ? answer.points : 0
+      return award(
+        withRound(state, banked(round, answerId, points)),
+        otherTeam(round.controllingTeam!),
+      )
+    }
+    case RoundPhase.REVEAL_REMAINING: {
+      const shown = { ...round, shownIds: [...round.shownIds, answerId] }
+      return withRound(
+        state,
+        isBoardCleared(shown)
+          ? { ...shown, phase: RoundPhase.COMPLETE }
+          : shown,
+      )
+    }
+    default:
+      throw new GameRuleError('Answers cannot be revealed right now')
+  }
+}
+
+function strike(state: GameState): GameState {
+  const round = requireRound(state)
+  switch (round.phase) {
+    case RoundPhase.FACEOFF:
+      return withRound(state, {
+        ...round,
+        faceoffMisses: round.faceoffMisses + 1,
+      })
+    case RoundPhase.PLAYING: {
+      const strikes = round.strikes + 1
+      const phase =
+        strikes >= MAX_STRIKES ? RoundPhase.STEAL : RoundPhase.PLAYING
+      return withRound(state, { ...round, strikes, phase })
+    }
+    case RoundPhase.STEAL:
+      // Failed steal: the family that built the bank keeps it.
+      return award(state, round.controllingTeam!)
+    default:
+      throw new GameRuleError('A strike cannot be given right now')
+  }
+}
+
+function faceoffWon(state: GameState, team: TeamId): GameState {
+  if (!TEAM_IDS.includes(team)) throw new GameRuleError('Unknown family')
+  const round = requireRound(state)
+  if (round.phase !== RoundPhase.FACEOFF)
+    throw new GameRuleError('There is no face-off in progress')
+  if (round.revealedIds.length === 0) {
+    throw new GameRuleError(
+      'A face-off is won by revealing an answer on the board',
+    )
+  }
+  if (round.isSuddenDeath) return award(state, team)
+  return withRound(state, {
+    ...round,
+    faceoffWinner: team,
+    phase: RoundPhase.PLAY_OR_PASS,
+  })
+}
+
+function choosePlayOrPass(state: GameState, choice: PlayChoice): GameState {
+  if (!PLAY_CHOICES.includes(choice)) {
+    throw new GameRuleError('The choice must be play or pass')
+  }
+  const round = requireRound(state)
+  if (round.phase !== RoundPhase.PLAY_OR_PASS) {
+    throw new GameRuleError('Play or pass is chosen right after the face-off')
+  }
+  const winner = round.faceoffWinner!
+  const controllingTeam =
+    choice === PlayChoice.PLAY ? winner : otherTeam(winner)
+  const next = withRound(state, {
+    ...round,
+    controllingTeam,
+    phase: RoundPhase.PLAYING,
+  })
+  return isBoardCleared(next.round!) ? award(next, controllingTeam) : next
+}
+
+/** Adds the bank × multiplier to a family, records the round, and checks for a winner. */
+function award(state: GameState, team: TeamId): GameState {
+  const round = state.round!
+  const points = round.bank * round.multiplier
+  const scores = { ...state.scores, [team]: state.scores[team] + points }
+  const awarded: RoundState = {
+    ...round,
+    awardedTo: team,
+    pointsAwarded: points,
+    phase: isBoardCleared(round)
+      ? RoundPhase.COMPLETE
+      : RoundPhase.REVEAL_REMAINING,
+  }
+  const won = round.isSuddenDeath || scores[team] >= state.config.targetScore
+  return {
+    ...state,
+    scores,
+    round: awarded,
+    completedRounds: [
+      ...state.completedRounds,
+      {
+        number: round.number,
+        questionId: round.question.id,
+        awardedTo: team,
+        points,
+      },
+    ],
+    phase: won ? GamePhase.GAME_OVER : state.phase,
+    winner: won ? team : state.winner,
+  }
+}
+
+function banked(
+  round: RoundState,
+  answerId: string,
+  points: number,
+): RoundState {
+  return {
+    ...round,
+    revealedIds: [...round.revealedIds, answerId],
+    bank: round.bank + points,
+  }
+}
+
+function isBoardCleared(round: RoundState): boolean {
+  return (
+    round.revealedIds.length + round.shownIds.length ===
+    round.question.answers.length
+  )
+}
+
+function requireRound(state: GameState): RoundState {
+  if (!state.round) throw new GameRuleError('No round is in progress')
+  return state.round
+}
+
+function withRound(state: GameState, round: RoundState): GameState {
+  return { ...state, round }
+}

@@ -1,0 +1,402 @@
+import { describe, expect, it } from 'vitest'
+import { applyEvent, initialGameState } from './engine'
+import {
+  faceoffWon,
+  makeQuestion,
+  pass,
+  play,
+  reveal,
+  run,
+  startGame,
+  startRound,
+  strike,
+} from './testFixtures'
+import type { GameEvent } from './types'
+import {
+  DEFAULT_CONFIG,
+  GameEventType,
+  GamePhase,
+  GameRuleError,
+  RoundPhase,
+  Team,
+} from './types'
+
+/** Builds an event the type system would reject, as a corrupt save could contain. */
+const malformed = (event: Record<string, unknown>) =>
+  event as unknown as GameEvent
+
+describe('rejecting malformed events', () => {
+  it('rejects an unknown event type', () => {
+    expect(() => run([startGame(), malformed({ type: 'bogus' })])).toThrow(
+      GameRuleError,
+    )
+  })
+
+  it('rejects a face-off win for a family that does not exist', () => {
+    const events = [
+      startGame(),
+      startRound(),
+      reveal('q1-sandwiches'),
+      malformed({ type: GameEventType.FACEOFF_WON, team: 'C' }),
+    ]
+    expect(() => run(events)).toThrow(GameRuleError)
+  })
+
+  it('rejects a play-or-pass choice that is neither', () => {
+    const events = [
+      startGame(),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      malformed({ type: GameEventType.CHOOSE_PLAY_OR_PASS, choice: 'banana' }),
+    ]
+    expect(() => run(events)).toThrow(GameRuleError)
+  })
+
+  it.each([
+    ['no config', malformed({ type: GameEventType.START_GAME })],
+    ['no rounds', startGame({ ...DEFAULT_CONFIG, multipliers: [] })],
+    [
+      'a zero multiplier',
+      startGame({ ...DEFAULT_CONFIG, multipliers: [1, 0] }),
+    ],
+    ['a target of zero', startGame({ ...DEFAULT_CONFIG, targetScore: 0 })],
+    [
+      'no sudden-death multiplier',
+      startGame({ ...DEFAULT_CONFIG, suddenDeathMultiplier: 0 }),
+    ],
+  ])('rejects a game config with %s', (_label, event) => {
+    expect(() => run([event])).toThrow(GameRuleError)
+  })
+
+  it('rejects a question with no answers', () => {
+    const empty = { ...makeQuestion(), answers: [] }
+    expect(() => run([startGame(), startRound(empty)])).toThrow(GameRuleError)
+  })
+
+  it('rejects a question with two answers sharing an id', () => {
+    const q = makeQuestion()
+    const dup = {
+      ...q,
+      answers: [...q.answers, { ...q.answers[0], text: 'Quilt' }],
+    }
+    expect(() => run([startGame(), startRound(dup)])).toThrow(GameRuleError)
+  })
+})
+
+/** Round 1 started, Family A won the face-off with Sandwiches (40) and chose to play. */
+const playingAsA: GameEvent[] = [
+  startGame(),
+  startRound(),
+  reveal('q1-sandwiches'),
+  faceoffWon(Team.A),
+  play,
+]
+
+/** Plays one round where Family A clears the board. */
+function roundClearedByA(n: number): GameEvent[] {
+  const q = makeQuestion(`q${n}`)
+  return [
+    startRound(q),
+    reveal(`q${n}-sandwiches`),
+    faceoffWon(Team.A),
+    play,
+    reveal(`q${n}-blanket`),
+    reveal(`q${n}-drinks`),
+    reveal(`q${n}-chips`),
+  ]
+}
+
+describe('starting a game', () => {
+  it('starts with zero scores and no round', () => {
+    const state = run([startGame()])
+    expect(state.phase).toBe(GamePhase.IN_PROGRESS)
+    expect(state.scores).toEqual({ A: 0, B: 0 })
+    expect(state.round).toBeNull()
+    expect(state.config).toEqual(DEFAULT_CONFIG)
+  })
+
+  it('cannot start a round before the game starts', () => {
+    expect(() => run([startRound()])).toThrow(GameRuleError)
+  })
+
+  it('cannot start the game twice', () => {
+    expect(() => run([startGame(), startGame()])).toThrow(GameRuleError)
+  })
+
+  it('does not mutate the state it is given', () => {
+    const before = run([startGame(), startRound()])
+    const snapshot = structuredClone(before)
+    applyEvent(before, reveal('q1-sandwiches'))
+    expect(before).toEqual(snapshot)
+  })
+})
+
+describe('starting a round', () => {
+  it('ranks answers by points and opens with a face-off', () => {
+    const round = run([startGame(), startRound()]).round!
+    expect(round.number).toBe(1)
+    expect(round.phase).toBe(RoundPhase.FACEOFF)
+    expect(round.question.answers.map((a) => a.points)).toEqual([
+      40, 25, 15, 10,
+    ])
+    expect(round.bank).toBe(0)
+    expect(round.strikes).toBe(0)
+  })
+
+  it('uses the multiplier schedule for each round', () => {
+    // A high target keeps the game going through all four rounds.
+    let state = run([startGame({ ...DEFAULT_CONFIG, targetScore: 10_000 })])
+    const multipliers: number[] = []
+    for (let n = 1; n <= 4; n++) {
+      state = run(roundClearedByA(n), state)
+      multipliers.push(state.round!.multiplier)
+    }
+    expect(multipliers).toEqual([1, 1, 2, 3])
+    expect(state.round!.isSuddenDeath).toBe(false)
+  })
+
+  it('cannot start a new round while the current one is being played', () => {
+    expect(() => run([...playingAsA, startRound(makeQuestion('q2'))])).toThrow(
+      GameRuleError,
+    )
+  })
+
+  it('can start the next round as soon as the bank is awarded', () => {
+    const events = [
+      ...playingAsA,
+      strike(),
+      strike(),
+      strike(),
+      strike(), // failed steal → A keeps the bank
+      startRound(makeQuestion('q2')),
+    ]
+    expect(run(events).round!.number).toBe(2)
+  })
+})
+
+describe('face-off', () => {
+  it('banks revealed answers and counts misses separately from strikes', () => {
+    const round = run([
+      startGame(),
+      startRound(),
+      strike(),
+      reveal('q1-blanket'),
+    ]).round!
+    expect(round.bank).toBe(25)
+    expect(round.faceoffMisses).toBe(1)
+    expect(round.strikes).toBe(0)
+  })
+
+  it('cannot be won until an answer is on the board', () => {
+    expect(() => run([startGame(), startRound(), faceoffWon(Team.A)])).toThrow(
+      GameRuleError,
+    )
+  })
+
+  it('lets the winner play', () => {
+    const round = run(playingAsA).round!
+    expect(round.phase).toBe(RoundPhase.PLAYING)
+    expect(round.faceoffWinner).toBe(Team.A)
+    expect(round.controllingTeam).toBe(Team.A)
+  })
+
+  it('lets the winner pass control to the other family', () => {
+    const round = run([
+      startGame(),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      pass,
+    ]).round!
+    expect(round.controllingTeam).toBe(Team.B)
+  })
+})
+
+describe('playing the board', () => {
+  it('adds each revealed answer to the bank', () => {
+    expect(run([...playingAsA, reveal('q1-drinks')]).round!.bank).toBe(55)
+  })
+
+  it('rejects an answer that is already revealed', () => {
+    expect(() => run([...playingAsA, reveal('q1-sandwiches')])).toThrow(
+      GameRuleError,
+    )
+  })
+
+  it('rejects an answer that is not on the board', () => {
+    expect(() => run([...playingAsA, reveal('nope')])).toThrow(GameRuleError)
+  })
+
+  it('awards the bank to the controlling family when the board is cleared', () => {
+    const state = run([
+      ...playingAsA,
+      reveal('q1-blanket'),
+      reveal('q1-drinks'),
+      reveal('q1-chips'),
+    ])
+    expect(state.scores).toEqual({ A: 90, B: 0 })
+    expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
+    expect(state.round!.awardedTo).toBe(Team.A)
+    expect(state.completedRounds).toEqual([
+      { number: 1, questionId: 'q1', awardedTo: Team.A, points: 90 },
+    ])
+  })
+
+  it('awards immediately if the face-off already cleared the board', () => {
+    const q = makeQuestion()
+    const tiny = { ...q, answers: q.answers.slice(0, 1) } // Blanket only
+    const state = run([
+      startGame(),
+      startRound(tiny),
+      reveal('q1-blanket'),
+      faceoffWon(Team.B),
+      play,
+    ])
+    expect(state.scores).toEqual({ A: 0, B: 25 })
+    expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
+  })
+
+  it('moves to the steal after three strikes', () => {
+    const round = run([...playingAsA, strike(), strike(), strike()]).round!
+    expect(round.strikes).toBe(3)
+    expect(round.phase).toBe(RoundPhase.STEAL)
+  })
+
+  it('does not allow strikes while choosing play or pass', () => {
+    expect(() =>
+      run([
+        startGame(),
+        startRound(),
+        reveal('q1-sandwiches'),
+        faceoffWon(Team.A),
+        strike(),
+      ]),
+    ).toThrow(GameRuleError)
+  })
+})
+
+describe('the steal', () => {
+  const threeStrikes = [
+    ...playingAsA,
+    reveal('q1-blanket'),
+    strike(),
+    strike(),
+    strike(),
+  ]
+
+  it('gives the other family the whole bank, including the stolen answer', () => {
+    const state = run([...threeStrikes, reveal('q1-drinks')])
+    expect(state.scores).toEqual({ A: 0, B: 80 }) // 40 + 25 + 15
+    expect(state.round!.awardedTo).toBe(Team.B)
+    expect(state.round!.phase).toBe(RoundPhase.REVEAL_REMAINING)
+  })
+
+  it('can exclude the stolen answer from the bank', () => {
+    const config = { ...DEFAULT_CONFIG, stealAddsAnswerPoints: false }
+    const state = run([
+      startGame(config),
+      ...threeStrikes.slice(1),
+      reveal('q1-drinks'),
+    ])
+    expect(state.scores).toEqual({ A: 0, B: 65 })
+  })
+
+  it('gives the bank to the controlling family when the steal fails', () => {
+    const state = run([...threeStrikes, strike()])
+    expect(state.scores).toEqual({ A: 65, B: 0 })
+    expect(state.round!.awardedTo).toBe(Team.A)
+  })
+})
+
+describe('revealing the rest of the board', () => {
+  const afterFailedSteal = [
+    ...playingAsA,
+    strike(),
+    strike(),
+    strike(),
+    strike(),
+  ]
+
+  it('shows remaining answers without scoring them', () => {
+    const state = run([...afterFailedSteal, reveal('q1-chips')])
+    expect(state.scores).toEqual({ A: 40, B: 0 })
+    expect(state.round!.shownIds).toEqual(['q1-chips'])
+    expect(state.round!.phase).toBe(RoundPhase.REVEAL_REMAINING)
+  })
+
+  it('completes the round once every answer is visible', () => {
+    const state = run([
+      ...afterFailedSteal,
+      reveal('q1-chips'),
+      reveal('q1-blanket'),
+      reveal('q1-drinks'),
+    ])
+    expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
+  })
+})
+
+describe('multipliers and winning', () => {
+  it('multiplies the bank by the round multiplier', () => {
+    const config = { ...DEFAULT_CONFIG, multipliers: [2] }
+    const state = run([startGame(config), ...roundClearedByA(1)])
+    expect(state.scores.A).toBe(180)
+  })
+
+  it('ends the game when a family reaches the target score', () => {
+    const config = { ...DEFAULT_CONFIG, targetScore: 90 }
+    const state = run([startGame(config), ...roundClearedByA(1)])
+    expect(state.phase).toBe(GamePhase.GAME_OVER)
+    expect(state.winner).toBe(Team.A)
+    expect(() => run([startRound(makeQuestion('q2'))], state)).toThrow(
+      GameRuleError,
+    )
+  })
+
+  it('still allows revealing the rest of the board after the game is won', () => {
+    const config = { ...DEFAULT_CONFIG, targetScore: 40 }
+    const state = run([
+      startGame(config),
+      ...playingAsA.slice(1),
+      strike(),
+      strike(),
+      strike(),
+    ])
+    const won = run([strike(), reveal('q1-chips')], state)
+    expect(won.winner).toBe(Team.A)
+    expect(won.round!.shownIds).toEqual(['q1-chips'])
+  })
+})
+
+describe('sudden death', () => {
+  const config = { ...DEFAULT_CONFIG, multipliers: [1], targetScore: 10_000 }
+  const toSuddenDeath = [
+    startGame(config),
+    ...roundClearedByA(1),
+    startRound(makeQuestion('q2')),
+  ]
+
+  it('puts only the top answer on the board at the sudden-death multiplier', () => {
+    const round = run(toSuddenDeath).round!
+    expect(round.isSuddenDeath).toBe(true)
+    expect(round.multiplier).toBe(3)
+    expect(round.question.answers.map((a) => a.text)).toEqual(['Sandwiches'])
+  })
+
+  it('awards the round and the game to the face-off winner', () => {
+    const state = run([
+      ...toSuddenDeath,
+      reveal('q2-sandwiches'),
+      faceoffWon(Team.B),
+    ])
+    expect(state.scores).toEqual({ A: 90, B: 120 })
+    expect(state.winner).toBe(Team.B)
+    expect(state.phase).toBe(GamePhase.GAME_OVER)
+  })
+})
+
+describe('the initial state', () => {
+  it('has not started', () => {
+    expect(initialGameState.phase).toBe(GamePhase.NOT_STARTED)
+  })
+})
