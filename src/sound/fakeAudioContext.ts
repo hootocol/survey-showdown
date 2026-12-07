@@ -14,6 +14,8 @@ export interface StartedSource {
 /** A stand-in AudioContext that records every source started, stopped and when. */
 export function fakeAudioContext(now = 10) {
   const started: StartedSource[] = []
+  /** Every connection made, as "from->to" by kind of node, e.g. "gain->waveShaper". */
+  const edges: string[] = []
   const lifecycle = { created: 0, closed: 0 }
   const param = () => ({
     value: 0,
@@ -22,7 +24,13 @@ export function fakeAudioContext(now = 10) {
     exponentialRampToValueAtTime() {},
     setTargetAtTime() {},
   })
-  const node = () => ({ connect: (target: unknown) => target })
+  const node = (kind = 'node') => ({
+    kind,
+    connect: (target: { kind?: string }) => {
+      edges.push(`${kind}->${target.kind ?? 'node'}`)
+      return target
+    },
+  })
   const source = (
     kind: StartedSource['kind'],
     wave?: () => OscillatorType,
@@ -40,15 +48,27 @@ export function fakeAudioContext(now = 10) {
   const ctx = {
     currentTime: now,
     sampleRate: 8000,
-    destination: node(),
-    createGain: () => ({ ...node(), gain: param() }),
+    destination: node('destination'),
+    createGain: () => ({ ...node('gain'), gain: param() }),
     createBiquadFilter: () => ({
       ...node(),
       type: 'lowpass',
       frequency: param(),
       Q: param(),
     }),
-    createDynamicsCompressor: () => node(),
+    createDynamicsCompressor: () => ({
+      ...node('dynamicsCompressor'),
+      threshold: param(),
+      knee: param(),
+      ratio: param(),
+      attack: param(),
+      release: param(),
+    }),
+    createWaveShaper: () => ({
+      ...node('waveShaper'),
+      curve: null,
+      oversample: 'none',
+    }),
     createOscillator: () => {
       const frequency = { ...param(), first: 0 }
       // Remember the first pitch set: the tone's starting frequency.
@@ -77,6 +97,7 @@ export function fakeAudioContext(now = 10) {
   return {
     ctx: ctx as unknown as SoundContext,
     started,
+    edges,
     lifecycle,
     /** When a source actually stops: the earliest stop() it was given. */
     stopsAt: (s: StartedSource) => Math.min(...s.stops),

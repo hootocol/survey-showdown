@@ -51,6 +51,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D20 | **Bonus round: the host clicks, the clock never cuts them off** (2026-12-07)  | Host clicks the survey answer given, "Not on the survey", or Pass; passed questions come back. Time-up only sounds and shows — the host ends the turn, so an answer given before the buzzer still counts. Unanswered questions score 0. Words of an answer not on the survey can be typed at reveal (optional). Each pack carries 5 `bonusQuestions`; a pack without them uses unplayed main questions. The bonus total is a prize, not added to the family's game score.                             |
 | D21 | **A repeated answer gets a quick "dn-dn" buzzer** (user, 2026-12-07)          | When player 2 repeats player 1's survey answer, the board plays two quick, low buzzer hits and the host sees "ask them to try again"; nothing is recorded, the question stays open.                                                                                                                                                                                                                                                                                                                   |
 | D22 | **Bonus answers show as they're given; points wait** (user, 2026-12-07)       | Each answer's words appear on the board the moment the host records it (for one not on the survey, what the host typed in "What they said", or nothing). After the clock, **Reveal** turns over the points one answer at a time. Player 1's answers and points stay up after their last reveal; the host clicks **Hide player 1's answers** before player 2 comes back. Replaces the earlier words-then-points reveal.                                                                                |
+| D23 | **Bold, forceful sounds** (user, 2026-12-07)                                  | Every sound is louder and carries a low-end layer (a diving "thump" or a sub-bass note) for weight, except the clock tick and the points chime. The mix runs hot through a soft saturator (grit), a fast compressor, then make-up gain: peaks sit near 0.9 of full scale, never clipping; 10–24 dB louder than before.                                                                                                                                                                                |
 
 ---
 
@@ -431,6 +432,7 @@ Original direction (as first planned):
   whoosh, steal tension, round win fanfare; bonus round: points chime, 0-points buzz and
   "oooo", clock tick (last 5 s), time-up horn, quick low "dn-dn" buzzer for a repeated
   answer (D21), falling notes for a missed goal, victory when the goal is reached.
+  All bold and forceful: loud, with bass weight, through saturation and compression (D23).
 
 ---
 

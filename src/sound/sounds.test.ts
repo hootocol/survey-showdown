@@ -59,6 +59,36 @@ describe('sound player', () => {
     }
   })
 
+  it('drives the whole mix through a saturator, then a compressor', () => {
+    const { ctx, edges } = fakeContext()
+    createSoundPlayer(ctx)
+    // Mix → saturator → compressor → make-up gain → speakers, and no way around.
+    expect(edges).toEqual([
+      'gain->waveShaper',
+      'waveShaper->dynamicsCompressor',
+      'dynamicsCompressor->gain',
+      'gain->destination',
+    ])
+  })
+
+  // Every sound but the clock's tick and the points chime hits with low-end weight.
+  it.each([
+    Cue.CORRECT,
+    Cue.SHOW,
+    Cue.STRIKE,
+    Cue.STEAL,
+    Cue.ROUND_WIN,
+    Cue.GAME_WIN,
+    Cue.NO_POINTS,
+    Cue.TRY_AGAIN,
+    Cue.TIME_UP,
+    Cue.BONUS_MISS,
+  ] as const)('gives %s a bass layer for punch', (type) => {
+    const { started } = played([{ type, marks: 1 } as BoardCue])
+    const bass = started.filter((s) => s.freq !== undefined && s.freq < 130)
+    expect(bass.length).toBeGreaterThan(0)
+  })
+
   it('queues a new batch after the sounds still playing', () => {
     const { ctx } = fakeContext()
     const log: { name: string; at: number }[] = []

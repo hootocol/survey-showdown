@@ -15,6 +15,7 @@ export type SoundContext = Pick<
   | 'createGain'
   | 'createBiquadFilter'
   | 'createDynamicsCompressor'
+  | 'createWaveShaper'
   | 'createOscillator'
   | 'createBuffer'
   | 'createBufferSource'
@@ -44,7 +45,23 @@ export const CROWD_VOICES = 10
 
 /** A short pause so the first sound never starts in the past. */
 const START_DELAY = 0.03
-const MASTER_VOLUME = 0.7
+/** The mix runs hot into the saturator, then the compressor holds it in (user: "bolder"). */
+const MASTER_VOLUME = 1.1
+/** Make-up gain after the compressor: brings its held-down peaks back near full scale. */
+const OUTPUT_VOLUME = 1.35
+/** How hard the saturator bites: higher is grittier. */
+const DRIVE = 2.2
+
+/** A soft-clipping curve (tanh): adds grit and loudness without harsh clipping. */
+function driveCurve(amount: number): Float32Array<ArrayBuffer> {
+  const n = 1024
+  const curve = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1
+    curve[i] = Math.tanh(amount * x) / Math.tanh(amount)
+  }
+  return curve
+}
 
 interface Tone {
   wave: OscillatorType
@@ -85,10 +102,23 @@ export function createSoundPlayer(
     scheduled.push({ node, endAt })
   }
 
-  const compressor = ctx.createDynamicsCompressor()
+  // Mix → saturator → compressor → speakers. The compressor clamps quickly so the
+  // louder, grittier mix punches without distorting.
   const master = ctx.createGain()
   master.gain.value = MASTER_VOLUME
-  master.connect(compressor).connect(ctx.destination)
+  const drive = ctx.createWaveShaper()
+  drive.curve = driveCurve(DRIVE)
+  drive.oversample = '2x'
+  const compressor = ctx.createDynamicsCompressor()
+  compressor.threshold.value = -16
+  compressor.knee.value = 6
+  compressor.ratio.value = 8
+  compressor.attack.value = 0.003
+  compressor.release.value = 0.2
+  const output = ctx.createGain()
+  output.gain.value = OUTPUT_VOLUME
+  master.connect(drive)
+  drive.connect(compressor).connect(output).connect(ctx.destination)
 
   const envelope = (
     at: number,
@@ -139,6 +169,18 @@ export function createSoundPlayer(
     return source
   }
 
+  /** A kick-drum-like thump: a sine diving in pitch. Gives a hit its weight. */
+  const thump = (at: number, from = 140, volume = 0.5) =>
+    tone({
+      wave: 'sine',
+      freq: from,
+      slideTo: from * 0.4,
+      at,
+      duration: 0.18,
+      volume,
+      attack: 0.004,
+    })
+
   // ── Sounds. Each returns how long to wait before the next one starts. ──
 
   /** A quick filtered-noise swish as the tile turns over. */
@@ -148,8 +190,9 @@ export function createSoundPlayer(
     band.frequency.exponentialRampToValueAtTime(2600, at + 0.28)
     noise(at, 0.3)
       .connect(band)
-      .connect(envelope(at, 0.3, 0.35, 0.05))
+      .connect(envelope(at, 0.3, 0.6, 0.04))
       .connect(master)
+    thump(at + 0.04, 120, 0.45)
     return 0.15
   }
 
@@ -158,7 +201,15 @@ export function createSoundPlayer(
     const notes = [1046.5, 1318.5, 1568]
     notes.forEach((freq, i) => {
       const start = at + i * 0.07
-      tone({ wave: 'sine', freq, at: start, duration: 0.7, volume: 0.28 })
+      tone({ wave: 'sine', freq, at: start, duration: 0.7, volume: 0.34 })
+      // A triangle an octave down gives each note body.
+      tone({
+        wave: 'triangle',
+        freq: freq / 2,
+        at: start,
+        duration: 0.5,
+        volume: 0.14,
+      })
       tone({
         wave: 'sine',
         freq: freq * 4,
@@ -172,22 +223,18 @@ export function createSoundPlayer(
 
   /** A low, two-oscillator "bwomp" that sags as it fades. */
   const buzz = (at: number) => {
-    const low = filter('lowpass', 900)
+    const low = filter('lowpass', 1300)
     low.connect(master)
-    for (const freq of [150, 156]) {
-      tone(
-        {
-          wave: 'square',
-          freq,
-          slideTo: freq * 0.7,
-          at,
-          duration: 0.5,
-          volume: 0.16,
-        },
-        low,
-      )
+    // Two detuned squares, plus a sawtooth an octave below for weight.
+    for (const [wave, freq, volume] of [
+      ['square', 150, 0.24],
+      ['square', 156, 0.24],
+      ['sawtooth', 75, 0.22],
+    ] as const) {
+      tone({ wave, freq, slideTo: freq * 0.7, at, duration: 0.55, volume }, low)
     }
-    return 0.4
+    thump(at, 110, 0.5)
+    return 0.45
   }
 
   /**
@@ -210,7 +257,7 @@ export function createSoundPlayer(
       osc.frequency.linearRampToValueAtTime(base * 1.07, at + 0.4)
       osc.frequency.exponentialRampToValueAtTime(base * 0.78, at + duration)
       const voiceStart = at + (i % 3) * 0.04
-      osc.connect(envelope(voiceStart, duration, 0.11, 0.3)).connect(vowel)
+      osc.connect(envelope(voiceStart, duration, 0.16, 0.25)).connect(vowel)
       osc.start(at)
       osc.stop(at + duration + 0.05)
       track(osc, at + duration + 0.05)
@@ -218,7 +265,7 @@ export function createSoundPlayer(
     // A little breath so it sounds like people, not an organ.
     noise(at, duration)
       .connect(filter('bandpass', 420, 2))
-      .connect(envelope(at, duration, 0.06, 0.3))
+      .connect(envelope(at, duration, 0.08, 0.3))
       .connect(master)
     return 1.5
   }
@@ -231,14 +278,16 @@ export function createSoundPlayer(
     pulse.gain.setValueAtTime(1, at)
     for (let t = 0; t < duration; t += 0.15) {
       pulse.gain.setValueAtTime(1, at + t)
-      pulse.gain.setValueAtTime(0.35, at + t + 0.08)
+      pulse.gain.setValueAtTime(0.15, at + t + 0.08)
     }
     low.connect(pulse).connect(master)
-    for (const freq of [110, 116.5]) {
-      tone(
-        { wave: 'sawtooth', freq, at, duration, volume: 0.14, attack: 0.4 },
-        low,
-      )
+    // Two close saws pulse over a sub note an octave down.
+    for (const [freq, volume] of [
+      [110, 0.2],
+      [116.5, 0.2],
+      [55, 0.3],
+    ]) {
+      tone({ wave: 'sawtooth', freq, at, duration, volume, attack: 0.3 }, low)
     }
     return 1.6
   }
@@ -255,12 +304,25 @@ export function createSoundPlayer(
           freq,
           at: at + i * 0.12,
           duration: 0.14,
-          volume: 0.12,
+          volume: 0.18,
         },
         brass,
       ),
     )
     const chordAt = at + pickup.length * 0.12
+    // The chord lands on a bass note and a thump.
+    thump(chordAt, 130, 0.5)
+    tone(
+      {
+        wave: 'square',
+        freq: 65.4,
+        at: chordAt,
+        duration: 0.9,
+        volume: 0.16,
+        attack: 0.02,
+      },
+      brass,
+    )
     for (const freq of [523.25, 659.25, 784, 1046.5]) {
       tone(
         {
@@ -268,7 +330,7 @@ export function createSoundPlayer(
           freq,
           at: chordAt,
           duration: 0.9,
-          volume: 0.09,
+          volume: 0.13,
           attack: 0.03,
         },
         brass,
@@ -281,6 +343,8 @@ export function createSoundPlayer(
   const victory = (at: number) => {
     const brass = filter('lowpass', 3000)
     brass.connect(master)
+    thump(at, 130, 0.55)
+    tone({ wave: 'sawtooth', freq: 98, at, duration: 1.4, volume: 0.18 }, brass)
     for (const freq of [784, 987.8, 1174.7, 1568]) {
       tone(
         {
@@ -288,7 +352,7 @@ export function createSoundPlayer(
           freq,
           at,
           duration: 1.4,
-          volume: 0.08,
+          volume: 0.12,
           attack: 0.05,
         },
         brass,
@@ -301,7 +365,7 @@ export function createSoundPlayer(
         freq,
         at: at + 0.1 + i * 0.09,
         duration: 0.3,
-        volume: 0.06,
+        volume: 0.09,
       })
     }
     return 1.6
@@ -312,16 +376,15 @@ export function createSoundPlayer(
     const low = filter('lowpass', 1100)
     low.connect(master)
     for (const offset of [0, 0.15]) {
-      // Two slightly detuned square waves per hit make it a buzz, not a beep.
-      for (const freq of [196, 203]) {
+      // Two detuned squares per hit make it a buzz, not a beep; a square an
+      // octave down gives it weight.
+      for (const [freq, volume] of [
+        [196, 0.22],
+        [203, 0.22],
+        [98, 0.22],
+      ]) {
         tone(
-          {
-            wave: 'square',
-            freq,
-            at: at + offset,
-            duration: 0.1,
-            volume: 0.15,
-          },
+          { wave: 'square', freq, at: at + offset, duration: 0.1, volume },
           low,
         )
       }
@@ -334,7 +397,7 @@ export function createSoundPlayer(
     const band = filter('bandpass', TICK_PITCH, 6)
     band.connect(master)
     tone(
-      { wave: 'triangle', freq: TICK_PITCH, at, duration: 0.05, volume: 0.3 },
+      { wave: 'triangle', freq: TICK_PITCH, at, duration: 0.05, volume: 0.5 },
       band,
     )
     return 0.05
@@ -344,35 +407,42 @@ export function createSoundPlayer(
   const timeUp = (at: number) => {
     const horn = filter('lowpass', 1600)
     horn.connect(master)
-    for (const freq of [TIME_UP_PITCH, TIME_UP_PITCH * 1.06]) {
+    // Two notes a minor second apart grate; the octave below gives it weight.
+    for (const freq of [
+      TIME_UP_PITCH,
+      TIME_UP_PITCH * 1.06,
+      TIME_UP_PITCH / 2,
+    ]) {
       tone(
         {
           wave: 'sawtooth',
           freq,
           at,
           duration: 1.1,
-          volume: 0.13,
+          volume: 0.2,
           attack: 0.02,
         },
         horn,
       )
     }
+    thump(at, 120, 0.5)
     return 1
   }
 
   /** Short of the target: three notes falling, the last one sagging. */
   const fall = (at: number) => {
     const notes = [392, 370, 349.2]
-    notes.forEach((freq, i) =>
-      tone({
-        wave: 'triangle',
-        freq,
+    notes.forEach((freq, i) => {
+      const last = i === notes.length - 1
+      const note = {
         at: at + i * 0.32,
-        duration: i === notes.length - 1 ? 0.9 : 0.3,
-        volume: 0.2,
-        slideTo: i === notes.length - 1 ? freq * 0.9 : undefined,
-      }),
-    )
+        duration: last ? 0.9 : 0.3,
+        slideTo: last ? freq * 0.9 : undefined,
+      }
+      tone({ ...note, wave: 'triangle', freq, volume: 0.3 })
+      // Doubled two octaves down, so each step lands heavily.
+      tone({ ...note, wave: 'sine', freq: freq / 4, volume: 0.3 })
+    })
     return 1.4
   }
 
