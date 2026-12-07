@@ -290,8 +290,9 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 ### Phase 0 — Setup
 - [x] Scaffold Vite + React + TS (`create-vite`, react-ts template)
 - [x] Plan file (`docs/PLAN.md`) and `CLAUDE.md`
-- [ ] Public GitHub repo `hootocol/survey-showdown`, push `main`
-- [ ] GitHub Pages deploy via Actions (`vite.config.ts` `base: '/survey-showdown/'`)
+- [x] Public GitHub repo `hootocol/survey-showdown`, push `main`
+- [x] GitHub Pages deploy via Actions (`vite.config.ts` `base: '/survey-showdown/'`)
+      → https://hootocol.github.io/survey-showdown/
 - [ ] Vitest + Testing Library + Prettier set up
 
 ### Phase 1 — Game engine (pure, tested)
