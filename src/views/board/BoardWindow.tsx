@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { clockCue, useCountdown } from '../../clock/countdown'
 import { boardCues, Cue, wentBackwards } from '../../cues/boardCues'
 import { useSound } from '../../sound/useSound'
 import { useBoardSync } from '../../sync/useSync'
@@ -21,7 +22,7 @@ function toggleFullscreen() {
  */
 export function BoardWindow() {
   const sound = useSound()
-  const { turnOnUnlessChosen } = sound
+  const { turnOnUnlessChosen, play } = sound
   const [flash, setFlash] = useState<StrikeFlash | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
 
@@ -34,6 +35,25 @@ export function BoardWindow() {
     const strike = cues.find((cue) => cue.type === Cue.STRIKE)
     if (strike) setFlash({ marks: strike.marks, id: Date.now() })
   })
+
+  // The bonus round's clock: shown on the board, ticking through its last seconds.
+  const clockEndsAt = snapshot?.view.bonus?.clockEndsAt ?? null
+  const clockSeconds = useCountdown(clockEndsAt)
+  // The last reading, and which clock it was from: a different clock never ticks
+  // off the old one's reading.
+  const lastClock = useRef<{ endsAt: number | null; seconds: number | null }>({
+    endsAt: null,
+    seconds: null,
+  })
+  useEffect(() => {
+    const before =
+      lastClock.current.endsAt === clockEndsAt
+        ? lastClock.current.seconds
+        : null
+    lastClock.current = { endsAt: clockEndsAt, seconds: clockSeconds }
+    const cue = clockCue(before, clockSeconds)
+    if (cue) play([cue])
+  }, [clockEndsAt, clockSeconds, play])
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement !== null)
@@ -57,6 +77,7 @@ export function BoardWindow() {
         snapshot={snapshot}
         strikeFlash={flash}
         onStrikeFlashEnd={() => setFlash(null)}
+        clockSeconds={clockSeconds}
       />
       {!fullscreen && (
         <div className="board-controls">

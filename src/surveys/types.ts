@@ -37,4 +37,6 @@ export interface SurveyPack {
   createdAt: string
   source: SurveySource
   questions: SurveyQuestion[]
+  /** Questions for the bonus round; without five, unplayed main questions are used. */
+  bonusQuestions?: SurveyQuestion[]
 }

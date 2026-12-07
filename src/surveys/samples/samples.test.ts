@@ -1,3 +1,4 @@
+import { BONUS_QUESTIONS } from '../../engine/types'
 import { MAX_ANSWERS, MIN_ANSWERS } from '../types'
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PACKS } from './index'
@@ -14,6 +15,7 @@ describe('sample survey packs', () => {
     const ids = SAMPLE_PACKS.flatMap((p) => [
       p.id,
       ...p.questions.map((q) => q.id),
+      ...(p.bonusQuestions ?? []).map((q) => q.id),
     ])
     expect(new Set(ids).size).toBe(ids.length)
   })
@@ -24,7 +26,21 @@ describe('sample survey packs', () => {
         expect(pack.questions.length).toBeGreaterThanOrEqual(6)
       })
 
-      for (const question of pack.questions) {
+      it('never asks the same question twice', () => {
+        const texts = [...pack.questions, ...(pack.bonusQuestions ?? [])].map(
+          (q) => q.text.toLowerCase(),
+        )
+        expect(new Set(texts).size).toBe(texts.length)
+      })
+
+      it('has its own five bonus questions', () => {
+        expect(pack.bonusQuestions).toHaveLength(BONUS_QUESTIONS)
+      })
+
+      for (const question of [
+        ...pack.questions,
+        ...(pack.bonusQuestions ?? []),
+      ]) {
         it(`"${question.text}" is a valid board`, () => {
           const { answers } = question
           expect(answers.length).toBeGreaterThanOrEqual(MIN_ANSWERS)

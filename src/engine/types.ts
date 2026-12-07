@@ -42,6 +42,10 @@ export interface GameConfig {
   suddenDeathMultiplier: number
   /** Whether a successful steal also adds the stolen answer's points to the bank. */
   stealAddsAnswerPoints: boolean
+  /** Bonus round: combined points the two players need to win. */
+  bonusTarget: number
+  /** Bonus round: seconds on the clock for player 1, then player 2. */
+  bonusSeconds: [number, number]
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -50,6 +54,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   multipliers: [1, 1, 2, 3],
   suddenDeathMultiplier: 3,
   stealAddsAnswerPoints: true,
+  bonusTarget: 200,
+  bonusSeconds: [20, 25],
 }
 
 export interface RoundState {
@@ -73,6 +79,66 @@ export interface RoundState {
   pointsAwarded: number
 }
 
+/** Questions in the bonus round, asked to both players. */
+export const BONUS_QUESTIONS = 5
+/** The bonus round has two players from the winning family. */
+export const BONUS_PLAYERS = 2
+
+export const BonusPhase = {
+  /** Waiting for the host to start this player's clock. */
+  READY: 'ready',
+  /** The clock is running; the host records each answer. */
+  ANSWERING: 'answering',
+  /** This player's answers are turned over one at a time: words, then points. */
+  REVEALING: 'revealing',
+  /** Both players are done; the total decides the win. */
+  COMPLETE: 'complete',
+} as const
+export type BonusPhase = (typeof BonusPhase)[keyof typeof BonusPhase]
+
+export const BonusEntryStatus = {
+  /** Not reached before the turn ended. */
+  EMPTY: 'empty',
+  /** Passed; the player may come back to it while time remains. */
+  PASSED: 'passed',
+  ANSWERED: 'answered',
+} as const
+export type BonusEntryStatus =
+  (typeof BonusEntryStatus)[keyof typeof BonusEntryStatus]
+
+/** One player's answer to one bonus question. */
+export interface BonusEntry {
+  status: BonusEntryStatus
+  /** The survey answer it matched; null if it isn't on the survey (or unanswered). */
+  answerId: string | null
+  /** The words shown on the board: the survey answer's, or what the host typed. */
+  text: string
+  points: number
+  textRevealed: boolean
+  pointsRevealed: boolean
+}
+
+export interface BonusState {
+  /** The family playing: the game's winner. */
+  team: TeamId
+  questions: SurveyQuestion[]
+  /** 0 for player 1, 1 for player 2. */
+  player: number
+  phase: BonusPhase
+  /** The question being asked now (index into `questions`). */
+  current: number
+  /** When this player's clock started (ms since epoch), from the host's clock. */
+  clockStartedAt: number | null
+  /** Answers per player, per question: `entries[player][question]`. */
+  entries: BonusEntry[][]
+  /** Player 2 answers rejected as repeats of player 1's (each gets "try again"). */
+  duplicates: number
+  /** The last action was a repeat of player 1's answer: ask for another. */
+  tryAgain: boolean
+  /** Bonus events applied so far; lets the board tell forward play from undo. */
+  step: number
+}
+
 export interface RoundResult {
   number: number
   questionId: string
@@ -87,6 +153,8 @@ export interface GameState {
   round: RoundState | null
   completedRounds: RoundResult[]
   winner: TeamId | null
+  /** The bonus round, once the winners start it. */
+  bonus: BonusState | null
 }
 
 export const GameEventType = {
@@ -96,6 +164,12 @@ export const GameEventType = {
   STRIKE: 'strike',
   FACEOFF_WON: 'faceoffWon',
   CHOOSE_PLAY_OR_PASS: 'choosePlayOrPass',
+  START_BONUS: 'startBonus',
+  BONUS_START_CLOCK: 'bonusStartClock',
+  BONUS_ANSWER: 'bonusAnswer',
+  BONUS_PASS: 'bonusPass',
+  BONUS_END_TURN: 'bonusEndTurn',
+  BONUS_REVEAL: 'bonusReveal',
 } as const
 
 export type GameEvent =
@@ -105,6 +179,15 @@ export type GameEvent =
   | { type: typeof GameEventType.STRIKE }
   | { type: typeof GameEventType.FACEOFF_WON; team: TeamId }
   | { type: typeof GameEventType.CHOOSE_PLAY_OR_PASS; choice: PlayChoice }
+  | { type: typeof GameEventType.START_BONUS; questions: SurveyQuestion[] }
+  /** `at`: the host's clock (ms since epoch), recorded so replays agree. */
+  | { type: typeof GameEventType.BONUS_START_CLOCK; at: number }
+  /** `answerId` null: the answer isn't on the survey. */
+  | { type: typeof GameEventType.BONUS_ANSWER; answerId: string | null }
+  | { type: typeof GameEventType.BONUS_PASS }
+  | { type: typeof GameEventType.BONUS_END_TURN }
+  /** `text`: what was said, for an answer that isn't on the survey (optional). */
+  | { type: typeof GameEventType.BONUS_REVEAL; text?: string }
 
 /** Thrown when an event is not allowed in the current state. The event is not recorded. */
 export class GameRuleError extends Error {

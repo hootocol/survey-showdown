@@ -14,6 +14,12 @@ interface GameSetupProps {
 }
 
 const TARGET_HELP = 'Points to win must be a number above zero'
+const BONUS_HELP = 'Bonus round points and seconds must be numbers above zero'
+
+const positiveNumber = (text: string): number | null => {
+  const n = Number(text)
+  return text.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null
+}
 const MULTIPLIER_HELP =
   'Round multipliers must be positive numbers separated by commas, like 1, 1, 2, 3'
 
@@ -44,18 +50,33 @@ export function GameSetup({
   const [stealAddsAnswerPoints, setStealAddsAnswerPoints] = useState(
     DEFAULT_CONFIG.stealAddsAnswerPoints,
   )
+  const [bonusTarget, setBonusTarget] = useState(
+    String(DEFAULT_CONFIG.bonusTarget),
+  )
+  const [firstSeconds, setFirstSeconds] = useState(
+    String(DEFAULT_CONFIG.bonusSeconds[0]),
+  )
+  const [secondSeconds, setSecondSeconds] = useState(
+    String(DEFAULT_CONFIG.bonusSeconds[1]),
+  )
   const [formError, setFormError] = useState<string | null>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const target = Number(targetScore)
-    if (!Number.isFinite(target) || target <= 0) {
+    const target = positiveNumber(targetScore)
+    if (target === null) {
       setFormError(TARGET_HELP)
       return
     }
     const parsed = parseMultipliers(multipliers)
     if (!parsed) {
       setFormError(MULTIPLIER_HELP)
+      return
+    }
+    const bonus = [bonusTarget, firstSeconds, secondSeconds].map(positiveNumber)
+    const [goal, first, second] = bonus
+    if (goal === null || first === null || second === null) {
+      setFormError(BONUS_HELP)
       return
     }
     if (parsed.length >= questionCount) {
@@ -74,6 +95,8 @@ export function GameSetup({
       targetScore: target,
       multipliers: parsed,
       stealAddsAnswerPoints,
+      bonusTarget: goal,
+      bonusSeconds: [first, second],
     })
   }
 
@@ -129,6 +152,33 @@ export function GameSetup({
             onChange={(e) => setStealAddsAnswerPoints(e.target.checked)}
           />
           Steal adds the stolen answer's points
+        </label>
+        <label>
+          Bonus points to win
+          <input
+            type="number"
+            min={1}
+            value={bonusTarget}
+            onChange={(e) => setBonusTarget(e.target.value)}
+          />
+        </label>
+        <label>
+          Player 1 seconds
+          <input
+            type="number"
+            min={1}
+            value={firstSeconds}
+            onChange={(e) => setFirstSeconds(e.target.value)}
+          />
+        </label>
+        <label>
+          Player 2 seconds
+          <input
+            type="number"
+            min={1}
+            value={secondSeconds}
+            onChange={(e) => setSecondSeconds(e.target.value)}
+          />
         </label>
       </div>
       {shownError && (

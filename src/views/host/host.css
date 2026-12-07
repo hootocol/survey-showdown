@@ -229,3 +229,71 @@
   gap: 0.6rem;
   margin-top: 1rem;
 }
+
+/* ───────────── Bonus round ───────────── */
+/* Big targets in two columns: the host clicks fast while the clock runs. */
+.host-bonus .answers {
+  grid-template-columns: repeat(2, 1fr);
+}
+.host-bonus .answer {
+  grid-template-columns: 1fr auto auto;
+  padding: 0.85rem 1rem;
+}
+.answer--repeat {
+  border-style: dashed;
+  border-color: #ff2d4b;
+  background: #2c1530;
+}
+.answer__note {
+  padding: 0.1rem 0.5rem;
+  border-radius: 99rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: #ff2d4b;
+}
+.host-bonus__clock {
+  min-width: 2.6rem;
+  padding: 0 0.6rem;
+  border-radius: 0.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #1a1030;
+  background: #ffd86b;
+}
+.host-bonus__clock--urgent {
+  color: #fff;
+  background: #ff2d4b;
+}
+.host-bonus__words {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.bonus-table {
+  width: 100%;
+  margin-top: 1.25rem;
+  border-collapse: collapse;
+}
+.bonus-table th,
+.bonus-table td {
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid #3a2f73;
+}
+.bonus-table th {
+  color: #c9c2ee;
+  font-size: 0.85rem;
+}
+.bonus-table tr[aria-current] {
+  background: #2f2566;
+}
+.bonus-table__points {
+  font-weight: 800;
+  color: #ffd86b;
+}
+/* Already turned over on the board. */
+.bonus-table__revealed {
+  color: #7fe0b0;
+}

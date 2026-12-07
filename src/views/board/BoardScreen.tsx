@@ -7,6 +7,7 @@ import { Team } from '../../engine/types'
 import { DEFAULT_THEME, Theme } from '../../settings/theme'
 import type { BoardSnapshot } from '../../sync/boardSync'
 import { BoardPanel } from './BoardPanel'
+import { BonusPanel } from './BonusPanel'
 import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
 import '@fontsource/barlow-condensed/600.css'
@@ -26,6 +27,8 @@ interface BoardScreenProps {
   snapshot: BoardSnapshot | null
   strikeFlash?: StrikeFlash | null
   onStrikeFlashEnd?: () => void
+  /** Seconds left on the bonus round's running clock; null when stopped. */
+  clockSeconds?: number | null
 }
 
 /** The TV board. Pure: draws whatever snapshot the host last sent. */
@@ -33,6 +36,7 @@ export function BoardScreen({
   snapshot,
   strikeFlash = null,
   onStrikeFlashEnd,
+  clockSeconds = null,
 }: BoardScreenProps) {
   const theme = snapshot?.theme ?? DEFAULT_THEME
   const view = snapshot?.view
@@ -53,7 +57,9 @@ export function BoardScreen({
           {view && <FamilyPanel view={view} team={Team.A} />}
         </aside>
         <main className="stage__center">
-          {inRound ? (
+          {inRound && view.bonus ? (
+            <BonusPanel bonus={view.bonus} clockSeconds={clockSeconds} />
+          ) : inRound ? (
             <BoardPanel view={view} />
           ) : (
             <Marquee holiday={holiday}>

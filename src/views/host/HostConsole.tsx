@@ -5,7 +5,7 @@ import { toBoardView } from '../../engine/boardView'
 import type { GameHistory } from '../../engine/history'
 import type { GameConfig } from '../../engine/types'
 import { GameEventType, GamePhase } from '../../engine/types'
-import { nextQuestion } from '../../game/questions'
+import { bonusQuestionsFor, nextQuestion } from '../../game/questions'
 import { useGame } from '../../game/useGame'
 import type { ThemeId } from '../../settings/theme'
 import {
@@ -23,6 +23,7 @@ import {
 } from '../../surveys/samples'
 import { useHostSync } from '../../sync/useSync'
 import { GameSetup } from './GameSetup'
+import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
 import { useUndoShortcuts } from './useUndoShortcuts'
 import './host.css'
@@ -179,11 +180,16 @@ export function HostConsole() {
                 {game.error}
               </p>
             )}
-            <HostGame
-              state={state}
-              upcoming={nextQuestion(pack, state)}
-              dispatch={game.dispatch}
-            />
+            {state.bonus ? (
+              <HostBonus state={state} dispatch={game.dispatch} />
+            ) : (
+              <HostGame
+                state={state}
+                upcoming={nextQuestion(pack, state)}
+                bonusQuestions={bonusQuestionsFor(pack, state)}
+                dispatch={game.dispatch}
+              />
+            )}
           </>
         )}
       </main>

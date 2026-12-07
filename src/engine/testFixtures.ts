@@ -4,7 +4,7 @@ import { applyEvent, initialGameState } from './engine'
 import type { GameHistory } from './history'
 import { dispatch, emptyHistory } from './history'
 import type { GameConfig, GameEvent, GameState, TeamId } from './types'
-import { DEFAULT_CONFIG, GameEventType, PlayChoice } from './types'
+import { DEFAULT_CONFIG, GameEventType, PlayChoice, Team } from './types'
 
 /** A test question whose answers are deliberately NOT in points order. */
 export function makeQuestion(id = 'q1'): SurveyQuestion {
@@ -62,6 +62,79 @@ export const pass: GameEvent = {
   type: GameEventType.CHOOSE_PLAY_OR_PASS,
   choice: PlayChoice.PASS,
 }
+
+export const startBonus = (
+  questions: SurveyQuestion[] = bonusQuestions(),
+): GameEvent => ({ type: GameEventType.START_BONUS, questions })
+/** Five bonus questions b1–b5, each with makeQuestion's picnic answers. */
+export const bonusQuestions = (): SurveyQuestion[] =>
+  [1, 2, 3, 4, 5].map((n) => makeQuestion(`b${n}`))
+export const startClock = (at = 1_000_000): GameEvent => ({
+  type: GameEventType.BONUS_START_CLOCK,
+  at,
+})
+export const bonusAnswer = (answerId: string | null): GameEvent => ({
+  type: GameEventType.BONUS_ANSWER,
+  answerId,
+})
+export const bonusPass: GameEvent = { type: GameEventType.BONUS_PASS }
+export const endTurn: GameEvent = { type: GameEventType.BONUS_END_TURN }
+export const bonusReveal = (text?: string): GameEvent =>
+  text === undefined
+    ? { type: GameEventType.BONUS_REVEAL }
+    : { type: GameEventType.BONUS_REVEAL, text }
+
+/** A game Family A has just won (one cleared round, target 90). */
+export const gameWonByA = (): GameEvent[] => {
+  const config = { ...DEFAULT_CONFIG, targetScore: 90 }
+  return [
+    startGame(config),
+    startRound(),
+    reveal('q1-sandwiches'),
+    faceoffWon(Team.A),
+    play,
+    reveal('q1-blanket'),
+    reveal('q1-drinks'),
+    reveal('q1-chips'),
+  ]
+}
+
+/** Player 1's clock is running on question 1 (started at 1,000,000 ms). */
+export const bonusP1Answering = (): GameEvent[] => [
+  ...gameWonByA(),
+  startBonus(),
+  startClock(),
+]
+/** Player 1's five answers: 40 + 25 + 0 (not on the survey) + 15 + 10 = 90. */
+export const bonusP1Answers = (): GameEvent[] => [
+  bonusAnswer('b1-sandwiches'),
+  bonusAnswer('b2-blanket'),
+  bonusAnswer(null),
+  bonusAnswer('b4-drinks'),
+  bonusAnswer('b5-chips'),
+]
+/** Ten reveals: the words, then the points, of all five answers. */
+export const bonusRevealAll = (): GameEvent[] =>
+  Array.from({ length: 10 }, () => bonusReveal())
+/** Player 1 has scored 90 and player 2 is waiting to start. */
+export const bonusP2Ready = (): GameEvent[] => [
+  ...bonusP1Answering(),
+  ...bonusP1Answers(),
+  ...bonusRevealAll(),
+]
+/** Player 2's clock is running (started at 2,000,000 ms). */
+export const bonusP2Answering = (): GameEvent[] => [
+  ...bonusP2Ready(),
+  startClock(2_000_000),
+]
+/** Player 2's five answers, none a repeat: 25 + 40 + 40 + 10 + 15 = 130. */
+export const bonusP2Answers = (): GameEvent[] => [
+  bonusAnswer('b1-blanket'),
+  bonusAnswer('b2-sandwiches'),
+  bonusAnswer('b3-sandwiches'),
+  bonusAnswer('b4-chips'),
+  bonusAnswer('b5-drinks'),
+]
 
 /**
  * Applies events from `from`, deep-freezing every intermediate state so that any

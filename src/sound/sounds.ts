@@ -28,8 +28,16 @@ export const SoundName = {
   TENSION: 'tension',
   FANFARE: 'fanfare',
   VICTORY: 'victory',
+  TRY_AGAIN: 'tryAgain',
+  TICK: 'tick',
+  TIME_UP: 'timeUp',
+  FALL: 'fall',
 } as const
 export type SoundNameId = (typeof SoundName)[keyof typeof SoundName]
+
+/** The clock's tick and time-up horn pitches (Hz). */
+export const TICK_PITCH = 1800
+export const TIME_UP_PITCH = 220
 
 /** How many voices make up the crowd's "oooo". */
 export const CROWD_VOICES = 10
@@ -299,6 +307,75 @@ export function createSoundPlayer(
     return 1.6
   }
 
+  /** "Dn-dn": two quick, low buzzer hits. That answer's taken, give another. */
+  const tryAgain = (at: number) => {
+    const low = filter('lowpass', 1100)
+    low.connect(master)
+    for (const offset of [0, 0.15]) {
+      // Two slightly detuned square waves per hit make it a buzz, not a beep.
+      for (const freq of [196, 203]) {
+        tone(
+          {
+            wave: 'square',
+            freq,
+            at: at + offset,
+            duration: 0.1,
+            volume: 0.15,
+          },
+          low,
+        )
+      }
+    }
+    return 0.35
+  }
+
+  /** A dry woodblock click for the clock's last seconds. */
+  const tick = (at: number) => {
+    const band = filter('bandpass', TICK_PITCH, 6)
+    band.connect(master)
+    tone(
+      { wave: 'triangle', freq: TICK_PITCH, at, duration: 0.05, volume: 0.3 },
+      band,
+    )
+    return 0.05
+  }
+
+  /** Time's up: a held two-note horn, a minor second apart so it grates. */
+  const timeUp = (at: number) => {
+    const horn = filter('lowpass', 1600)
+    horn.connect(master)
+    for (const freq of [TIME_UP_PITCH, TIME_UP_PITCH * 1.06]) {
+      tone(
+        {
+          wave: 'sawtooth',
+          freq,
+          at,
+          duration: 1.1,
+          volume: 0.13,
+          attack: 0.02,
+        },
+        horn,
+      )
+    }
+    return 1
+  }
+
+  /** Short of the target: three notes falling, the last one sagging. */
+  const fall = (at: number) => {
+    const notes = [392, 370, 349.2]
+    notes.forEach((freq, i) =>
+      tone({
+        wave: 'triangle',
+        freq,
+        at: at + i * 0.32,
+        duration: i === notes.length - 1 ? 0.9 : 0.3,
+        volume: 0.2,
+        slideTo: i === notes.length - 1 ? freq * 0.9 : undefined,
+      }),
+    )
+    return 1.4
+  }
+
   const sounds: Record<SoundNameId, (at: number) => number> = {
     [SoundName.FLIP]: flip,
     [SoundName.CHIME]: chime,
@@ -307,6 +384,10 @@ export function createSoundPlayer(
     [SoundName.TENSION]: tension,
     [SoundName.FANFARE]: fanfare,
     [SoundName.VICTORY]: victory,
+    [SoundName.TRY_AGAIN]: tryAgain,
+    [SoundName.TICK]: tick,
+    [SoundName.TIME_UP]: timeUp,
+    [SoundName.FALL]: fall,
   }
 
   const SEQUENCES: Record<BoardCue['type'], SoundNameId[]> = {
@@ -316,6 +397,12 @@ export function createSoundPlayer(
     [Cue.STEAL]: [SoundName.TENSION],
     [Cue.ROUND_WIN]: [SoundName.FANFARE],
     [Cue.GAME_WIN]: [SoundName.FANFARE, SoundName.VICTORY],
+    [Cue.POINTS]: [SoundName.CHIME],
+    [Cue.NO_POINTS]: [SoundName.BUZZ, SoundName.GROAN],
+    [Cue.TRY_AGAIN]: [SoundName.TRY_AGAIN],
+    [Cue.TICK]: [SoundName.TICK],
+    [Cue.TIME_UP]: [SoundName.TIME_UP],
+    [Cue.BONUS_MISS]: [SoundName.FALL],
   }
 
   return {

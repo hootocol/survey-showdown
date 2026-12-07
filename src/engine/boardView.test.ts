@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { toBoardView } from './boardView'
 import {
+  bonusP1Answering,
+  bonusP1Answers,
+  bonusP2Answering,
+  bonusReveal,
+  endTurn,
+  gameWonByA,
   faceoffWon,
   play,
   reveal,
@@ -9,6 +15,7 @@ import {
   startRound,
   strike,
 } from './testFixtures'
+import type { GameEvent } from './types'
 import { Team } from './types'
 
 describe('board view', () => {
@@ -70,5 +77,54 @@ describe('board view', () => {
     const view = toBoardView(run([startGame()]))
     expect(view.tiles).toEqual([])
     expect(view.questionText).toBeNull()
+  })
+})
+
+describe('bonus round on the board', () => {
+  const p1Answering = bonusP1Answering()
+  const p1Answers = bonusP1Answers()
+  const p2Answering = bonusP2Answering()
+  const bonusView = (events: GameEvent[]) => toBoardView(run(events)).bonus!
+
+  it('has no bonus view before the bonus round', () => {
+    expect(toBoardView(run(gameWonByA())).bonus).toBeNull()
+  })
+
+  it('runs the clock for the player answering', () => {
+    expect(bonusView(p1Answering).clockEndsAt).toBe(1_000_000 + 20_000)
+    expect(bonusView(p2Answering).clockEndsAt).toBe(2_000_000 + 25_000)
+    expect(bonusView([...p1Answering, ...p1Answers]).clockEndsAt).toBeNull()
+  })
+
+  it('shows only what has been turned over: words first, then points', () => {
+    const answered = [...p1Answering, ...p1Answers]
+    expect(bonusView(answered).columns[0]).toEqual(
+      Array(5).fill({ text: null, points: null }),
+    )
+    const view = bonusView([
+      ...answered,
+      bonusReveal(),
+      bonusReveal(),
+      bonusReveal(),
+    ])
+    expect(view.columns[0].slice(0, 3)).toEqual([
+      { text: 'Sandwiches', points: 40 },
+      { text: 'Blanket', points: null },
+      { text: null, points: null },
+    ])
+    expect(view.total).toBe(40)
+  })
+
+  it("covers player 1's answers while player 2 plays, but keeps the total", () => {
+    const view = bonusView(p2Answering)
+    expect(view.firstPlayerCovered).toBe(true)
+    expect(view.columns[0]).toEqual(Array(5).fill({ text: null, points: null }))
+    expect(JSON.stringify(view)).not.toContain('Sandwiches')
+    expect(view.total).toBe(90)
+    expect(view.target).toBe(200)
+
+    const revealing = bonusView([...p2Answering, endTurn])
+    expect(revealing.firstPlayerCovered).toBe(false)
+    expect(revealing.columns[0][0]).toEqual({ text: 'Sandwiches', points: 40 })
   })
 })

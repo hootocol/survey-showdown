@@ -10,6 +10,61 @@ export const generalPack: SurveyPack = {
   author: 'Survey Showdown',
   createdAt: '2026-12-07T00:00:00Z',
   source: SurveySource.MANUAL,
+  bonusQuestions: [
+    buildQuestion('general-bonus-1', "Name a fruit you'd pack in a lunchbox", [
+      ['Apple', 38, ['apples']],
+      ['Banana', 24, ['bananas']],
+      ['Grapes', 12, ['grape']],
+      ['Orange', 9, ['oranges', 'clementine']],
+      ['Strawberries', 5, ['strawberry']],
+      ['Pear', 4, ['pears']],
+    ]),
+    buildQuestion(
+      'general-bonus-2',
+      'Name something people do right after waking up',
+      [
+        ['Brush teeth', 30, ['brush my teeth']],
+        ['Check phone', 22, ['look at phone', 'phone']],
+        ['Shower', 15, ['take a shower']],
+        ['Make coffee', 13, ['coffee']],
+        ['Use the bathroom', 9, ['bathroom']],
+        ['Stretch', 5],
+      ],
+    ),
+    buildQuestion(
+      'general-bonus-3',
+      'Name a pet that lives in a cage or tank',
+      [
+        ['Hamster', 31, ['hamsters']],
+        ['Fish', 25, ['goldfish']],
+        ['Bird', 16, ['parrot', 'parakeet']],
+        ['Guinea pig', 11],
+        ['Snake', 6],
+        ['Rabbit', 5, ['bunny']],
+      ],
+    ),
+    buildQuestion(
+      'general-bonus-4',
+      'Name something people lose all the time',
+      [
+        ['Keys', 44, ['key', 'car keys']],
+        ['Phone', 18],
+        ['Glasses', 12, ['sunglasses']],
+        ['TV remote', 10, ['remote']],
+        ['Wallet', 7],
+        ['Socks', 4, ['sock']],
+      ],
+    ),
+    buildQuestion('general-bonus-5', "Name a topping you'd put on a pizza", [
+      ['Pepperoni', 42],
+      ['Mushrooms', 17, ['mushroom']],
+      ['Sausage', 12],
+      ['Extra cheese', 9, ['cheese']],
+      ['Onions', 6, ['onion']],
+      ['Peppers', 5, ['green peppers']],
+      ['Pineapple', 4],
+    ]),
+  ],
   questions: [
     buildQuestion(
       'general-1',

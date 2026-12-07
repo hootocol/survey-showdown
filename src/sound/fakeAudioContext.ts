@@ -4,6 +4,8 @@ import type { SoundContext } from './sounds'
 export interface StartedSource {
   kind: 'oscillator' | 'noise'
   wave?: OscillatorType
+  /** An oscillator's starting pitch (Hz). */
+  freq?: number
   at: number
   /** Every time passed to stop(); the earliest is when it actually stops. */
   stops: number[]
@@ -15,17 +17,21 @@ export function fakeAudioContext(now = 10) {
   const lifecycle = { created: 0, closed: 0 }
   const param = () => ({
     value: 0,
-    setValueAtTime() {},
+    setValueAtTime(_value: number, _at?: number) {},
     linearRampToValueAtTime() {},
     exponentialRampToValueAtTime() {},
     setTargetAtTime() {},
   })
   const node = () => ({ connect: (target: unknown) => target })
-  const source = (kind: StartedSource['kind'], wave?: () => OscillatorType) => {
+  const source = (
+    kind: StartedSource['kind'],
+    wave?: () => OscillatorType,
+    freq?: () => number,
+  ) => {
     let record: StartedSource | null = null
     return {
       start: (at: number) => {
-        record = { kind, wave: wave?.(), at, stops: [] }
+        record = { kind, wave: wave?.(), freq: freq?.(), at, stops: [] }
         started.push(record)
       },
       stop: (at: number) => record?.stops.push(at),
@@ -44,14 +50,23 @@ export function fakeAudioContext(now = 10) {
     }),
     createDynamicsCompressor: () => node(),
     createOscillator: () => {
+      const frequency = { ...param(), first: 0 }
+      // Remember the first pitch set: the tone's starting frequency.
+      frequency.setValueAtTime = (value: number) => {
+        frequency.first ||= value
+      }
       const osc: Record<string, unknown> & { type: OscillatorType } = {
         ...node(),
         type: 'sine',
-        frequency: param(),
+        frequency,
       }
       return Object.assign(
         osc,
-        source('oscillator', () => osc.type),
+        source(
+          'oscillator',
+          () => osc.type,
+          () => frequency.first,
+        ),
       )
     },
     createBuffer: (_channels: number, length: number) => ({

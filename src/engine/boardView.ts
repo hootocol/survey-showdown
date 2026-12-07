@@ -1,4 +1,8 @@
+import { bonusClockEndsAt, bonusTotal } from './bonus'
+import { BonusPhase } from './types'
 import type {
+  BonusState,
+  GameConfig,
   GamePhase,
   GameState,
   RoundPhase,
@@ -53,6 +57,57 @@ export interface BoardView {
   faceoffMisses: number
   controllingTeam: TeamId | null
   faceoffWinner: TeamId | null
+  bonus: BonusView | null
+}
+
+/** One bonus answer on the board; null until turned over (or while covered). */
+export interface BonusCell {
+  text: string | null
+  points: number | null
+}
+
+/** The bonus round as the TV may show it: never an answer not yet turned over. */
+export interface BonusView {
+  phase: BonusPhase
+  /** 0 for player 1, 1 for player 2. */
+  player: number
+  /** When the running clock reaches zero (ms since epoch); null when stopped. */
+  clockEndsAt: number | null
+  /** Seconds this player gets on the clock. */
+  seconds: number
+  /** Cells per player, per question: `columns[player][question]`. */
+  columns: BonusCell[][]
+  /** Player 1's answers are hidden while player 2 is out answering. */
+  firstPlayerCovered: boolean
+  total: number
+  target: number
+  duplicates: number
+  step: number
+}
+
+function toBonusView(bonus: BonusState, config: GameConfig): BonusView {
+  const firstPlayerCovered =
+    bonus.player > 0 &&
+    (bonus.phase === BonusPhase.READY || bonus.phase === BonusPhase.ANSWERING)
+  const columns = bonus.entries.map((entries, player) => {
+    const covered = player === 0 && firstPlayerCovered
+    return entries.map((e) => ({
+      text: e.textRevealed && !covered ? e.text : null,
+      points: e.pointsRevealed && !covered ? e.points : null,
+    }))
+  })
+  return {
+    phase: bonus.phase,
+    player: bonus.player,
+    clockEndsAt: bonusClockEndsAt(bonus, config),
+    seconds: config.bonusSeconds[bonus.player],
+    columns,
+    firstPlayerCovered,
+    total: bonusTotal(bonus),
+    target: config.bonusTarget,
+    duplicates: bonus.duplicates,
+    step: bonus.step,
+  }
 }
 
 export function toBoardView(state: GameState): BoardView {
@@ -88,5 +143,6 @@ export function toBoardView(state: GameState): BoardView {
     faceoffMisses: round?.faceoffMisses ?? 0,
     controllingTeam: round?.controllingTeam ?? null,
     faceoffWinner: round?.faceoffWinner ?? null,
+    bonus: state.bonus && toBonusView(state.bonus, state.config),
   }
 }

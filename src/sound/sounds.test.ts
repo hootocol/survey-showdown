@@ -34,6 +34,31 @@ describe('sound player', () => {
     expect(log.map((s) => s.name)).toEqual([SoundName.FLIP])
   })
 
+  it.each([
+    [Cue.POINTS, [SoundName.CHIME]],
+    [Cue.NO_POINTS, [SoundName.BUZZ, SoundName.GROAN]],
+    [Cue.TRY_AGAIN, [SoundName.TRY_AGAIN]],
+    [Cue.TICK, [SoundName.TICK]],
+    [Cue.TIME_UP, [SoundName.TIME_UP]],
+    [Cue.BONUS_MISS, [SoundName.FALL]],
+  ] as const)('plays the bonus round cue %s', (type, sounds) => {
+    const { log, started } = played([{ type } as BoardCue])
+    expect(log.map((s) => s.name)).toEqual(sounds)
+    expect(started.length).toBeGreaterThan(0)
+  })
+
+  it('gives a repeated answer a quick, low "dn-dn" buzz', () => {
+    const { started } = played([{ type: Cue.TRY_AGAIN }])
+    const hits = [...new Set(started.map((s) => s.at))]
+    expect(hits).toHaveLength(2)
+    expect(hits[1] - hits[0]).toBeLessThanOrEqual(0.2)
+    // Buzzer, not beep: harsh waves, low pitch.
+    for (const s of started) {
+      expect(['square', 'sawtooth']).toContain(s.wave)
+      expect(s.freq).toBeLessThan(250)
+    }
+  })
+
   it('queues a new batch after the sounds still playing', () => {
     const { ctx } = fakeContext()
     const log: { name: string; at: number }[] = []

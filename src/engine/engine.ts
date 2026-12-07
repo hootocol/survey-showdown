@@ -1,5 +1,6 @@
 import type { SurveyQuestion } from '../surveys/types'
-import { MAX_ANSWERS, MIN_ANSWERS } from '../surveys/types'
+import * as bonusRules from './bonus'
+import { assertPlayableQuestion } from './questionRules'
 import type {
   GameConfig,
   GameEvent,
@@ -8,6 +9,7 @@ import type {
   TeamId,
 } from './types'
 import {
+  BONUS_PLAYERS,
   DEFAULT_CONFIG,
   GameEventType,
   GamePhase,
@@ -69,6 +71,7 @@ export const initialGameState: GameState = {
   round: null,
   completedRounds: [],
   winner: null,
+  bonus: null,
 }
 
 export function otherTeam(team: TeamId): TeamId {
@@ -93,6 +96,18 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       return faceoffWon(state, event.team)
     case GameEventType.CHOOSE_PLAY_OR_PASS:
       return choosePlayOrPass(state, event.choice)
+    case GameEventType.START_BONUS:
+      return bonusRules.startBonus(state, event.questions)
+    case GameEventType.BONUS_START_CLOCK:
+      return bonusRules.startClock(state, event.at)
+    case GameEventType.BONUS_ANSWER:
+      return bonusRules.answer(state, event.answerId)
+    case GameEventType.BONUS_PASS:
+      return bonusRules.pass(state)
+    case GameEventType.BONUS_END_TURN:
+      return bonusRules.endTurn(state)
+    case GameEventType.BONUS_REVEAL:
+      return bonusRules.revealNext(state, event.text)
     default:
       // Unreachable for well-typed events; guards replays of corrupt saves.
       throw new GameRuleError(
@@ -115,8 +130,19 @@ export function canApply(state: GameState, event: GameEvent): boolean {
 function startGame(state: GameState, config: GameConfig): GameState {
   if (state.phase !== GamePhase.NOT_STARTED)
     throw new GameRuleError('The game has already started')
-  assertValidConfig(config)
-  return { ...initialGameState, phase: GamePhase.IN_PROGRESS, config }
+  // Games saved before the bonus round existed have no bonus settings.
+  // The full shape is checked by assertValidConfig, so the cast is safe.
+  const full = (
+    typeof config === 'object' && config !== null
+      ? {
+          bonusTarget: DEFAULT_CONFIG.bonusTarget,
+          bonusSeconds: DEFAULT_CONFIG.bonusSeconds,
+          ...(config as Partial<GameConfig>),
+        }
+      : config
+  ) as GameConfig
+  assertValidConfig(full)
+  return { ...initialGameState, phase: GamePhase.IN_PROGRESS, config: full }
 }
 
 function assertValidConfig(config: GameConfig | undefined): void {
@@ -132,7 +158,11 @@ function assertValidConfig(config: GameConfig | undefined): void {
     config.multipliers.length > 0 &&
     config.multipliers.every(isPositive) &&
     isPositive(config.suddenDeathMultiplier) &&
-    typeof config.stealAddsAnswerPoints === 'boolean'
+    typeof config.stealAddsAnswerPoints === 'boolean' &&
+    isPositive(config.bonusTarget) &&
+    Array.isArray(config.bonusSeconds) &&
+    config.bonusSeconds.length === BONUS_PLAYERS &&
+    config.bonusSeconds.every(isPositive)
   if (!valid) throw new GameRuleError('The game settings are not valid')
 }
 
@@ -145,17 +175,7 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
   if (state.round && state.round.awardedTo === null) {
     throw new GameRuleError('Finish the current round before starting another')
   }
-  const count = question.answers.length
-  if (count < MIN_ANSWERS || count > MAX_ANSWERS) {
-    throw new GameRuleError(
-      `A question needs ${MIN_ANSWERS} to ${MAX_ANSWERS} answers (this one has ${count})`,
-    )
-  }
-  if (
-    new Set(question.answers.map((a) => a.id)).size !== question.answers.length
-  ) {
-    throw new GameRuleError('Each answer on a question needs its own id')
-  }
+  assertPlayableQuestion(question)
   const number = state.completedRounds.length + 1
   const { multipliers, suddenDeathMultiplier } = state.config
   const isSuddenDeath = number > multipliers.length

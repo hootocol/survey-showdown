@@ -15,6 +15,8 @@ import type { SurveyQuestion } from '../../surveys/types'
 interface HostGameProps {
   state: GameState
   upcoming: SurveyQuestion | null
+  /** The bonus round's questions, or null if the pack can't supply five. */
+  bonusQuestions: SurveyQuestion[] | null
   dispatch: (event: GameEvent) => boolean
 }
 
@@ -45,7 +47,12 @@ function describePhase(state: GameState): string {
   }
 }
 
-export function HostGame({ state, upcoming, dispatch }: HostGameProps) {
+export function HostGame({
+  state,
+  upcoming,
+  bonusQuestions,
+  dispatch,
+}: HostGameProps) {
   const { round, config } = state
   const names = config.teamNames
   const can = (event: GameEvent) => canApply(state, event)
@@ -198,6 +205,27 @@ export function HostGame({ state, upcoming, dispatch }: HostGameProps) {
           >
             {round ? 'Next round' : 'Start round'}
           </button>
+        )}
+        {gameOver && (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={!bonusQuestions}
+            onClick={() =>
+              bonusQuestions &&
+              dispatch({
+                type: GameEventType.START_BONUS,
+                questions: bonusQuestions,
+              })
+            }
+          >
+            Play the bonus round
+          </button>
+        )}
+        {gameOver && !bonusQuestions && (
+          <p className="host__note">
+            This pack doesn't have five questions left for the bonus round.
+          </p>
         )}
         {roundOver && !gameOver && !upcoming && (
           <p className="host__note">

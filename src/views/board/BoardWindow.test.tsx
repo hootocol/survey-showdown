@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
 import {
+  gameWonByA,
+  startBonus,
+  startClock,
   faceoffWon,
   play,
   reveal,
@@ -16,7 +19,7 @@ import type { GameEvent } from '../../engine/types'
 import { Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
 import { fakeAudioContext } from '../../sound/fakeAudioContext'
-import { CROWD_VOICES } from '../../sound/sounds'
+import { CROWD_VOICES, TICK_PITCH, TIME_UP_PITCH } from '../../sound/sounds'
 import type { HostSync } from '../../sync/boardSync'
 import { createHostSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
 import { BoardWindow } from './BoardWindow'
@@ -164,5 +167,29 @@ describe('board window', () => {
     await hostSends(playing, [...playing, strike()])
     await screen.findByTestId('strike-flash')
     expect(audio.started).toHaveLength(0)
+  })
+
+  it('ticks through the last seconds on the clock, then sounds time up', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    // Player 1's 20-second clock, started so that 1.5 seconds remain.
+    const started = Date.now() + 1_500 - 20_000
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    host.publish(
+      snapshotOf([...gameWonByA(), startBonus(), startClock(started)]),
+    )
+    await waitFor(
+      () => {
+        expect(screen.getByLabelText('Seconds left')).toHaveTextContent('0')
+        // The tick at 1 second (a high click), then the low time-up horn.
+        const pitches = audio.started.map((s) => s.freq)
+        expect(pitches).toContain(TICK_PITCH)
+        expect(pitches).toContain(TIME_UP_PITCH)
+      },
+      { timeout: 4_000 },
+    )
   })
 })

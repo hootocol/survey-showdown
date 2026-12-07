@@ -7,10 +7,10 @@
 
 Last updated: 2026-12-07
 
-**Status:** Phases 0, 1, 3 and 4 done — a full main game plays on the TV with
-sound, both themes, undo/redo and saved games. Not built yet: the survey library
-and editor (Phase 2; two original sample packs ship meanwhile), the bonus round
-(Phase 5), mic + matching (Phase 6) and Claude (Phase 7). Next up: Phase 2 or 5.
+**Status:** Phases 0, 1, 3, 4 and 5 done — a full game, including the bonus round,
+plays on the TV with sound, both themes, undo/redo and saved games. Not built yet:
+the survey library and editor (Phase 2; two original sample packs ship meanwhile),
+mic + matching (Phase 6) and Claude (Phase 7). Next up: Phase 2.
 
 ---
 
@@ -48,6 +48,8 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D17 | **A wrong answer plays the crowd's "oooo"** (user, 2026-12-07)                | Original Web Audio synthesis of a disappointed crowd, played right after the strike buzz on every wrong answer: main-round strikes, face-off misses and a failed steal. Not a recording.                                                                                                                                                                                                                                                                                                              |
 | D18 | **AI question sets load straight into the library** (user, 2026-12-07)        | From the survey library: give a topic and how many questions; Claude's questions are added to a new (or the chosen) question set immediately, no copy/paste. Remove any question you don't want; ask for N more for the same set, and Claude is told the questions already in it so it doesn't repeat them. Every question stays editable (D13).                                                                                                                                                      |
 | D19 | **Always show whose turn it is** (user, 2026-12-07)                           | Both the TV and the host console label each family: **Face-off** (both), **Play or pass?** (face-off winner), **Playing** (the family answering), **Steal!** (the other family after three strikes). The family with the turn glows (red and pulsing for a steal); the other dims. One engine rule (`turnRole`) drives both screens.                                                                                                                                                                  |
+| D20 | **Bonus round: the host clicks, the clock never cuts them off** (2026-12-07)  | Host clicks the survey answer given, "Not on the survey", or Pass; passed questions come back. Time-up only sounds and shows — the host ends the turn, so an answer given before the buzzer still counts. Unanswered questions score 0. Words of an answer not on the survey can be typed at reveal (optional). Each pack carries 5 `bonusQuestions`; a pack without them uses unplayed main questions. The bonus total is a prize, not added to the family's game score.                             |
+| D21 | **A repeated answer gets a quick "dn-dn" buzzer** (user, 2026-12-07)          | When player 2 repeats player 1's survey answer, the board plays two quick, low buzzer hits and the host sees "ask them to try again"; nothing is recorded, the question stays open.                                                                                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -78,6 +80,10 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 17. **Runs on a MacBook** as well as Windows (any modern browser; §8).
 18. **It is always clear which family is answering**, on the TV and the host console:
     the playing family after play/pass, then the stealing family after three strikes (D19).
+19. **Bonus round: a repeated answer** from player 2 plays a **quick "dn-dn" buzzer** (D21).
+20. **AI also writes bonus-round questions** (user, 2026-12-07): a generated set comes
+    with its 5 bonus questions, and AI judges spoken/typed answers in the bonus round
+    as well as the main rounds (§7.1, §7.2).
 
 ---
 
@@ -159,6 +165,13 @@ First family to reach the target score (after a round is banked) wins and goes t
 - Each answer scores the points of its matching survey answer (0 if not on the survey).
 - Combined total ≥ **200** (configurable) = **win**.
 - Reveal flow: host reveals each answer text, then its points, one at a time (for drama).
+- **In the app (D20):** after the game is won the host clicks **Play the bonus round**.
+  For each player: **Start the clock** (as the first question is read) → click the
+  answer given, **Not on the survey**, or **Pass** (passed questions come back) →
+  the turn ends when all five are answered or the host clicks **End turn**. The clock
+  ticks through its last 5 seconds and sounds time-up but never ends the turn itself.
+  Then **Reveal** steps through words, then points. While player 2 plays, player 1's
+  answers are covered on the board (the total stays). Every step can be undone.
 
 ### 4.5 Undo
 
@@ -166,6 +179,9 @@ First family to reach the target score (after a round is banked) wins and goes t
 - Undo must cover: reveal, strike, play/pass choice, control changes, steal result,
   bank awards, round advance, bonus-round answers and timer start/stop.
 - Undo is always available on the Host Console (button + `Ctrl+Z`; redo `Ctrl+Shift+Z`).
+- Redo replays the event exactly, so redoing **Start the clock** brings back the original
+  start time (the clock may already have run down). To restart the clock, undo and click
+  Start again rather than redo.
 
 ---
 
@@ -199,7 +215,9 @@ First family to reach the target score (after a round is banked) wins and goes t
   apart. If the browser refuses to save, play continues and the host is told.
 - **Cues**: the board window compares each snapshot with the previous one
   (`src/cues/boardCues.ts`) to decide what just happened — answer found, answer shown
-  for show, strike (with how many marks), steal, round win, game win. Anything that
+  for show, strike (with how many marks), steal, round win, game win; in the bonus
+  round, words and points turned over, a repeated answer, reaching (or missing) the
+  goal. The board window also runs the bonus clock and its ticks. Anything that
   goes backwards (undo), a change of round, and the first snapshot after opening are
   silent; an undo also cuts off any sound the undone action was still playing.
   Cues drive the strike flash and the sounds; the host sends nothing extra.
@@ -211,14 +229,16 @@ First family to reach the target score (after a round is banked) wins and goes t
 
 ### Source layout
 
-Built so far (Phases 0–4):
+Built so far (Phases 0–5):
 
 ```
 src/
   app/           # hash routes (#/host, #/board)
   engine/        # pure game reducer, events, rules, undo/redo history, board-safe
-                 #   view, save/load (+ tests; testFixtures.ts for tests)
-  game/          # useGame (host-side state, saving, multi-tab) + next-question picker
+                 #   view, save/load; bonus.ts = bonus-round rules
+                 #   (+ tests; testFixtures.ts for tests)
+  game/          # useGame (host-side state, saving, multi-tab) + question pickers
+  clock/         # bonus clock: useCountdown, tick/time-up cues
   cues/          # boardCues: what just happened, from two board views
   sound/         # Web Audio synth (sounds.ts), useSound, fakeAudioContext (tests)
   sync/          # BroadcastChannel host/board bridge + hooks
@@ -226,8 +246,8 @@ src/
   surveys/       # survey types (MIN/MAX_ANSWERS), samples/ (two original packs)
   storage.ts     # localStorage keys
   views/
-    host/        # Host Console: setup, game controls, undo shortcuts
-    board/       # Game Board (TV): stage, panel, tiles, marquee, holiday decor
+    host/        # Host Console: setup, game controls, bonus round, undo shortcuts
+    board/       # Game Board (TV): stage, panel, tiles, bonus board, marquee, decor
 ```
 
 Still to come: `surveys/` validation + import/export and `views/surveys/` (library,
@@ -272,6 +292,8 @@ Validation rules:
   needs at least two respondents); sum ≤ `surveyed`.
 - Answers are displayed ranked by points (ties keep entry order).
 - Bonus-round questions use the same model (only points matter, not board position).
+  A pack's optional `bonusQuestions` holds them (5 are used); without five, the bonus
+  round uses main questions not played in this game.
 
 Storage & sharing:
 
@@ -309,6 +331,8 @@ Storage & sharing:
   count. The request includes the set's existing question texts (and the topic) so
   Claude adds new questions rather than repeats; returned near-duplicates of existing
   questions are dropped before saving.
+- **Bonus questions (requirement 20)**: a generated set also gets its 5 `bonusQuestions`
+  (short, quick-answer prompts), and a set can ask for new bonus questions on their own.
 - **Mode B — answers only**: input a question → Claude returns answers + points + aliases.
 - AI questions are marked `source: 'ai'` and stay fully editable in the editor (D13).
 - Prompt asks for family-friendly content and realistic popular answers.
@@ -397,7 +421,9 @@ Original direction (as first planned):
   indicators (big ✕ overlay animation).
 - Sounds (Web Audio synthesis, original): correct-answer chime, strike buzz followed by the
   crowd's "oooo" (D17), tile flip
-  whoosh, steal tension, round win fanfare, bonus timer tick and time-up, duplicate "try again".
+  whoosh, steal tension, round win fanfare; bonus round: points chime, 0-points buzz and
+  "oooo", clock tick (last 5 s), time-up horn, quick low "dn-dn" buzzer for a repeated
+  answer (D21), falling notes for a missed goal, victory when the goal is reached.
 
 ---
 
@@ -464,13 +490,16 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 - [x] Web Audio sound set (original): tile flip, correct chime, strike buzz + crowd
       "oooo" (D17), steal tension, round fanfare, game-win victory
       (`src/sound/sounds.ts`; cues from `src/cues/boardCues.ts`, silent on undo).
-      Bonus-round timer tick, time-up and duplicate "try again" come with Phase 5.
+      Bonus-round sounds landed with Phase 5.
 - [x] Full-screen + scaling for TV
 
 ### Phase 5 — Bonus round
 
-- [ ] Engine: two players, timers, pass, hidden P1 answers, duplicate rejection, 200 target
-- [ ] Host bonus-round console + board reveal sequence
+- [x] Engine: two players, timers, pass, hidden P1 answers, duplicate rejection, 200 target
+      (`src/engine/bonus.ts`; goal and both clocks set at game setup)
+- [x] Host bonus-round console + board reveal sequence (`HostBonus.tsx`,
+      `BonusPanel.tsx`, clock in `src/clock/countdown.ts`); 5 original bonus questions
+      per sample pack; checked in Chrome on both themes with the sounds firing
 
 ### Phase 6 — Speech + local matching
 
@@ -487,6 +516,7 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
       to the library (D18)
 - [ ] "Generate more" for an existing set: count in, existing questions sent so none
       repeat; near-duplicates dropped
+- [ ] Bonus questions: generated with each set, and "new bonus questions" for a set
 - [ ] Survey generation, Mode B: answers for a question you typed
 - [ ] Error handling: no key, invalid key, offline, rate limit → fall back to manual
 

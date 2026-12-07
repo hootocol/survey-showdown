@@ -1,5 +1,5 @@
-import type { BoardView } from '../engine/boardView'
-import { RoundPhase } from '../engine/types'
+import type { BoardView, BonusView } from '../engine/boardView'
+import { BonusPhase, RoundPhase } from '../engine/types'
 
 /** Moments on the board that get a sound and/or an on-screen effect. */
 export const Cue = {
@@ -12,7 +12,20 @@ export const Cue = {
   /** Three strikes: the other family gets one guess to steal. */
   STEAL: 'steal',
   ROUND_WIN: 'roundWin',
+  /** The game is won, or the bonus round reaches its target. */
   GAME_WIN: 'gameWin',
+  /** Bonus round: an answer's points turned over. */
+  POINTS: 'points',
+  /** Bonus round: an answer scored nothing. */
+  NO_POINTS: 'noPoints',
+  /** Bonus round: player 2 repeated player 1's answer. */
+  TRY_AGAIN: 'tryAgain',
+  /** Bonus round: one of the clock's last seconds. */
+  TICK: 'tick',
+  /** Bonus round: the clock ran out. */
+  TIME_UP: 'timeUp',
+  /** Bonus round: over, short of the target. */
+  BONUS_MISS: 'bonusMiss',
 } as const
 
 export type BoardCue =
@@ -35,6 +48,11 @@ const revealedRanks = (view: BoardView) =>
  * same round with anything taken back. Starting the next round is not going back.
  */
 export function wentBackwards(prev: BoardView, next: BoardView): boolean {
+  if (prev.bonus || next.bonus) {
+    if (!next.bonus) return true
+    if (!prev.bonus) return false
+    return next.bonus.step < prev.bonus.step
+  }
   if (prev.roundNumber !== next.roundNumber) {
     return (next.roundNumber ?? 0) < (prev.roundNumber ?? 0)
   }
@@ -55,6 +73,10 @@ export function wentBackwards(prev: BoardView, next: BoardView): boolean {
  */
 export function boardCues(prev: BoardView | null, next: BoardView): BoardCue[] {
   if (!prev || prev.roundNumber === null) return []
+  if (prev.bonus || next.bonus) {
+    if (!prev.bonus || !next.bonus || wentBackwards(prev, next)) return []
+    return bonusCues(prev.bonus, next.bonus)
+  }
   if (prev.roundNumber !== next.roundNumber) return []
   if (wentBackwards(prev, next)) return []
 
@@ -99,6 +121,39 @@ export function boardCues(prev: BoardView | null, next: BoardView): BoardCue[] {
     cues.push({
       type: next.winner && !prev.winner ? Cue.GAME_WIN : Cue.ROUND_WIN,
     })
+  }
+  return cues
+}
+
+/** Bonus round: what was just turned over, repeated, won or missed. */
+function bonusCues(prev: BonusView, next: BonusView): BoardCue[] {
+  const cues: BoardCue[] = []
+  if (next.duplicates > prev.duplicates) cues.push({ type: Cue.TRY_AGAIN })
+
+  const uncovered = prev.firstPlayerCovered && !next.firstPlayerCovered
+  if (uncovered) cues.push({ type: Cue.SHOW })
+  next.columns.forEach((cells, player) => {
+    // Player 1's answers coming back all at once get the single flip above.
+    if (uncovered && player === 0) return
+    cells.forEach((cell, question) => {
+      const before = prev.columns[player][question]
+      if (before.text === null && cell.text !== null) {
+        cues.push({ type: Cue.SHOW })
+      }
+      if (before.points === null && cell.points !== null) {
+        cues.push({ type: cell.points > 0 ? Cue.POINTS : Cue.NO_POINTS })
+      }
+    })
+  })
+
+  if (prev.total < next.target && next.total >= next.target) {
+    cues.push({ type: Cue.GAME_WIN })
+  } else if (
+    prev.phase !== BonusPhase.COMPLETE &&
+    next.phase === BonusPhase.COMPLETE &&
+    next.total < next.target
+  ) {
+    cues.push({ type: Cue.BONUS_MISS })
   }
   return cues
 }

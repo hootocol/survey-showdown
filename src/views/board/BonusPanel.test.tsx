@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { toBoardView } from '../../engine/boardView'
+import {
+  bonusP1Answering,
+  bonusP1Answers,
+  bonusP2Answering,
+  bonusP2Answers,
+  bonusReveal,
+  bonusRevealAll,
+  endTurn,
+  run,
+} from '../../engine/testFixtures'
+import type { GameEvent } from '../../engine/types'
+import { Theme } from '../../settings/theme'
+import { BoardScreen } from './BoardScreen'
+
+function showBoard(events: GameEvent[], clockSeconds: number | null = null) {
+  const view = toBoardView(run(events))
+  render(
+    <BoardScreen
+      snapshot={{ view, theme: Theme.CLASSIC }}
+      clockSeconds={clockSeconds}
+    />,
+  )
+}
+
+const cell = (player: number, question: number) =>
+  screen.getByLabelText(new RegExp(`^Player ${player}, answer ${question}`))
+
+describe('bonus round board', () => {
+  it('shows the clock, the empty answer slots, the total and the goal', () => {
+    showBoard(bonusP1Answering(), 17)
+    expect(screen.getByLabelText('Seconds left')).toHaveTextContent('17')
+    expect(cell(1, 1)).toHaveAccessibleName('Player 1, answer 1 hidden')
+    expect(screen.getByLabelText('Total')).toHaveTextContent('0')
+    expect(screen.getByText(/goal 200/i)).toBeInTheDocument()
+    // The main round's board is gone.
+    expect(screen.queryByLabelText('Round bank')).toBeNull()
+  })
+
+  it('fills in the words, then the points, as the host reveals them', () => {
+    const answered = [...bonusP1Answering(), ...bonusP1Answers()]
+    showBoard([...answered, bonusReveal(), bonusReveal(), bonusReveal()])
+    expect(cell(1, 1)).toHaveAccessibleName(
+      'Player 1, answer 1: Sandwiches, 40 points',
+    )
+    expect(cell(1, 2)).toHaveAccessibleName('Player 1, answer 2: Blanket')
+    expect(screen.getByLabelText('Total')).toHaveTextContent('40')
+  })
+
+  it("hides player 1's answers while player 2 plays", () => {
+    showBoard(bonusP2Answering(), 25)
+    expect(cell(1, 1)).toHaveAccessibleName('Player 1, answer 1 hidden')
+    expect(screen.queryByText('Sandwiches')).toBeNull()
+    expect(screen.getByLabelText('Total')).toHaveTextContent('90')
+    expect(screen.getByText('Player 2')).toBeInTheDocument()
+  })
+
+  it('celebrates reaching the goal', () => {
+    showBoard([...bonusP2Answering(), ...bonusP2Answers(), ...bonusRevealAll()])
+    const total = screen.getByLabelText('Total')
+    expect(total).toHaveTextContent('220')
+    expect(
+      within(total.closest('.bonus-board')!).getByText('Goal reached!'),
+    ).toBeInTheDocument()
+  })
+
+  it('says how far short a missed goal was', () => {
+    showBoard([...bonusP2Answering(), endTurn, ...bonusRevealAll().slice(0, 5)])
+    expect(screen.getByText('110 short')).toBeInTheDocument()
+  })
+})

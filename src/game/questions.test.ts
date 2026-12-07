@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bonusQuestions,
+  gameWonByA,
   faceoffWon,
   makeQuestion,
   play,
@@ -11,7 +13,7 @@ import {
 } from '../engine/testFixtures'
 import type { SurveyPack } from '../surveys/types'
 import { SurveySource } from '../surveys/types'
-import { nextQuestion } from './questions'
+import { bonusQuestionsFor, nextQuestion } from './questions'
 import { Team } from '../engine/types'
 
 const pack: SurveyPack = {
@@ -46,5 +48,38 @@ describe('choosing the next question', () => {
       startRound(pack.questions[1]),
     ])
     expect(nextQuestion(pack, state)).toBeNull()
+  })
+})
+
+describe('choosing the bonus questions', () => {
+  const sevenQuestions = [1, 2, 3, 4, 5, 6, 7].map((n) => makeQuestion(`q${n}`))
+  const won = run(gameWonByA())
+
+  it("uses the pack's own bonus questions", () => {
+    const withBonus = { ...pack, bonusQuestions: bonusQuestions() }
+    expect(bonusQuestionsFor(withBonus, won)?.map((q) => q.id)).toEqual([
+      'b1',
+      'b2',
+      'b3',
+      'b4',
+      'b5',
+    ])
+  })
+
+  it('falls back to questions not played in the game', () => {
+    // gameWonByA played q1.
+    const plain = { ...pack, questions: sevenQuestions }
+    expect(bonusQuestionsFor(plain, won)?.map((q) => q.id)).toEqual([
+      'q2',
+      'q3',
+      'q4',
+      'q5',
+      'q6',
+    ])
+  })
+
+  it('has none when the pack is too small', () => {
+    const tooFewBonus = { ...pack, bonusQuestions: bonusQuestions().slice(1) }
+    expect(bonusQuestionsFor(tooFewBonus, won)).toBeNull()
   })
 })

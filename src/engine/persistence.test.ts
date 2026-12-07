@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { undo } from './history'
+import { currentState, redo, undo } from './history'
 import { loadHistory, SAVE_FORMAT_VERSION, saveHistory } from './persistence'
 import { STORAGE_KEYS } from '../storage'
-import { dispatchAll, reveal, startGame, startRound } from './testFixtures'
+import {
+  bonusP1Answering,
+  bonusP1Answers,
+  bonusReveal,
+  dispatchAll,
+  reveal,
+  startGame,
+  startRound,
+} from './testFixtures'
+import { BonusPhase } from './types'
 
 function storeRaw(value: unknown) {
   localStorage.setItem(STORAGE_KEYS.GAME_HISTORY, JSON.stringify(value))
@@ -26,6 +35,19 @@ describe('saving and resuming a game', () => {
     )
     saveHistory(localStorage, history)
     expect(loadHistory(localStorage)).toEqual(history)
+  })
+
+  it('resumes in the middle of the bonus round, undo included', () => {
+    const history = undo(
+      dispatchAll(...bonusP1Answering(), ...bonusP1Answers(), bonusReveal()),
+    )
+    saveHistory(localStorage, history)
+    const loaded = loadHistory(localStorage)!
+    expect(loaded).toEqual(history)
+    expect(currentState(loaded).bonus!.phase).toBe(BonusPhase.REVEALING)
+    expect(currentState(redo(loaded)).bonus!.entries[0][0].textRevealed).toBe(
+      true,
+    )
   })
 
   it('returns null when nothing is saved', () => {
