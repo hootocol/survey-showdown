@@ -1,0 +1,363 @@
+# Survey Showdown — Project Plan
+
+> **This file is the source of truth for the project.** Conversation context gets
+> summarized and lost; this file does not. Every decision, requirement, and the
+> build checklist lives here. Tick `- [x]` as items land. When a decision changes,
+> update this file in the same commit.
+
+Last updated: 2026-12-07
+
+---
+
+## 1. What this is
+
+A survey-style party game played on a TV. Two families compete to guess the most
+popular answers to survey questions ("we asked 100 people…"). The app is run by a
+host on a laptop that is connected to a TV by HDMI or casting.
+
+**Personal project.** Not a Clinekt project. No Jira, no Clinekt conventions,
+no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
+
+---
+
+## 2. Decisions log
+
+| # | Decision | Notes |
+|---|----------|-------|
+| D1 | **Name: Survey Showdown**, repo `survey-showdown` | Kebab-case is the GitHub convention. |
+| D2 | **Original identity — no TV-show branding** | The game uses the well-known survey-game *mechanics* (rules aren't owned), but must NOT use the TV show's name, logo, board look, theme music, sound effects, or catchphrases. Board, colors, fonts and sounds are our own original designs. See §9. |
+| D3 | **Public repo** under the personal account `hootocol` | Never commit API keys (see §7.4). |
+| D4 | **Free hosting: GitHub Pages** | Static site, deployed by GitHub Actions from `main`. HTTPS is required for microphone access, and Pages provides it. |
+| D5 | **Stack: Vite + React + TypeScript** | No backend. Everything runs in the browser. |
+| D6 | **Branching: `main` only** | Solo project. Feature branches + PRs optional; no `dev` branch. |
+| D7 | **AI model: Claude Haiku 5.5 (`claude-haiku-5-5`) from the start** | Used for answer matching and survey generation. ~$0.00015 per match check, ~$0.01 per game (list price $0.10 / $0.50 per 1M input/output tokens as of Nov 2026). |
+| D8 | **API key entered by the user in Settings, stored in browser `localStorage`** | Billed to the user's own Anthropic Console account (prepaid credit; separate from a Claude.ai subscription). |
+| D9 | **Speech-to-text: browser Web Speech API** (Chrome/Edge) | Free. Claude only judges the *text*. |
+| D10 | **Local fuzzy matching runs first; Claude is the fallback** | Game is fully playable with no key and with mic turned off (host clicks answers manually). |
+| D11 | **Undo is built into the game engine** (event log), not bolted on | Any number of steps back, plus redo. |
+| D12 | **Two windows: Host Console + Game Board**, synced via `BroadcastChannel` | Works with HDMI as an extended display (board window full-screen on the TV) or by casting just the board tab. |
+| D13 | **AI-generated surveys are labeled as AI-generated** | Point values are Claude's estimates, not real 100-person polls. All values editable before play. |
+| D14 | **Hash-based routing** (`#/host`, `#/board`, `#/surveys`, `#/settings`) | GitHub Pages has no SPA fallback; hash routes avoid 404s on refresh. |
+
+---
+
+## 3. Requirements (from the user)
+
+1. **Surveys** are defined with **header information**, **questions**, and **answers**.
+2. Answers come from **100-person surveys**; each answer's **points = number of people who gave it**.
+3. Game flow follows the **standard rules of the TV survey game** (see §4).
+4. **Single, double and triple point rounds.**
+5. **Tracks points** for both families.
+6. **Undo / back up** on any action, so a wrong click is easy to fix during play.
+7. **Fast-money-style bonus round** (§4.4).
+8. Played on a **TV** via HDMI or casting from a laptop.
+9. **Microphone answer capture** in main rounds: host clicks "Listen", contestant speaks,
+   AI processes the answer, and the matching tile is revealed if it exists (else a strike).
+10. **Microphone in the bonus round**: listens to the question + answer, then reveals the answer.
+11. **No paid hosting.**
+12. **AI survey generation**, two modes:
+    - generate **both** questions and answers, or
+    - user enters a **question** and AI generates **just the answers**.
+13. **Board with tiles that flip/roll down** to reveal answers, with a **reveal sound**
+    (original design and sound — see D2/§9).
+
+---
+
+## 4. Game rules (standard survey-game format)
+
+These are the well-known public rules of the format. Defaults are configurable in a
+**Game Setup** screen. **TODO (Phase 1): cross-check against the current official
+published rules and adjust defaults; record any changes here.**
+
+### 4.1 Setup
+- Two families (teams), each with a name and up to 5 players (player names optional).
+- Target score to win: **300** (configurable).
+- Host picks a survey pack; the game draws questions in order (or shuffled).
+
+### 4.2 Main round flow
+1. **Face-off.** One player from each family steps up. The question is read. The first
+   to buzz in answers.
+   - If their answer is the **#1 answer**, their family wins control immediately.
+   - Otherwise the other player answers; the **higher-ranked** answer wins control.
+   - If **neither** answer is on the board, the next pair of players faces off.
+   - Answers revealed during the face-off **count toward the round bank**.
+2. **Play or pass.** The family that won the face-off chooses to **play** or **pass**
+   control to the other family.
+3. **Playing.** Players on the controlling family answer in turn. Each correct answer
+   reveals its tile and adds to the round bank. Each wrong answer is a **strike**.
+4. **Three strikes** → the **other family gets one steal attempt** (they confer, one answer).
+   - Steal **correct**: the stealing family wins the **entire bank** (including the stolen answer's points).
+   - Steal **wrong**: the controlling family wins the bank.
+5. **Board cleared** (all answers revealed before 3 strikes): controlling family wins the bank.
+6. Remaining unrevealed answers are then revealed **for show** (no points).
+7. **Bank × round multiplier** is added to the winning family's score.
+
+### 4.3 Round multipliers (default schedule, configurable)
+| Round | Multiplier |
+|-------|-----------|
+| 1 | ×1 (single) |
+| 2 | ×1 (single) |
+| 3 | ×2 (double) |
+| 4 | ×3 (triple) |
+| 5+ (if no one has reached the target) | **Sudden death**: ×3, only the **#1 answer** counts; face-off only — whoever names the top answer wins the round |
+
+First family to reach the target score (after a round is banked) wins and goes to the bonus round.
+
+### 4.4 Bonus round ("fast money" style)
+- Two players from the winning family. **5 questions**.
+- **Player 1**: 20 seconds (configurable) to answer all 5. May **pass** and return if time remains.
+- Player 1's answers are **hidden** from the board while Player 2 plays (Player 2 is offstage).
+- **Player 2**: 25 seconds (configurable) on the same 5 questions.
+  **Duplicate answers** (same as Player 1's) are rejected with a "try again" sound;
+  Player 2 must give a different answer.
+- Each answer scores the points of its matching survey answer (0 if not on the survey).
+- Combined total ≥ **200** (configurable) = **win**.
+- Reveal flow: host reveals each answer text, then its points, one at a time (for drama).
+
+### 4.5 Undo
+- **Every** state change is an event. Undo steps back one event, redo re-applies it.
+- Undo must cover: reveal, strike, play/pass choice, control changes, steal result,
+  bank awards, round advance, bonus-round answers and timer start/stop.
+- Undo is always available on the Host Console (button + `Ctrl+Z`; redo `Ctrl+Shift+Z`).
+
+---
+
+## 5. Architecture
+
+```
+┌──────────────────────── Laptop browser ────────────────────────┐
+│  Host Console (#/host)            Game Board (#/board)         │
+│  - controls, undo/redo            - full-screen on TV          │
+│  - mic "Listen" button            - tiles, scores, strikes     │
+│  - sees ALL answers (cheat view)  - shows only revealed info   │
+│         │   dispatch(event)              ▲                      │
+│         ▼                                │ state snapshot       │
+│   Game engine (pure reducer) ──► BroadcastChannel ─────────────┘
+│         │
+│         ├─ Speech (Web Speech API) → transcript
+│         ├─ Matcher: local fuzzy → Claude Haiku fallback
+│         └─ Storage: localStorage / IndexedDB (surveys, settings, saved game)
+└────────────────────────────────────────────────────────────────┘
+```
+
+- **Game engine**: a pure, fully-unit-tested reducer: `state = events.reduce(apply, initial)`.
+  Undo = drop the last event from the log and replay; redo = re-push it.
+  Pure functions → easy TDD, deterministic, serializable (saved games survive refresh).
+- **Sync**: the Host Console owns the event log. On every change it broadcasts a
+  **board-safe projection** of state (unrevealed answer text is never sent to the board
+  window). The board window renders it and sends nothing back except "ready".
+- **Persistence**: the in-progress game (event log) is saved to `localStorage` after every
+  event, so an accidental refresh resumes exactly where play stopped.
+- **Audio**: sounds are **synthesized with the Web Audio API** (original tones), played by
+  the board window so they come out of the TV speakers.
+
+### Proposed source layout
+```
+src/
+  engine/        # pure game reducer, events, rules, selectors (+ tests)
+  surveys/       # survey types, validation, import/export, sample packs
+  matching/      # normalize, fuzzy match, Claude matcher
+  ai/            # Anthropic client, generation, key storage
+  speech/        # Web Speech API wrapper
+  sync/          # BroadcastChannel host/board bridge
+  audio/         # Web Audio sound synthesis
+  views/
+    host/        # Host Console
+    board/       # Game Board (TV)
+    surveys/     # Survey library + editor + AI generate
+    settings/    # API key, timers, target scores, multipliers
+  components/    # shared UI (Tile, ScorePanel, StrikeOverlay, Timer…)
+```
+
+---
+
+## 6. Survey data model
+
+```ts
+interface SurveyPack {
+  id: string;
+  title: string;            // header info
+  description?: string;
+  author?: string;
+  createdAt: string;        // ISO
+  source: 'manual' | 'ai' | 'mixed';
+  questions: SurveyQuestion[];
+}
+
+interface SurveyQuestion {
+  id: string;
+  text: string;             // "Name something people bring to a picnic"
+  surveyed: number;         // default 100
+  source: 'manual' | 'ai';
+  answers: SurveyAnswer[];  // sorted by points desc; 3–8 answers (board holds max 8)
+}
+
+interface SurveyAnswer {
+  id: string;
+  text: string;             // shown on the tile, e.g. "Sandwiches"
+  points: number;           // people who gave this answer
+  aliases: string[];        // accepted alternates for local matching ("sandwich", "subs", "hoagies")
+}
+```
+
+Validation rules:
+- 3–8 answers per question; points are positive integers; sum ≤ `surveyed`.
+- Answers are displayed ranked by points (ties keep entry order).
+- Bonus-round questions use the same model (only points matter, not board position).
+
+Storage & sharing:
+- Survey packs live in browser storage; **Import/Export as JSON** files.
+- A few **original** sample packs ship in `src/surveys/samples/` (written by us / AI —
+  never copied from the TV show).
+
+---
+
+## 7. AI features (Claude Haiku 5.5)
+
+### 7.1 Answer matching (main rounds and bonus round)
+1. Transcript (or typed answer) → **normalize** (lowercase, strip punctuation/articles,
+   singularize, number words → digits).
+2. **Local match**: exact / alias match, then fuzzy (token overlap + edit distance).
+   Confident match → reveal; no call to Claude.
+3. **Claude fallback** (only if a key is set and local match isn't confident):
+   send the question, the list of answers (with ids), and the transcript; ask for
+   `{ answerId | null, confidence }` via **structured output**. Low effort, small `max_tokens`.
+4. Result shown to the host as a **suggestion with Accept / Reject** before it hits the
+   board (default on; can be switched to auto-accept in Settings). Host can always click
+   the right tile manually or call a strike.
+5. Bonus round, Player 2: matcher also checks for **duplicates** of Player 1's answers.
+
+### 7.2 Survey generation
+- **Mode A — full**: input a theme/topic (optional), count of questions, answers per
+  question → Claude returns questions + answers + estimated points (sum ≤ 100) + aliases.
+- **Mode B — answers only**: input a question → Claude returns answers + points + aliases.
+- Output goes into the **editor** for review before saving. Marked `source: 'ai'`.
+- Prompt asks for family-friendly content and realistic popular answers.
+
+### 7.3 Mic flow
+- **Main rounds**: host clicks **Listen** → Web Speech API captures one utterance →
+  transcript shown to host → matcher → suggestion → reveal or strike.
+- **Bonus round**: host clicks **Listen** for the current question → the app listens to
+  the host reading the question *and* the contestant's answer. Because the app already
+  knows which question is current, the matcher strips the question text from the
+  transcript and matches the remainder against that question's answers. Then it advances
+  to the next question. A **pass** ("pass", "skip") is recognised and moves on.
+- Fallback when speech isn't supported or fails: host types the answer or clicks the tile.
+
+### 7.4 API key safety (public repo)
+- The key is entered in Settings and stored in `localStorage` on the user's laptop only.
+- **Never** committed, never in `.env` files that get built into the bundle, never logged.
+- Calls go directly from the browser to the Anthropic API using the official
+  `@anthropic-ai/sdk` with browser access explicitly enabled (acceptable because it is the
+  user's own key on their own machine; never deploy with a baked-in key).
+- Settings shows: key set/not set, a "Test key" button, and "Clear key".
+
+---
+
+## 8. Display / TV
+
+- Board window: `#/board`, button "Open board window" on the Host Console.
+- **HDMI (extended display)**: drag the board window to the TV, press `F11` / click
+  "Full screen". Host keeps the console on the laptop screen.
+- **HDMI (mirrored) or casting the whole screen**: works but the host's answer view
+  would be visible — use extended display or cast only the board tab.
+- **Chrome "Cast tab"**: cast the board window's tab only.
+- Board is designed at 16:9, scales to any resolution, readable from across a room.
+- Sound plays from the board window so it comes out of the TV.
+
+---
+
+## 9. Visual & audio design (original — not the TV show)
+
+**Must not use:** the TV show's name, logo, board design/colour scheme, theme music,
+"ding"/buzzer recordings, or catchphrases. **Must** be our own look and sound.
+
+Planned original direction (to be designed in Phase 4):
+- Its own palette and typography (to be chosen in Phase 4, deliberately distinct from the show).
+- Answer tiles: numbered slots showing the rank number; on reveal the tile **flips/rolls
+  down** (CSS 3D transform) to show answer text + points.
+- Score panels for both families, round bank, multiplier badge (×1/×2/×3), strike
+  indicators (big ✕ overlay animation).
+- Sounds (Web Audio synthesis, original): correct-answer chime, strike buzz, tile flip
+  whoosh, steal tension, round win fanfare, bonus timer tick and time-up, duplicate "try again".
+
+---
+
+## 10. Build plan / checklist
+
+Commit per checklist item. Tests first (TDD) for engine, matching, and survey validation.
+
+### Phase 0 — Setup
+- [x] Scaffold Vite + React + TS (`create-vite`, react-ts template)
+- [x] Plan file (`docs/PLAN.md`) and `CLAUDE.md`
+- [ ] Public GitHub repo `hootocol/survey-showdown`, push `main`
+- [ ] GitHub Pages deploy via Actions (`vite.config.ts` `base: '/survey-showdown/'`)
+- [ ] Vitest + Testing Library + Prettier set up
+
+### Phase 1 — Game engine (pure, tested)
+- [ ] Verify rules against official published rules; update §4
+- [ ] Event types + reducer: setup, face-off, play/pass, reveal, strike, steal, bank, next round
+- [ ] Multiplier schedule + sudden death + win detection
+- [ ] Undo / redo over the event log
+- [ ] Board-safe projection selector (no hidden answer text)
+- [ ] Persist / resume game from `localStorage`
+
+### Phase 2 — Surveys
+- [ ] Types + validation
+- [ ] Survey library (list, create, edit, delete, duplicate)
+- [ ] Editor (header, questions, answers, points, aliases) with validation feedback
+- [ ] Import / export JSON
+- [ ] Original sample packs (2–3 packs)
+
+### Phase 3 — Host Console + Board window + sync
+- [ ] Hash routes: host, board, surveys, settings
+- [ ] BroadcastChannel bridge (host → board snapshot; board "ready" handshake)
+- [ ] Host Console: answer cheat-sheet, click-to-reveal, strike, play/pass, steal, award, next round, undo/redo + shortcuts
+- [ ] Game Setup screen (team names, survey pack, target, multipliers, timers)
+
+### Phase 4 — Board visuals & sound
+- [ ] Original visual design (palette, type, layout) — design pass before coding
+- [ ] Tile flip/roll-down reveal animation
+- [ ] Scores, bank, multiplier badge, strike overlay
+- [ ] Web Audio sound set (original)
+- [ ] Full-screen + scaling for TV
+
+### Phase 5 — Bonus round
+- [ ] Engine: two players, timers, pass, hidden P1 answers, duplicate rejection, 200 target
+- [ ] Host bonus-round console + board reveal sequence
+
+### Phase 6 — Speech + local matching
+- [ ] Normalizer + fuzzy matcher (tested)
+- [ ] Web Speech wrapper; Listen button; transcript display
+- [ ] Main-round mic flow with Accept/Reject suggestion
+- [ ] Bonus-round mic flow (strip question text, detect "pass")
+
+### Phase 7 — Claude (Haiku 5.5)
+- [ ] Settings: API key entry, test, clear (localStorage only)
+- [ ] Claude matcher fallback (structured output)
+- [ ] Survey generation: Mode A (full) and Mode B (answers for a question)
+- [ ] Error handling: no key, invalid key, offline, rate limit → fall back to manual
+
+### Phase 8 — Polish
+- [ ] Keyboard shortcuts reference
+- [ ] Offline support (PWA) so the game works without internet (AI/mic excepted)
+- [ ] README: how to play on a TV, how to get an API key
+
+---
+
+## 11. Open questions
+
+- Exact default multiplier schedule and sudden-death rule — confirm in Phase 1.
+- Should the Host Console show the transcript on the board too (fun) or only to the host?
+- Team player names: needed, or just family names?
+- Do we want a "buzzer" input for the face-off (e.g. two keyboard keys), or does the host
+  just click who buzzed first?
+
+---
+
+## 12. How to resume cold
+
+1. Read this file top to bottom.
+2. Find the first unchecked item in §10.
+3. `git log --oneline` to see what landed.
+4. Run `npm install && npm test && npm run dev`.
