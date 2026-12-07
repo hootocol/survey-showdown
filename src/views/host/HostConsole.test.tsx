@@ -49,7 +49,7 @@ describe('host console', () => {
         name: 'Name something you might find in a junk drawer',
       }),
     ).toBeInTheDocument()
-    expect(answerButton(/answer 1: batteries, 28 points/i)).toBeEnabled()
+    expect(answerButton(/answer 1: batteries, 22 points/i)).toBeEnabled()
   })
 
   it('plays a round through a failed steal and banks the points', async () => {
@@ -65,7 +65,7 @@ describe('host console', () => {
     await user.click(wrong)
     expect(screen.getByRole('status')).toHaveTextContent(/joneses can steal/i)
     await user.click(wrong) // steal fails
-    expect(score('Smiths')).toHaveTextContent('28')
+    expect(score('Smiths')).toHaveTextContent('22')
     expect(score('Joneses')).toHaveTextContent('0')
   })
 

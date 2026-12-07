@@ -11,7 +11,7 @@ beforeEach(() => localStorage.clear())
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const status = () => screen.getByRole('status')
 
-/** Smiths win at 20 points: a failed steal hands them the 28 banked for Batteries. */
+/** Smiths win at 20 points: a failed steal hands them the 22 banked for Batteries. */
 async function smithsWinTheGame(
   setUp: (
     user: ReturnType<typeof userEvent.setup>,

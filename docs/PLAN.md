@@ -305,7 +305,8 @@ Storage & sharing:
 
 - Survey packs live in browser storage; **Import/Export as JSON** files.
 - A few **original** sample packs ship in `src/surveys/samples/` (written by us / AI —
-  never copied from the TV show).
+  never copied from the TV show). Each mixes board sizes from 4 to 10 answers, with at
+  least three big boards (8+), so games don't all look alike (user, 2026-12-07).
 
 ---
 

@@ -33,6 +33,13 @@ describe('sample survey packs', () => {
         expect(new Set(texts).size).toBe(texts.length)
       })
 
+      it('mixes board sizes, including big boards of 8 to 10 answers', () => {
+        const sizes = pack.questions.map((q) => q.answers.length)
+        expect(new Set(sizes).size).toBeGreaterThanOrEqual(4)
+        expect(sizes.filter((n) => n >= 8).length).toBeGreaterThanOrEqual(3)
+        expect(sizes).toContain(MAX_ANSWERS)
+      })
+
       it('has its own five bonus questions', () => {
         expect(pack.bonusQuestions).toHaveLength(BONUS_QUESTIONS)
       })
