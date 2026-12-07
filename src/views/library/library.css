@@ -161,3 +161,11 @@
   border: 0;
   background: none;
 }
+.library__own {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.library__own input {
+  min-width: 22rem;
+}

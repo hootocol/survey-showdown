@@ -6,6 +6,7 @@ import { AiError, AiMessage } from './errors'
 import { fakeClaude, fruitQuestion, rawReply } from './fakeClaude'
 import {
   CLAUDE_MODEL,
+  generateAnswers,
   generateBonus,
   generateMore,
   generateSet,
@@ -102,6 +103,59 @@ describe('generating a question set', () => {
     expect(prompt()).toContain('Name a vegetable')
     expect(bonus).toHaveLength(BONUS_QUESTIONS)
     expect(bonus.map((q) => q.text)).not.toContain('Name a fruit')
+  })
+})
+
+describe("answering the host's own question", () => {
+  const pack = async () => ({
+    id: 'p',
+    title: 'Mine',
+    createdAt: NOW,
+    source: SurveySource.AI,
+    questions: [await oneQuestion('Name a fruit')],
+  })
+
+  it("asks Claude for the answers, keeping the host's words", async () => {
+    const { claude, prompt } = fakeClaude({
+      answers: fruitQuestion('x').answers,
+    })
+    const question = await generateAnswers(
+      claude,
+      await pack(),
+      '  Name something in a lunchbox ',
+    )
+    expect(prompt()).toContain('Name something in a lunchbox')
+    expect(question.text).toBe('Name something in a lunchbox')
+    expect(question.source).toBe(SurveySource.AI)
+    expect(question.answers.map((a) => a.text)).toEqual([
+      'Apple',
+      'Banana',
+      'Orange',
+      'Grape',
+      'Pear',
+    ])
+  })
+
+  it('refuses a question the set already has, without asking Claude', async () => {
+    const { claude, create } = fakeClaude()
+    const error = await generateAnswers(
+      claude,
+      await pack(),
+      'name a fruit!',
+    ).catch((e) => e)
+    expect(error).toBeInstanceOf(AiError)
+    expect(error.message).toBe(AiMessage.ALREADY_IN_SET)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('says when the answers are not usable', async () => {
+    const { claude } = fakeClaude({ answers: [] })
+    const error = await generateAnswers(
+      claude,
+      await pack(),
+      'Name a pet',
+    ).catch((e) => e)
+    expect(error.message).toBe(AiMessage.NOTHING_USABLE)
   })
 })
 

@@ -57,6 +57,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D25 | **An intro tune when a game starts** (user, 2026-12-07)                       | About 7 s of electronic game-show music: synth brass stabs, an arpeggiated lead, an octave-bouncing bass and drums over an original I–vi–IV–V in D, ending on one big chord. The user asked for something resembling the show's theme, "just different enough": declined, a deliberate near-copy of a copyrighted melody is still a copy (§9). It is original, in the same spirit. Anything on the board cuts it short, so play never waits for it.                                                   |
 | D26 | **No question set files** (user, 2026-12-07)                                  | Sets are never imported or exported: they are made in the app, by the AI (Phase 7). The library keeps the editor for fixing a set and the samples; the import/export built in Phase 2 was removed.                                                                                                                                                                                                                                                                                                    |
 | D27 | **Sets are generated, never started blank** (user, 2026-12-07)                | The library's **Generate a question set** (topic, optional; 2–15 questions) replaces **New question set**; in a set, **Generate more** (1–15) and **New bonus questions** replace adding blank questions. The editor stays for fixing what Claude wrote. Requests use low effort so the host waits less; spare bonus questions are asked for (7 for 5) in case some aren't usable.                                                                                                                    |
+| D28 | **Your own question, Claude's answers** (user, 2026-12-07)                    | Before a game, the host can type a question into a set (**Your own question** → **Add it, with answers**); Claude writes its answers and points, keeping the host's wording, and it opens in the editor to check. A question the set already has is refused before asking Claude. A game in progress is unaffected: it plays the copy of the set it started with.                                                                                                                                     |
 
 ---
 
@@ -360,7 +361,8 @@ Storage:
   questions are dropped before saving.
 - **Bonus questions (requirement 20)**: a generated set also gets its 5 `bonusQuestions`
   (short, quick-answer prompts), and a set can ask for new bonus questions on their own.
-- **Mode B — answers only**: input a question → Claude returns answers + points + aliases.
+- **Mode B — answers only (D28)**: the host types a question into a set → Claude returns
+  answers + points + aliases, keeping the host's wording.
 - AI questions are marked `source: 'ai'` and stay fully editable in the editor (D13).
 - Prompt asks for family-friendly content and realistic popular answers.
 
@@ -553,7 +555,8 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 - [x] "Generate more" for an existing set: count in, existing questions sent so none
       repeat; near-duplicates dropped
 - [x] Bonus questions: generated with each set, and "new bonus questions" for a set
-- [ ] Survey generation, Mode B: answers for a question you typed
+- [x] Survey generation, Mode B: answers for a question you typed (D28) — in a set's
+      editor, **Your own question**
 - [x] Error handling for generation: no key, invalid key, no credit, offline, rate
       limit, busy, refusal, cut short, unusable reply → a plain message, nothing saved
       (`src/ai/errors.ts`). The reply is parsed after its stop reason is checked.

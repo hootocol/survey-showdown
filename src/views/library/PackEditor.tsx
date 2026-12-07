@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   countProblem,
+  generateAnswers,
   generateBonus,
   generateMore,
   GENERATE_LIMITS,
@@ -40,6 +41,7 @@ export function PackEditor({
   const [openId, setOpenId] = useState<string | null>(null)
   const task = useClaudeTask()
   const [moreCount, setMoreCount] = useState<number>(MORE.start)
+  const [ownQuestion, setOwnQuestion] = useState('')
   // The set as it is now: Claude's questions land after any edits made meanwhile.
   const latest = useRef(pack)
   useEffect(() => {
@@ -62,6 +64,29 @@ export function PackEditor({
         questions: [...latest.current.questions, ...added],
       })
       return `Claude added ${plural(added.length, 'question')}.`
+    })
+  }
+
+  /** The host's own question (Mode B): Claude writes the answers, then it opens to check. */
+  const addOwn = () => {
+    if (!claude) return
+    if (ownQuestion.trim() === '') {
+      task.refuse('Write your question first.')
+      return
+    }
+    void task.run(async () => {
+      const question = await generateAnswers(
+        claude,
+        latest.current,
+        ownQuestion,
+      )
+      onChange({
+        ...latest.current,
+        questions: [...latest.current.questions, question],
+      })
+      setOwnQuestion('')
+      setOpenId(question.id)
+      return `Claude wrote ${plural(question.answers.length, 'answer')} for your question.`
     })
   }
 
@@ -116,22 +141,43 @@ export function PackEditor({
         openId={openId}
         onOpen={setOpenId}
       >
-        <CountInput
-          label="How many more"
-          value={moreCount}
-          onChange={setMoreCount}
-          min={MORE.min}
-          max={MORE.max}
-          disabled={task.busy}
-        />
-        <button
-          type="button"
-          className="button"
-          onClick={addMore}
-          disabled={unavailable}
-        >
-          Generate more
-        </button>
+        <div className="actions">
+          <CountInput
+            label="How many more"
+            value={moreCount}
+            onChange={setMoreCount}
+            min={MORE.min}
+            max={MORE.max}
+            disabled={task.busy}
+          />
+          <button
+            type="button"
+            className="button"
+            onClick={addMore}
+            disabled={unavailable}
+          >
+            Generate more
+          </button>
+        </div>
+        <div className="actions">
+          <label className="library__own">
+            Your own question
+            <input
+              value={ownQuestion}
+              onChange={(e) => setOwnQuestion(e.target.value)}
+              placeholder="e.g. Name something in a lunchbox"
+              disabled={task.busy}
+            />
+          </label>
+          <button
+            type="button"
+            className="button"
+            onClick={addOwn}
+            disabled={unavailable}
+          >
+            Add it, with answers
+          </button>
+        </div>
       </QuestionList>
       <QuestionList
         heading="Bonus questions"
@@ -142,19 +188,21 @@ export function PackEditor({
         openId={openId}
         onOpen={setOpenId}
       >
-        <button
-          type="button"
-          className="button"
-          onClick={newBonus}
-          disabled={unavailable}
-        >
-          New bonus questions
-        </button>
-        {bonusCount > 0 && (
-          <span className="host__note">
-            Replaces the {plural(bonusCount, 'bonus question')} above.
-          </span>
-        )}
+        <div className="actions">
+          <button
+            type="button"
+            className="button"
+            onClick={newBonus}
+            disabled={unavailable}
+          >
+            New bonus questions
+          </button>
+          {bonusCount > 0 && (
+            <span className="host__note">
+              Replaces the {plural(bonusCount, 'bonus question')} above.
+            </span>
+          )}
+        </div>
       </QuestionList>
 
       <TaskStatus task={task} />
@@ -183,7 +231,7 @@ interface QuestionListProps {
   onChange: (questions: SurveyQuestion[]) => void
   openId: string | null
   onOpen: (id: string | null) => void
-  /** Ways to get more questions, under the list. */
+  /** Ways to get more questions, under the list (each row an `.actions`). */
   children: ReactNode
 }
 
@@ -253,7 +301,7 @@ function QuestionList({
           )
         })}
       </ol>
-      <div className="actions">{children}</div>
+      {children}
     </section>
   )
 }

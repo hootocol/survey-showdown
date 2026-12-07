@@ -7,7 +7,7 @@ import type { SurveyPack, SurveyQuestion } from '../surveys/types'
 import { SurveySource } from '../surveys/types'
 import { AiError, aiErrorMessage, AiMessage } from './errors'
 import type { GeneratedQuestion } from './questions'
-import { toQuestions } from './questions'
+import { isNearDuplicate, toQuestions } from './questions'
 
 /** The model for everything Claude does in the game (PLAN §7). */
 export const CLAUDE_MODEL = 'claude-haiku-5-5'
@@ -48,6 +48,7 @@ const setSchema = z.object({
   bonusQuestions: z.array(questionSchema),
 })
 const questionsSchema = z.object({ questions: z.array(questionSchema) })
+const answersSchema = z.object({ answers: z.array(answerSchema) })
 
 const SYSTEM = `You write survey questions for Survey Showdown, a family party game. Two families try to guess the most popular answers to questions put to 100 people, such as "Name something people take to the beach."
 
@@ -192,4 +193,27 @@ export async function generateBonus(
     questionsSchema,
   )
   return usable(output.questions, existing).slice(0, BONUS_QUESTIONS)
+}
+
+/**
+ * The host's own question, with answers by Claude (Mode B, D28). The host's
+ * wording is kept; a question the set already has is refused before asking.
+ */
+export async function generateAnswers(
+  claude: Anthropic,
+  pack: SurveyPack,
+  questionText: string,
+): Promise<SurveyQuestion> {
+  const text = questionText.trim()
+  const existing = allTexts(pack)
+  if (existing.some((t) => isNearDuplicate(t, text))) {
+    throw new AiError(AiMessage.ALREADY_IN_SET)
+  }
+  const output = await ask(
+    claude,
+    `Write the answers for this question in ${setName(pack)}, keeping its wording:
+${text}`,
+    answersSchema,
+  )
+  return usable([{ text, answers: output.answers }], existing)[0]
 }

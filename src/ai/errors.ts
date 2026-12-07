@@ -12,6 +12,7 @@ export const AiMessage = {
   REFUSED: "Claude wouldn't write that. Try a different topic.",
   CUT_SHORT: "Claude's answer was cut short. Try asking for fewer questions.",
   NOTHING_USABLE: "Claude's questions weren't usable this time. Try again.",
+  ALREADY_IN_SET: 'The set already has that question.',
   FAILED: 'Something went wrong asking Claude.',
 } as const
 

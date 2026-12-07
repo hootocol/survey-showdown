@@ -260,6 +260,39 @@ describe('generating with Claude', () => {
     expect(button('Done')).toBeEnabled()
   })
 
+  it("adds the host's own question, with answers by Claude, open to check", async () => {
+    const { claude, prompt } = fakeClaude({
+      answers: fruitQuestion('x').answers,
+    })
+    const user = await editMine(claude)
+    await user.type(
+      screen.getByLabelText('Your own question'),
+      'Name something in a lunchbox',
+    )
+    await user.click(button('Add it, with answers'))
+    expect(
+      await screen.findByText('Claude wrote 5 answers for your question.'),
+    ).toBeInTheDocument()
+    expect(prompt()).toContain('Name something in a lunchbox')
+    const added = saved()[0].questions.at(-1)!
+    expect(added.text).toBe('Name something in a lunchbox')
+    // Open in the editor, to check Claude's answers.
+    expect(screen.getByLabelText('Question')).toHaveValue(
+      'Name something in a lunchbox',
+    )
+    expect(screen.getByLabelText('Your own question')).toHaveValue('')
+  })
+
+  it('asks for the words before asking Claude', async () => {
+    const { claude, create } = fakeClaude()
+    const user = await editMine(claude)
+    await user.click(button('Add it, with answers'))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Write your question first.',
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
   it('writes new bonus questions for a set', async () => {
     const { claude } = fakeClaude({ questions: questions('Quick', 7) })
     const user = await editMine(claude)
