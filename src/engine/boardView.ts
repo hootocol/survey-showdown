@@ -1,4 +1,27 @@
-import type { GamePhase, GameState, RoundPhase, TeamId } from './types'
+import type {
+  GamePhase,
+  GameState,
+  RoundPhase,
+  RoundState,
+  TeamId,
+} from './types'
+
+/** How an answer stands on the board. `shown` = revealed after the round, for show only. */
+export const AnswerStatus = {
+  HIDDEN: 'hidden',
+  REVEALED: 'revealed',
+  SHOWN: 'shown',
+} as const
+export type AnswerStatusId = (typeof AnswerStatus)[keyof typeof AnswerStatus]
+
+export function answerStatus(
+  round: Pick<RoundState, 'revealedIds' | 'shownIds'>,
+  answerId: string,
+): AnswerStatusId {
+  if (round.revealedIds.includes(answerId)) return AnswerStatus.REVEALED
+  if (round.shownIds.includes(answerId)) return AnswerStatus.SHOWN
+  return AnswerStatus.HIDDEN
+}
 
 export type BoardTile =
   | { rank: number; revealed: false }
@@ -33,19 +56,17 @@ export interface BoardView {
 
 export function toBoardView(state: GameState): BoardView {
   const { round } = state
-  const revealed = new Set(round?.revealedIds)
-  const shown = new Set(round?.shownIds)
   const tiles: BoardTile[] = (round?.question.answers ?? []).map(
     (answer, index) => {
       const rank = index + 1
-      if (!revealed.has(answer.id) && !shown.has(answer.id))
-        return { rank, revealed: false }
+      const status = answerStatus(round!, answer.id)
+      if (status === AnswerStatus.HIDDEN) return { rank, revealed: false }
       return {
         rank,
         revealed: true,
         text: answer.text,
         points: answer.points,
-        forShowOnly: shown.has(answer.id),
+        forShowOnly: status === AnswerStatus.SHOWN,
       }
     },
   )

@@ -1,0 +1,193 @@
+import { AnswerStatus, answerStatus } from '../../engine/boardView'
+import { canApply, isBoardInPlay, otherTeam } from '../../engine/engine'
+import type { GameEvent, GameState } from '../../engine/types'
+import {
+  GameEventType,
+  GamePhase,
+  MAX_STRIKES,
+  PlayChoice,
+  RoundPhase,
+  TEAMS,
+} from '../../engine/types'
+import type { SurveyQuestion } from '../../surveys/types'
+
+interface HostGameProps {
+  state: GameState
+  upcoming: SurveyQuestion | null
+  dispatch: (event: GameEvent) => boolean
+}
+
+/** One sentence telling the host what happens next. */
+function describePhase(state: GameState): string {
+  const names = state.config.teamNames
+  if (state.phase === GamePhase.GAME_OVER && state.winner) {
+    return `${names[state.winner]} win the game!`
+  }
+  const round = state.round
+  if (!round) return 'Start the round when everyone is ready.'
+  const playing = round.controllingTeam && names[round.controllingTeam]
+  switch (round.phase) {
+    case RoundPhase.FACEOFF:
+      return round.isSuddenDeath
+        ? 'Sudden death: only the top answer counts. Reveal it, then pick who said it.'
+        : 'Face-off: reveal the answer given, or mark it wrong. Then pick who won.'
+    case RoundPhase.PLAY_OR_PASS:
+      return `${names[round.faceoffWinner!]} won the face-off. Play or pass?`
+    case RoundPhase.PLAYING:
+      return `${playing} are playing. Strikes: ${round.strikes} of ${MAX_STRIKES}.`
+    case RoundPhase.STEAL:
+      return `${names[otherTeam(round.controllingTeam!)]} can steal: reveal their answer if it's on the board, or mark it wrong.`
+    case RoundPhase.REVEAL_REMAINING:
+      return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Reveal the rest for fun, or start the next round.`
+    case RoundPhase.COMPLETE:
+      return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Start the next round when ready.`
+  }
+}
+
+export function HostGame({ state, upcoming, dispatch }: HostGameProps) {
+  const { round, config } = state
+  const names = config.teamNames
+  const can = (event: GameEvent) => canApply(state, event)
+  const act = (event: GameEvent) => () => dispatch(event)
+
+  const roundOver = !round || round.awardedTo !== null
+  const gameOver = state.phase === GamePhase.GAME_OVER
+  const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
+  const nextRound: GameEvent | null = upcoming && {
+    type: GameEventType.START_ROUND,
+    question: upcoming,
+  }
+
+  return (
+    <section className="host-game">
+      <div className="scores">
+        {TEAMS.map((team) => (
+          <div
+            key={team}
+            role="group"
+            aria-label={`${names[team]} score`}
+            className={`score ${round?.controllingTeam === team && isBoardInPlay(round.phase) ? 'score--playing' : ''}`}
+          >
+            <span className="score__name">{names[team]}</span>
+            <span className="score__value" data-testid="score">
+              {state.scores[team]}
+            </span>
+          </div>
+        ))}
+        {round && (
+          <div className="round-info">
+            <span>Round {round.number}</span>
+            <span>
+              {round.isSuddenDeath ? 'Sudden death' : `×${round.multiplier}`}
+            </span>
+            <span>Bank {round.bank}</span>
+            <span>
+              Strikes {round.strikes}/{MAX_STRIKES}
+            </span>
+            {round.phase === RoundPhase.FACEOFF && (
+              <span>Face-off misses {round.faceoffMisses}</span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="host__status" role="status">
+        {describePhase(state)}
+      </p>
+
+      {round && (
+        <>
+          <h2 className="host__question">{round.question.text}</h2>
+          <ol className="answers">
+            {round.question.answers.map((answer, index) => {
+              const status = answerStatus(round, answer.id)
+              const label = `Answer ${index + 1}: ${answer.text}, ${answer.points} points${status === AnswerStatus.HIDDEN ? '' : ` — ${status}`}`
+              const event: GameEvent = {
+                type: GameEventType.REVEAL,
+                answerId: answer.id,
+              }
+              return (
+                <li key={answer.id}>
+                  <button
+                    type="button"
+                    className={`answer answer--${status}`}
+                    aria-label={label}
+                    disabled={!can(event)}
+                    onClick={act(event)}
+                  >
+                    <span className="answer__rank">{index + 1}</span>
+                    <span className="answer__text">{answer.text}</span>
+                    <span className="answer__points">{answer.points}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </>
+      )}
+
+      <div className="actions">
+        {round?.phase === RoundPhase.FACEOFF &&
+          TEAMS.map((team) => {
+            const event: GameEvent = { type: GameEventType.FACEOFF_WON, team }
+            return (
+              <button
+                key={team}
+                type="button"
+                className="button"
+                disabled={!can(event)}
+                onClick={act(event)}
+              >
+                {names[team]} won the face-off
+              </button>
+            )
+          })}
+
+        {round?.phase === RoundPhase.PLAY_OR_PASS &&
+          [PlayChoice.PLAY, PlayChoice.PASS].map((choice) => {
+            const event: GameEvent = {
+              type: GameEventType.CHOOSE_PLAY_OR_PASS,
+              choice,
+            }
+            return (
+              <button
+                key={choice}
+                type="button"
+                className="button button--primary"
+                disabled={!can(event)}
+                onClick={act(event)}
+              >
+                {choice === PlayChoice.PLAY ? 'Play' : 'Pass'}
+              </button>
+            )
+          })}
+
+        {can(wrongAnswer) && (
+          <button
+            type="button"
+            className="button button--danger"
+            onClick={act(wrongAnswer)}
+          >
+            <span aria-hidden="true">✕ </span>Wrong answer
+          </button>
+        )}
+
+        {roundOver && !gameOver && (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={!nextRound || !can(nextRound)}
+            onClick={() => nextRound && dispatch(nextRound)}
+          >
+            {round ? 'Next round' : 'Start round'}
+          </button>
+        )}
+        {roundOver && !gameOver && !upcoming && (
+          <p className="host__note">
+            No more questions in this pack. Start a new game to play again.
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}

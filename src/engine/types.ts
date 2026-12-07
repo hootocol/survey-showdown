@@ -3,6 +3,9 @@ import type { SurveyQuestion } from '../surveys/types'
 export const Team = { A: 'A', B: 'B' } as const
 export type TeamId = (typeof Team)[keyof typeof Team]
 
+/** Both families, in board order. */
+export const TEAMS: readonly TeamId[] = [Team.A, Team.B]
+
 export const GamePhase = {
   NOT_STARTED: 'notStarted',
   IN_PROGRESS: 'inProgress',

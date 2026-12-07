@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { BoardSnapshot } from '../../sync/boardSync'
+import { createBoardSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
+import { HostConsole } from './HostConsole'
+
+async function startSmithsVsJoneses() {
+  return (await startSmithsVsJonesesWithUnmount()).user
+}
+
+async function startSmithsVsJonesesWithUnmount() {
+  const user = userEvent.setup()
+  const { unmount } = render(<HostConsole />)
+  await user.clear(screen.getByLabelText('Family 1 name'))
+  await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
+  await user.clear(screen.getByLabelText('Family 2 name'))
+  await user.type(screen.getByLabelText('Family 2 name'), 'Joneses')
+  await user.selectOptions(screen.getByLabelText('Survey pack'), 'General Fun')
+  await user.click(screen.getByRole('button', { name: 'Start game' }))
+  return { user, unmount }
+}
+
+const answerButton = (name: RegExp) => screen.getByRole('button', { name })
+const score = (family: string) =>
+  within(screen.getByRole('group', { name: `${family} score` })).getByTestId(
+    'score',
+  )
+
+describe('host console', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('starts on the game setup screen', () => {
+    render(<HostConsole />)
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+
+  it('starts a game on the first question of the chosen pack', async () => {
+    await startSmithsVsJoneses()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Name something you might find in a junk drawer',
+      }),
+    ).toBeInTheDocument()
+    expect(answerButton(/answer 1: batteries, 28 points/i)).toBeEnabled()
+  })
+
+  it('plays a round through a failed steal and banks the points', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 1: batteries/i))
+    await user.click(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Play' }))
+    const wrong = screen.getByRole('button', { name: /wrong answer/i })
+    await user.click(wrong)
+    await user.click(wrong)
+    await user.click(wrong)
+    expect(screen.getByRole('status')).toHaveTextContent(/joneses can steal/i)
+    await user.click(wrong) // steal fails
+    expect(score('Smiths')).toHaveTextContent('28')
+    expect(score('Joneses')).toHaveTextContent('0')
+  })
+
+  it('only offers actions the rules allow', async () => {
+    await startSmithsVsJoneses()
+    // Nothing is on the board yet, so nobody can have won the face-off.
+    expect(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    ).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull()
+  })
+
+  it('undoes with the button and with Ctrl+Z, and redoes with Ctrl+Shift+Z', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 2: rubber bands/i))
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(answerButton(/answer 2: rubber bands/i)).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+
+    await user.keyboard('{Control>}z{/Control}')
+    expect(answerButton(/answer 2: rubber bands/i)).toBeEnabled()
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+  })
+
+  it('resumes the game after the page reloads', async () => {
+    const { user, unmount } = await startSmithsVsJonesesWithUnmount()
+    await user.click(answerButton(/answer 3: tape/i))
+    unmount() // simulate a reload
+    render(<HostConsole />)
+    expect(answerButton(/answer 3: tape/i)).toBeDisabled()
+  })
+
+  it('redoes with Ctrl+Y', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 2: rubber bands/i))
+    await user.keyboard('{Control>}z{/Control}')
+    await user.keyboard('{Control>}y{/Control}')
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+  })
+
+  it('ignores undo shortcuts while a form field has focus', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 2: rubber bands/i))
+    screen.getByLabelText('Board theme').focus()
+    await user.keyboard('{Control>}z{/Control}')
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+  })
+
+  it('ignores a held-down Ctrl+Z so it cannot rewind the whole game', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 2: rubber bands/i))
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true, repeat: true })
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+  })
+
+  it('shows face-off misses to the host', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    expect(screen.getByText('Face-off misses 1')).toBeInTheDocument()
+  })
+
+  it('sends the board to an open board window', async () => {
+    const received: BoardSnapshot[] = []
+    const board = createBoardSync(
+      new BroadcastChannel(SYNC_CHANNEL_NAME),
+      (snapshot) => received.push(snapshot),
+    )
+    try {
+      await startSmithsVsJoneses()
+      await waitFor(() =>
+        expect(received.at(-1)?.view.questionText).toBe(
+          'Name something you might find in a junk drawer',
+        ),
+      )
+      expect(JSON.stringify(received)).not.toContain('Batteries')
+    } finally {
+      board.close()
+    }
+  })
+
+  it('asks for confirmation before starting a new game', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(screen.getByRole('button', { name: 'New game' }))
+    expect(
+      screen.getByRole('heading', {
+        name: 'Name something you might find in a junk drawer',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Yes, end this game' }))
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+
+  it('withdraws the new-game confirmation once play continues', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(answerButton(/answer 1: batteries/i))
+    expect(
+      screen.queryByRole('button', { name: 'Yes, end this game' }),
+    ).toBeNull()
+    expect(screen.getByRole('button', { name: 'New game' })).toBeEnabled()
+  })
+
+  it('refuses more rounds than the pack has questions', async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.clear(screen.getByLabelText('Round multipliers'))
+    await user.type(
+      screen.getByLabelText('Round multipliers'),
+      '1, 1, 1, 1, 1, 1, 1, 1',
+    )
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/questions/i)
+  })
+
+  it('asks for a points-to-win target above zero', async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.clear(screen.getByLabelText('Points to win'))
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/points to win/i)
+  })
+
+  it('shows a clear message for invalid round multipliers', async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.clear(screen.getByLabelText('Round multipliers'))
+    await user.type(screen.getByLabelText('Round multipliers'), '1, two')
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/multipliers/i)
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+})

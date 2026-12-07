@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEvent, initialGameState } from './engine'
+import { applyEvent, canApply, initialGameState } from './engine'
 import {
   faceoffWon,
   makeQuestion,
@@ -398,5 +398,14 @@ describe('sudden death', () => {
 describe('the initial state', () => {
   it('has not started', () => {
     expect(initialGameState.phase).toBe(GamePhase.NOT_STARTED)
+  })
+})
+
+describe('checking whether an action is allowed', () => {
+  it('says yes to a legal action and no to an illegal one, without changing anything', () => {
+    const state = run([startGame(), startRound()])
+    expect(canApply(state, reveal('q1-sandwiches'))).toBe(true)
+    expect(canApply(state, faceoffWon(Team.A))).toBe(false)
+    expect(state.round!.revealedIds).toEqual([])
   })
 })

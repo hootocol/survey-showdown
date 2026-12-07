@@ -15,10 +15,19 @@ import {
   PlayChoice,
   RoundPhase,
   Team,
+  TEAMS,
 } from './types'
 
-const TEAM_IDS: readonly unknown[] = Object.values(Team)
+const TEAM_IDS: readonly unknown[] = TEAMS
 const PLAY_CHOICES: readonly unknown[] = Object.values(PlayChoice)
+
+/**
+ * True while a family is answering for the bank (playing, or the other family
+ * stealing): the board and host highlight that family only then.
+ */
+export function isBoardInPlay(phase: RoundPhase | null): boolean {
+  return phase === RoundPhase.PLAYING || phase === RoundPhase.STEAL
+}
 
 export const initialGameState: GameState = {
   phase: GamePhase.NOT_STARTED,
@@ -56,6 +65,17 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       throw new GameRuleError(
         `Unknown event type: ${String((event as { type?: unknown }).type)}`,
       )
+  }
+}
+
+/** True if the rules allow `event` right now. Lets the UI offer only legal actions. */
+export function canApply(state: GameState, event: GameEvent): boolean {
+  try {
+    applyEvent(state, event)
+    return true
+  } catch (error) {
+    if (error instanceof GameRuleError) return false
+    throw error
   }
 }
 

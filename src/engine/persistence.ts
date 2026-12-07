@@ -1,9 +1,6 @@
 import type { GameHistory } from './history'
 import { replay } from './history'
-
-export const STORAGE_KEYS = {
-  GAME_HISTORY: 'survey-showdown:game-history',
-} as const
+import { STORAGE_KEYS } from '../storage'
 
 /** Bump when the saved shape or event format changes; older saves are then ignored. */
 export const SAVE_FORMAT_VERSION = 1

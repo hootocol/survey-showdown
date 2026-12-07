@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { undo } from './history'
-import {
-  loadHistory,
-  SAVE_FORMAT_VERSION,
-  saveHistory,
-  STORAGE_KEYS,
-} from './persistence'
+import { loadHistory, SAVE_FORMAT_VERSION, saveHistory } from './persistence'
+import { STORAGE_KEYS } from '../storage'
 import { dispatchAll, reveal, startGame, startRound } from './testFixtures'
 
 function storeRaw(value: unknown) {
