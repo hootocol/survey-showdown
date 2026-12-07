@@ -1,6 +1,13 @@
-import { useState } from 'react'
+import type Anthropic from '@anthropic-ai/sdk'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {
+  countProblem,
+  generateBonus,
+  generateMore,
+  GENERATE_LIMITS,
+} from '../../ai/generate'
 import { BONUS_QUESTIONS } from '../../engine/types'
-import { blankQuestion } from '../../surveys/library'
 import type { SurveyPack, SurveyQuestion } from '../../surveys/types'
 import {
   packNotes,
@@ -8,18 +15,64 @@ import {
   questionProblems,
 } from '../../surveys/validation'
 import { QuestionEditor } from './QuestionEditor'
+import { plural, useClaudeTask } from './claudeTask'
+import { CountInput, TaskStatus } from './TaskControls'
+
+const MORE = GENERATE_LIMITS.MORE
 
 interface PackEditorProps {
   pack: SurveyPack
+  /** Null without an API key: nothing new can be generated. */
+  claude: Anthropic | null
   /** Every change is saved straight away. */
   onChange: (pack: SurveyPack) => void
   onDone: () => void
 }
 
 /** A question set: its title and description, its questions and bonus questions. */
-export function PackEditor({ pack, onChange, onDone }: PackEditorProps) {
+export function PackEditor({
+  pack,
+  claude,
+  onChange,
+  onDone,
+}: PackEditorProps) {
   // One question is open for editing at a time.
   const [openId, setOpenId] = useState<string | null>(null)
+  const task = useClaudeTask()
+  const [moreCount, setMoreCount] = useState<number>(MORE.start)
+  // The set as it is now: Claude's questions land after any edits made meanwhile.
+  const latest = useRef(pack)
+  useEffect(() => {
+    latest.current = pack
+  }, [pack])
+  const unavailable = !claude || task.busy
+  const bonusCount = pack.bonusQuestions?.length ?? 0
+
+  const addMore = () => {
+    if (!claude) return
+    const problem = countProblem(moreCount, MORE, 'more questions')
+    if (problem) {
+      task.refuse(problem)
+      return
+    }
+    void task.run(async () => {
+      const added = await generateMore(claude, latest.current, moreCount)
+      onChange({
+        ...latest.current,
+        questions: [...latest.current.questions, ...added],
+      })
+      return `Claude added ${plural(added.length, 'question')}.`
+    })
+  }
+
+  const newBonus = () => {
+    if (!claude) return
+    void task.run(async () => {
+      const bonusQuestions = await generateBonus(claude, latest.current)
+      onChange({ ...latest.current, bonusQuestions })
+      return `Claude wrote ${plural(bonusQuestions.length, 'bonus question')}.`
+    })
+  }
   const problems = packProblems(pack)
   const notes = packNotes(pack)
 
@@ -58,28 +111,61 @@ export function PackEditor({ pack, onChange, onDone }: PackEditorProps) {
       <QuestionList
         heading="Questions"
         itemLabel="Question"
-        addLabel="Add question"
         questions={pack.questions}
         onChange={(questions) => onChange({ ...pack, questions })}
         openId={openId}
         onOpen={setOpenId}
-      />
+      >
+        <CountInput
+          label="How many more"
+          value={moreCount}
+          onChange={setMoreCount}
+          min={MORE.min}
+          max={MORE.max}
+          disabled={task.busy}
+        />
+        <button
+          type="button"
+          className="button"
+          onClick={addMore}
+          disabled={unavailable}
+        >
+          Generate more
+        </button>
+      </QuestionList>
       <QuestionList
         heading="Bonus questions"
         hint={`The bonus round uses ${BONUS_QUESTIONS}. Without ${BONUS_QUESTIONS}, it uses questions not played in the game.`}
         itemLabel="Bonus question"
-        addLabel="Add bonus question"
         questions={pack.bonusQuestions ?? []}
         onChange={(bonusQuestions) => onChange({ ...pack, bonusQuestions })}
         openId={openId}
         onOpen={setOpenId}
-      />
+      >
+        <button
+          type="button"
+          className="button"
+          onClick={newBonus}
+          disabled={unavailable}
+        >
+          New bonus questions
+        </button>
+        {bonusCount > 0 && (
+          <span className="host__note">
+            Replaces the {plural(bonusCount, 'bonus question')} above.
+          </span>
+        )}
+      </QuestionList>
+
+      <TaskStatus task={task} />
 
       <div className="actions">
         <button
           type="button"
           className="button button--primary"
           onClick={onDone}
+          // Claude's questions belong in this set: stay until they're in.
+          disabled={task.busy}
         >
           Done
         </button>
@@ -93,29 +179,24 @@ interface QuestionListProps {
   hint?: string
   /** Names each entry: "Question 3", "Bonus question 1". */
   itemLabel: string
-  addLabel: string
   questions: SurveyQuestion[]
   onChange: (questions: SurveyQuestion[]) => void
   openId: string | null
   onOpen: (id: string | null) => void
+  /** Ways to get more questions, under the list. */
+  children: ReactNode
 }
 
 function QuestionList({
   heading,
   hint,
   itemLabel,
-  addLabel,
   questions,
   onChange,
   openId,
   onOpen,
+  children,
 }: QuestionListProps) {
-  const add = () => {
-    const question = blankQuestion()
-    onChange([...questions, question])
-    onOpen(question.id)
-  }
-
   return (
     <section className="library__section">
       <h3>{heading}</h3>
@@ -172,9 +253,7 @@ function QuestionList({
           )
         })}
       </ol>
-      <button type="button" className="button" onClick={add}>
-        {addLabel}
-      </button>
+      <div className="actions">{children}</div>
     </section>
   )
 }

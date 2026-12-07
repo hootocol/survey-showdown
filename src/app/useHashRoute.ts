@@ -5,6 +5,7 @@ export const Route = {
   HOST: 'host',
   BOARD: 'board',
   LIBRARY: 'library',
+  SETTINGS: 'settings',
 } as const
 export type RouteId = (typeof Route)[keyof typeof Route]
 

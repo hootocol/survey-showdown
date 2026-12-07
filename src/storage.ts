@@ -6,6 +6,8 @@ export const STORAGE_KEYS = {
   SURVEY_LIBRARY: 'survey-showdown:survey-library',
   /** What the library held when some of it couldn't be read, kept for recovery. */
   SURVEY_LIBRARY_BACKUP: 'survey-showdown:survey-library-backup',
+  /** The host's own Anthropic API key: kept in this browser only, never committed (PLAN §7.4). */
+  ANTHROPIC_API_KEY: 'survey-showdown:anthropic-api-key',
 } as const
 
 /** Reads a saved choice, falling back when nothing (or something invalid) is saved. */

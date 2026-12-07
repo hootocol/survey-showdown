@@ -294,3 +294,8 @@
 .host-bonus__answer-bar {
   margin: 0 0 0.9rem;
 }
+
+/* Links in text: readable on the dark console. */
+.host a:not(.button) {
+  color: #5fe8dc;
+}

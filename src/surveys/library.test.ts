@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { STORAGE_KEYS } from '../storage'
-import {
-  blankPack,
-  blankQuestion,
-  duplicatePack,
-  loadLibrary,
-  saveLibrary,
-} from './library'
+import { duplicatePack, loadLibrary, saveLibrary } from './library'
+import { blankPack } from './testPacks'
 import { generalPack } from './samples/generalPack'
-import { SurveySource } from './types'
 
 describe('question set library', () => {
   beforeEach(() => localStorage.clear())
@@ -40,24 +34,6 @@ describe('question set library', () => {
     saveLibrary(localStorage, [generalPack])
     loadLibrary(localStorage)
     expect(localStorage.getItem(STORAGE_KEYS.SURVEY_LIBRARY_BACKUP)).toBeNull()
-  })
-
-  it('makes a new empty set of your own', () => {
-    const pack = blankPack('2026-12-07T00:00:00Z')
-    expect(pack).toMatchObject({
-      title: 'New question set',
-      source: SurveySource.MANUAL,
-      questions: [],
-      bonusQuestions: [],
-    })
-  })
-
-  it('starts a new question with four empty answers', () => {
-    const question = blankQuestion()
-    expect(question.text).toBe('')
-    expect(question.surveyed).toBe(100)
-    expect(question.answers).toHaveLength(4)
-    expect(new Set(question.answers.map((a) => a.id)).size).toBe(4)
   })
 
   it('duplicates a set as an editable copy with its own id', () => {

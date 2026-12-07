@@ -118,6 +118,9 @@ export function HostConsole() {
         <a className="button" href={routeHref(Route.LIBRARY)}>
           Question sets
         </a>
+        <a className="button" href={routeHref(Route.SETTINGS)}>
+          Settings
+        </a>
         <button type="button" className="button" onClick={openBoard}>
           Open board window
         </button>

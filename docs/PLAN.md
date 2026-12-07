@@ -56,6 +56,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D24 | **Fast money: the host picks, the AI summarises** (user, 2026-12-07)          | The host never types what was said. Collecting answers by hand, the host clicks the survey answer given, or **Not on the survey**; the board shows the survey's words (or a dash). When the AI is listening (§7.1), it matches what was said to a listed answer or none, and the board shows a short summary of what the player said; the host can still override. **Not on the survey**, **Pass** and **End turn** sit above the answer list.                                                        |
 | D25 | **An intro tune when a game starts** (user, 2026-12-07)                       | About 7 s of electronic game-show music: synth brass stabs, an arpeggiated lead, an octave-bouncing bass and drums over an original I–vi–IV–V in D, ending on one big chord. The user asked for something resembling the show's theme, "just different enough": declined, a deliberate near-copy of a copyrighted melody is still a copy (§9). It is original, in the same spirit. Anything on the board cuts it short, so play never waits for it.                                                   |
 | D26 | **No question set files** (user, 2026-12-07)                                  | Sets are never imported or exported: they are made in the app, by the AI (Phase 7). The library keeps the editor for fixing a set and the samples; the import/export built in Phase 2 was removed.                                                                                                                                                                                                                                                                                                    |
+| D27 | **Sets are generated, never started blank** (user, 2026-12-07)                | The library's **Generate a question set** (topic, optional; 2–15 questions) replaces **New question set**; in a set, **Generate more** (1–15) and **New bonus questions** replace adding blank questions. The editor stays for fixing what Claude wrote. Requests use low effort so the host waits less; spare bonus questions are asked for (7 for 5) in case some aren't usable.                                                                                                                    |
 
 ---
 
@@ -257,15 +258,18 @@ src/
   surveys/       # survey types, validation (editor checks, playablePack), storedPack
                  #   (reading stored sets back safely), library storage +
                  #   useLibrary, samples/ (two original packs)
+  ai/            # Claude: client (browser, user's key), useClaude (key in
+                 #   localStorage), generate (structured output), questions (tidy
+                 #   Claude's output), errors (plain messages)
   storage.ts     # localStorage keys
   views/
     host/        # Host Console: setup, game controls, bonus round, undo shortcuts
     board/       # Game Board (TV): stage, panel, tiles, bonus board, marquee, decor
-    library/     # Question sets (#/library): list, set editor, question editor
+    library/     # Question sets (#/library): generate, list, set editor, question editor
+    settings/    # Settings (#/settings): the Anthropic API key
 ```
 
-Still to come: `ai/` (Anthropic client, key storage), `views/settings/` and AI generate
-in the library (Phase 7); `matching/`, `speech/` in Phase 6.
+Still to come: `matching/`, `speech/` (Phase 6), then Claude judging answers in `ai/`.
 
 ---
 
@@ -379,6 +383,9 @@ Storage:
   `@anthropic-ai/sdk` with browser access explicitly enabled (acceptable because it is the
   user's own key on their own machine; never deploy with a baked-in key).
 - Settings shows: key set/not set, a "Test key" button, and "Clear key".
+- Caveat: the site is served from `hootocol.github.io`, an address every GitHub Pages
+  project on that account shares, so any of them could read the key from browser
+  storage. Fine while they're all the user's own; otherwise use a spending-limited key.
 
 ---
 
@@ -537,15 +544,21 @@ Commit per checklist item. Tests first (TDD) for engine, matching, and survey va
 
 ### Phase 7 — Claude (Haiku 5.5)
 
-- [ ] Settings: API key entry, test, clear (localStorage only)
+- [x] Settings: API key entry, test, clear (localStorage only) — `#/settings`; the
+      test asks for the model's details (no tokens spent)
 - [ ] Claude matcher fallback (structured output)
-- [ ] Survey generation, Mode A: topic + number of questions → a new question set saved
-      to the library (D18)
-- [ ] "Generate more" for an existing set: count in, existing questions sent so none
+- [x] Survey generation, Mode A: topic + number of questions → a new question set saved
+      to the library (D18, D27) — `src/ai/generate.ts`; Claude's output is tidied and
+      checked like any question (`src/ai/questions.ts`) before it's saved
+- [x] "Generate more" for an existing set: count in, existing questions sent so none
       repeat; near-duplicates dropped
-- [ ] Bonus questions: generated with each set, and "new bonus questions" for a set
+- [x] Bonus questions: generated with each set, and "new bonus questions" for a set
 - [ ] Survey generation, Mode B: answers for a question you typed
-- [ ] Error handling: no key, invalid key, offline, rate limit → fall back to manual
+- [x] Error handling for generation: no key, invalid key, no credit, offline, rate
+      limit, busy, refusal, cut short, unusable reply → a plain message, nothing saved
+      (`src/ai/errors.ts`). The reply is parsed after its stop reason is checked.
+- [ ] Claude judging answers (§7.1) waits for the mic (Phase 6): the host only clicks,
+      so there is nothing to judge until speech comes in
 
 ### Phase 8 — Polish
 

@@ -1,14 +1,36 @@
+import { lazy, Suspense } from 'react'
 import { Route, useHashRoute } from './app/useHashRoute'
 import { BoardWindow } from './views/board/BoardWindow'
 import { HostConsole } from './views/host/HostConsole'
-import { LibraryPage } from './views/library/LibraryPage'
+
+// Loaded when opened: they bring the Claude SDK, which the board and console don't need.
+const LibraryPage = lazy(() =>
+  import('./views/library/LibraryPage').then((m) => ({
+    default: m.LibraryPage,
+  })),
+)
+const SettingsPage = lazy(() =>
+  import('./views/settings/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  })),
+)
 
 export default function App() {
   switch (useHashRoute()) {
     case Route.BOARD:
       return <BoardWindow />
     case Route.LIBRARY:
-      return <LibraryPage />
+      return (
+        <Suspense>
+          <LibraryPage />
+        </Suspense>
+      )
+    case Route.SETTINGS:
+      return (
+        <Suspense>
+          <SettingsPage />
+        </Suspense>
+      )
     default:
       return <HostConsole />
   }

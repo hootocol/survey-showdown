@@ -11,7 +11,7 @@ import {
 } from '../../surveys/validation'
 
 interface GameSetupProps {
-  /** The sets you made or imported, listed after the samples. */
+  /** Your own sets (made by Claude, or copied), listed after the samples. */
   ownPacks: SurveyPack[]
   /** The chosen set. Only its complete questions are played. */
   pack: SurveyPack

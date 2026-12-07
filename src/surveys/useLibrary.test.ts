@@ -2,7 +2,8 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { STORAGE_KEYS } from '../storage'
-import { blankPack, loadLibrary } from './library'
+import { loadLibrary } from './library'
+import { blankPack } from './testPacks'
 import { SAMPLE_PACKS } from './samples'
 import { LIBRARY_SAVE_FAILED, useLibrary } from './useLibrary'
 

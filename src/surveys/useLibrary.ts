@@ -5,7 +5,7 @@ import { SAMPLE_PACKS } from './samples'
 import type { SurveyPack } from './types'
 
 export const LIBRARY_SAVE_FAILED =
-  'Your question sets could not be saved in this browser. Export them to keep a copy.'
+  "Your question sets couldn't be saved: this browser's storage is full or blocked."
 
 type LibraryStorage = Pick<Storage, 'getItem' | 'setItem'>
 
