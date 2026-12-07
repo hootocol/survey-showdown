@@ -89,8 +89,10 @@ export const BonusPhase = {
   READY: 'ready',
   /** The clock is running; the host records each answer. */
   ANSWERING: 'answering',
-  /** This player's answers are turned over one at a time: words, then points. */
+  /** This player's points are turned over one answer at a time. */
   REVEALING: 'revealing',
+  /** Player 1's answers and points all show; the host hides them for player 2. */
+  SHOWING: 'showing',
   /** Both players are done; the total decides the win. */
   COMPLETE: 'complete',
 } as const
@@ -170,6 +172,7 @@ export const GameEventType = {
   BONUS_PASS: 'bonusPass',
   BONUS_END_TURN: 'bonusEndTurn',
   BONUS_REVEAL: 'bonusReveal',
+  BONUS_NEXT_PLAYER: 'bonusNextPlayer',
 } as const
 
 export type GameEvent =
@@ -183,11 +186,16 @@ export type GameEvent =
   /** `at`: the host's clock (ms since epoch), recorded so replays agree. */
   | { type: typeof GameEventType.BONUS_START_CLOCK; at: number }
   /** `answerId` null: the answer isn't on the survey. */
-  | { type: typeof GameEventType.BONUS_ANSWER; answerId: string | null }
+  /** `text`: what was said, for an answer that isn't on the survey (optional). */
+  | {
+      type: typeof GameEventType.BONUS_ANSWER
+      answerId: string | null
+      text?: string
+    }
   | { type: typeof GameEventType.BONUS_PASS }
   | { type: typeof GameEventType.BONUS_END_TURN }
-  /** `text`: what was said, for an answer that isn't on the survey (optional). */
-  | { type: typeof GameEventType.BONUS_REVEAL; text?: string }
+  | { type: typeof GameEventType.BONUS_REVEAL }
+  | { type: typeof GameEventType.BONUS_NEXT_PLAYER }
 
 /** Thrown when an event is not allowed in the current state. The event is not recorded. */
 export class GameRuleError extends Error {

@@ -73,16 +73,17 @@ export const startClock = (at = 1_000_000): GameEvent => ({
   type: GameEventType.BONUS_START_CLOCK,
   at,
 })
-export const bonusAnswer = (answerId: string | null): GameEvent => ({
-  type: GameEventType.BONUS_ANSWER,
-  answerId,
-})
+export const bonusAnswer = (
+  answerId: string | null,
+  text?: string,
+): GameEvent =>
+  text === undefined
+    ? { type: GameEventType.BONUS_ANSWER, answerId }
+    : { type: GameEventType.BONUS_ANSWER, answerId, text }
 export const bonusPass: GameEvent = { type: GameEventType.BONUS_PASS }
 export const endTurn: GameEvent = { type: GameEventType.BONUS_END_TURN }
-export const bonusReveal = (text?: string): GameEvent =>
-  text === undefined
-    ? { type: GameEventType.BONUS_REVEAL }
-    : { type: GameEventType.BONUS_REVEAL, text }
+export const bonusReveal: GameEvent = { type: GameEventType.BONUS_REVEAL }
+export const nextPlayer: GameEvent = { type: GameEventType.BONUS_NEXT_PLAYER }
 
 /** A game Family A has just won (one cleared round, target 90). */
 export const gameWonByA = (): GameEvent[] => {
@@ -113,14 +114,15 @@ export const bonusP1Answers = (): GameEvent[] => [
   bonusAnswer('b4-drinks'),
   bonusAnswer('b5-chips'),
 ]
-/** Ten reveals: the words, then the points, of all five answers. */
+/** Five reveals: the points of all five answers (the words show as they're given). */
 export const bonusRevealAll = (): GameEvent[] =>
-  Array.from({ length: 10 }, () => bonusReveal())
-/** Player 1 has scored 90 and player 2 is waiting to start. */
+  Array.from({ length: 5 }, () => bonusReveal)
+/** Player 1 has scored 90; their answers are hidden and player 2 is waiting to start. */
 export const bonusP2Ready = (): GameEvent[] => [
   ...bonusP1Answering(),
   ...bonusP1Answers(),
   ...bonusRevealAll(),
+  nextPlayer,
 ]
 /** Player 2's clock is running (started at 2,000,000 ms). */
 export const bonusP2Answering = (): GameEvent[] => [

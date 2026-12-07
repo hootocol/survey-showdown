@@ -2,12 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  bonusAnswer,
-  bonusP1Answering,
-  endTurn,
-  run,
-} from '../../engine/testFixtures'
+import { bonusP1Answering, run } from '../../engine/testFixtures'
 import { HostBonus } from './HostBonus'
 import { HostConsole } from './HostConsole'
 
@@ -85,36 +80,50 @@ describe('bonus round on the host console', () => {
     expect(row(4)).toHaveTextContent('Not on the survey 0')
 
     await user.click(button('Brush teeth, 30 points'))
-    expect(status()).toHaveTextContent(/turn over player 1's answers/i)
+    expect(status()).toHaveTextContent(/turn over player 1's points/i)
   })
 
-  it('reveals words then points, and lets the host type an answer not on the survey', async () => {
+  it('lets the host type what was said for an answer not on the survey', async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
-    await user.click(button('Not on the survey'))
-    await user.click(button('End turn'))
-
     await user.type(screen.getByLabelText('What they said'), 'Kiwi')
-    await user.click(button('Reveal answer 1'))
-    await user.click(button("Reveal answer 1's points"))
+    await user.click(button('Not on the survey'))
     expect(row(1)).toHaveTextContent('Kiwi 0')
-    // Unanswered questions turn over in one step each.
-    for (let n = 2; n <= 5; n++) await user.click(button(`Reveal answer ${n}`))
+    // A fresh box for the next question.
+    expect(screen.getByLabelText('What they said')).toHaveValue('')
+  })
+
+  it("reveals points one by one, then keeps player 1's answers up until hidden", async () => {
+    const user = await startBonus()
+    await user.click(button('Start the clock (20 seconds)'))
+    await user.click(button('Apple, 38 points'))
+    await user.click(button('End turn'))
+    expect(status()).toHaveTextContent(/turn over player 1's points/i)
+    for (let n = 1; n <= 5; n++) {
+      await user.click(button(`Reveal answer ${n}'s points`))
+    }
+    expect(status()).toHaveTextContent(
+      'Player 1 scored 38. Hide their answers before player 2 comes back.',
+    )
+    expect(
+      screen.queryByRole('button', { name: /start the clock/i }),
+    ).toBeNull()
+
+    await user.click(button("Hide player 1's answers"))
     expect(status()).toHaveTextContent(/bring player 2 back/i)
     expect(button('Start the clock (25 seconds)')).toBeInTheDocument()
   })
 
-  it('starts each answer with an empty "What they said", even after an undo', async () => {
+  it('starts each question with an empty "What they said", even after an undo', async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (20 seconds)'))
-    await user.click(button('Not on the survey'))
-    await user.click(button('Not on the survey'))
-    await user.click(button('End turn'))
-    await user.click(button('Reveal answer 1'))
-    await user.click(button("Reveal answer 1's points"))
+    await user.click(button('Apple, 38 points'))
+    // Typed for question 2 but never recorded, then back to question 1.
     await user.type(screen.getByLabelText('What they said'), 'Plum')
     await user.click(button('Undo'))
-    await user.click(button('Undo'))
+    expect(
+      screen.getByRole('heading', { name: /question 1 of 5/i }),
+    ).toBeInTheDocument()
     expect(screen.getByLabelText('What they said')).toHaveValue('')
   })
 
@@ -123,9 +132,10 @@ describe('bonus round on the host console', () => {
     await user.click(button('Start the clock (20 seconds)'))
     await user.click(button('Apple, 38 points'))
     await user.click(button('End turn'))
-    await user.click(button('Reveal answer 1'))
-    await user.click(button("Reveal answer 1's points"))
-    for (let n = 2; n <= 5; n++) await user.click(button(`Reveal answer ${n}`))
+    for (let n = 1; n <= 5; n++) {
+      await user.click(button(`Reveal answer ${n}'s points`))
+    }
+    await user.click(button("Hide player 1's answers"))
 
     await user.click(button('Start the clock (25 seconds)'))
     await user.click(button('Apple, 38 points — player 1 said this'))
@@ -146,8 +156,10 @@ describe('bonus round on the host console', () => {
     for (const seconds of [20, 25]) {
       await user.click(button(`Start the clock (${seconds} seconds)`))
       await user.click(button('End turn'))
-      for (let n = 1; n <= 5; n++)
-        await user.click(button(`Reveal answer ${n}`))
+      for (let n = 1; n <= 5; n++) {
+        await user.click(button(`Reveal answer ${n}'s points`))
+      }
+      if (seconds === 20) await user.click(button("Hide player 1's answers"))
     }
     expect(status()).toHaveTextContent('0 points: 200 short of 200.')
   })
@@ -174,12 +186,11 @@ describe('bonus round on the host console', () => {
     )
   })
 
-  it('keeps the typed words if the reveal is refused', async () => {
+  it('keeps the typed words if the answer is refused', async () => {
     const user = userEvent.setup()
-    const state = run([...bonusP1Answering(), bonusAnswer(null), endTurn])
-    render(<HostBonus state={state} dispatch={() => false} />)
+    render(<HostBonus state={run(bonusP1Answering())} dispatch={() => false} />)
     await user.type(screen.getByLabelText('What they said'), 'Kiwi')
-    await user.click(button('Reveal answer 1'))
+    await user.click(button('Not on the survey'))
     expect(screen.getByLabelText('What they said')).toHaveValue('Kiwi')
   })
 })

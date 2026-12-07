@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bonusTotal, nextReveal, RevealPart } from './bonus'
+import { bonusTotal, nextReveal } from './bonus'
 import {
   bonusAnswer,
   bonusP1Answering,
@@ -14,6 +14,7 @@ import {
   endTurn,
   gameWonByA,
   makeQuestion,
+  nextPlayer,
   questionWithAnswers,
   run,
   startBonus,
@@ -175,62 +176,78 @@ describe("a player's turn", () => {
   })
 })
 
-describe('revealing answers', () => {
-  const revealing = [...p1Answering, ...p1Answers]
-
-  it('turns over the words, then the points, one answer at a time', () => {
-    const words = bonusOf([...revealing, bonusReveal()])
-    expect(words.entries[0][0]).toMatchObject({
+describe('answers on the board as they are given', () => {
+  it("shows an answer's words at once, its points only at the reveal", () => {
+    const entry = bonusOf([...p1Answering, bonusAnswer('b1-sandwiches')])
+      .entries[0][0]
+    expect(entry).toMatchObject({
+      text: 'Sandwiches',
       textRevealed: true,
       pointsRevealed: false,
     })
-    expect(bonusTotal(words)).toBe(0)
-
-    const points = bonusOf([...revealing, bonusReveal(), bonusReveal()])
-    expect(points.entries[0][0].pointsRevealed).toBe(true)
-    expect(bonusTotal(points)).toBe(40)
-    expect(points.entries[0][1].textRevealed).toBe(false)
   })
 
   it('shows what was said for an answer that is not on the survey', () => {
-    const bonus = bonusOf([
-      ...revealing,
-      ...revealAll.slice(0, 4),
-      bonusReveal('  Hot dogs  '),
-    ])
-    expect(bonus.entries[0][2]).toMatchObject({
+    const bonus = bonusOf([...p1Answering, bonusAnswer(null, '  Hot dogs  ')])
+    expect(bonus.entries[0][0]).toMatchObject({
       text: 'Hot dogs',
       textRevealed: true,
+      points: 0,
     })
   })
 
-  it('reveals an unanswered question in one step', () => {
+  it('ignores typed words for an answer that is on the survey', () => {
+    const bonus = bonusOf([...p1Answering, bonusAnswer('b1-chips', 'crisps')])
+    expect(bonus.entries[0][0].text).toBe('Chips')
+  })
+})
+
+describe('revealing points', () => {
+  const revealing = [...p1Answering, ...p1Answers]
+
+  it('turns over the points one answer at a time', () => {
+    const first = bonusOf([...revealing, bonusReveal])
+    expect(first.entries[0][0].pointsRevealed).toBe(true)
+    expect(bonusTotal(first)).toBe(40)
+    expect(first.entries[0][1].pointsRevealed).toBe(false)
+  })
+
+  it('reveals an unanswered question in one step: no words, 0 points', () => {
     const bonus = bonusOf([
       ...p1Answering,
       bonusAnswer('b1-sandwiches'),
       endTurn,
-      bonusReveal(),
-      bonusReveal(),
-      bonusReveal(),
+      bonusReveal,
+      bonusReveal,
     ])
     expect(bonus.entries[0][1]).toMatchObject({
+      text: '',
       textRevealed: true,
       pointsRevealed: true,
       points: 0,
     })
   })
 
-  it("hands over to player 2 after player 1's last answer", () => {
+  it("keeps player 1's answers and points showing after their last reveal", () => {
+    const bonus = bonusOf([...revealing, ...revealAll])
+    expect(bonus.phase).toBe(BonusPhase.SHOWING)
+    expect(bonus.player).toBe(0)
+    expect(bonusTotal(bonus)).toBe(90)
+  })
+
+  it('brings player 2 in only when the host hides player 1', () => {
     const bonus = bonusOf(p2Ready)
     expect(bonus.player).toBe(1)
     expect(bonus.phase).toBe(BonusPhase.READY)
     expect(bonus.current).toBe(0)
     expect(bonus.clockStartedAt).toBeNull()
     expect(bonusTotal(bonus)).toBe(90)
+    expect(() => run([...revealing, nextPlayer])).toThrow(GameRuleError)
+    expect(() => run([...p2Ready, nextPlayer])).toThrow(GameRuleError)
   })
 
   it('cannot reveal while the clock is running', () => {
-    expect(() => run([...p1Answering, bonusReveal()])).toThrow(GameRuleError)
+    expect(() => run([...p1Answering, bonusReveal])).toThrow(GameRuleError)
   })
 })
 
@@ -259,26 +276,12 @@ describe("player 2's turn", () => {
     expect(bonusOf([...repeated, bonusPass]).tryAgain).toBe(false)
   })
 
-  it('tells the host what to reveal next', () => {
+  it('tells the host which answer to reveal next', () => {
     const revealing = [...p1Answering, ...p1Answers]
-    expect(nextReveal(bonusOf(revealing))).toEqual({
-      question: 0,
-      part: RevealPart.WORDS,
-      needsWords: false,
-    })
-    expect(nextReveal(bonusOf([...revealing, bonusReveal()]))).toEqual({
-      question: 0,
-      part: RevealPart.POINTS,
-      needsWords: false,
-    })
-    // Question 3's answer wasn't on the survey: the host may type what was said.
-    const third = bonusOf([...revealing, ...revealAll.slice(0, 4)])
-    expect(nextReveal(third)).toEqual({
-      question: 2,
-      part: RevealPart.WORDS,
-      needsWords: true,
-    })
+    expect(nextReveal(bonusOf(revealing))).toBe(0)
+    expect(nextReveal(bonusOf([...revealing, bonusReveal]))).toBe(1)
     expect(nextReveal(bonusOf(p1Answering))).toBeNull()
+    expect(nextReveal(bonusOf([...revealing, ...revealAll]))).toBeNull()
   })
 
   it('accepts a second answer that is not on the survey', () => {
@@ -299,7 +302,7 @@ describe("player 2's turn", () => {
     expect(bonus.phase).toBe(BonusPhase.COMPLETE)
     expect(bonusTotal(bonus)).toBe(220)
     expect(() =>
-      run([...p2Answering, ...p2, ...revealAll, bonusReveal()]),
+      run([...p2Answering, ...p2, ...revealAll, bonusReveal]),
     ).toThrow(GameRuleError)
   })
 })

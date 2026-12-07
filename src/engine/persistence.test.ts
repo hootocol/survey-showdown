@@ -39,7 +39,7 @@ describe('saving and resuming a game', () => {
 
   it('resumes in the middle of the bonus round, undo included', () => {
     const history = undo(
-      dispatchAll(...bonusP1Answering(), ...bonusP1Answers(), bonusReveal()),
+      dispatchAll(...bonusP1Answering(), ...bonusP1Answers(), bonusReveal),
     )
     saveHistory(localStorage, history)
     const loaded = loadHistory(localStorage)!

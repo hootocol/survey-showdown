@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { toBoardView } from './boardView'
 import {
+  bonusAnswer,
   bonusP1Answering,
   bonusP1Answers,
   bonusP2Answering,
+  bonusPass,
   bonusReveal,
+  bonusRevealAll,
+  nextPlayer,
   endTurn,
   gameWonByA,
   faceoffWon,
@@ -96,23 +100,37 @@ describe('bonus round on the board', () => {
     expect(bonusView([...p1Answering, ...p1Answers]).clockEndsAt).toBeNull()
   })
 
-  it('shows only what has been turned over: words first, then points', () => {
-    const answered = [...p1Answering, ...p1Answers]
-    expect(bonusView(answered).columns[0]).toEqual(
-      Array(5).fill({ text: null, points: null }),
-    )
-    const view = bonusView([
-      ...answered,
-      bonusReveal(),
-      bonusReveal(),
-      bonusReveal(),
+  it('shows answers as they are given, and points only once turned over', () => {
+    const twoGiven = bonusView([
+      ...p1Answering,
+      bonusAnswer('b1-sandwiches'),
+      bonusPass,
     ])
-    expect(view.columns[0].slice(0, 3)).toEqual([
-      { text: 'Sandwiches', points: 40 },
-      { text: 'Blanket', points: null },
+    expect(twoGiven.columns[0].slice(0, 3)).toEqual([
+      { text: 'Sandwiches', points: null },
+      { text: null, points: null },
       { text: null, points: null },
     ])
+    expect(JSON.stringify(twoGiven)).not.toMatch(/Blanket|Chips|Drinks/)
+
+    const view = bonusView([...p1Answering, ...p1Answers, bonusReveal])
+    expect(view.columns[0].slice(0, 2)).toEqual([
+      { text: 'Sandwiches', points: 40 },
+      { text: 'Blanket', points: null },
+    ])
     expect(view.total).toBe(40)
+  })
+
+  it("leaves player 1's answers up until the host hides them", () => {
+    const showing = [...p1Answering, ...p1Answers, ...bonusRevealAll()]
+    expect(bonusView(showing).firstPlayerCovered).toBe(false)
+    expect(bonusView(showing).columns[0][0]).toEqual({
+      text: 'Sandwiches',
+      points: 40,
+    })
+    const hidden = bonusView([...showing, nextPlayer])
+    expect(hidden.firstPlayerCovered).toBe(true)
+    expect(JSON.stringify(hidden)).not.toContain('Sandwiches')
   })
 
   it("covers player 1's answers while player 2 plays, but keeps the total", () => {

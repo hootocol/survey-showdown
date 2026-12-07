@@ -10,6 +10,7 @@ import {
   bonusP2Answers,
   bonusReveal,
   bonusRevealAll,
+  nextPlayer,
   endTurn,
   gameWonByA,
   startBonus,
@@ -192,21 +193,26 @@ describe('bonus round cues', () => {
     const won = gameWonByA()
     expect(cuesFor([...won, startBonus()])).toEqual([])
     expect(cuesFor(bonusP1Answering())).toEqual([])
-    expect(
-      cuesFor([...bonusP1Answering(), bonusAnswer('b1-sandwiches')]),
-    ).toEqual([])
   })
 
-  it('flips for the words, then chimes for points or buzzes for none', () => {
-    expect(cuesFor([...p1Revealing, bonusReveal()])).toEqual([
-      { type: Cue.SHOW },
-    ])
-    expect(cuesFor([...p1Revealing, bonusReveal(), bonusReveal()])).toEqual([
+  it('flips the words up as each answer is given', () => {
+    expect(
+      cuesFor([...bonusP1Answering(), bonusAnswer('b1-sandwiches')]),
+    ).toEqual([{ type: Cue.SHOW }])
+  })
+
+  it('chimes for points or buzzes for none as they are turned over', () => {
+    expect(cuesFor([...p1Revealing, bonusReveal])).toEqual([
       { type: Cue.POINTS },
     ])
     // Question 3's answer wasn't on the survey.
-    const third = [...p1Revealing, ...bonusRevealAll().slice(0, 6)]
+    const third = [...p1Revealing, ...bonusRevealAll().slice(0, 3)]
     expect(cuesFor(third)).toEqual([{ type: Cue.NO_POINTS }])
+  })
+
+  it("stays quiet when the host hides player 1's answers", () => {
+    const showing = [...p1Revealing, ...bonusRevealAll()]
+    expect(cuesFor([...showing, nextPlayer])).toEqual([])
   })
 
   it('says "try again" when player 2 repeats an answer', () => {
@@ -225,10 +231,10 @@ describe('bonus round cues', () => {
     // 90 from player 1; player 2's 25 + 40 + 40 = 105 more reaches 195, then +10.
     const p2Revealing = [...bonusP2Answering(), ...bonusP2Answers()]
     const reveals = bonusRevealAll()
-    expect(cuesFor([...p2Revealing, ...reveals.slice(0, 6)])).toEqual([
+    expect(cuesFor([...p2Revealing, ...reveals.slice(0, 3)])).toEqual([
       { type: Cue.POINTS },
     ])
-    expect(cuesFor([...p2Revealing, ...reveals.slice(0, 8)])).toEqual([
+    expect(cuesFor([...p2Revealing, ...reveals.slice(0, 4)])).toEqual([
       { type: Cue.POINTS },
       { type: Cue.GAME_WIN },
     ])
@@ -239,11 +245,7 @@ describe('bonus round cues', () => {
   })
 
   it('sounds the miss when the round ends short of the target', () => {
-    const short = [
-      ...bonusP2Answering(),
-      endTurn,
-      ...bonusRevealAll().slice(0, 5),
-    ]
+    const short = [...bonusP2Answering(), endTurn, ...bonusRevealAll()]
     expect(cuesFor(short)).toEqual([
       { type: Cue.SHOW },
       { type: Cue.NO_POINTS },
@@ -252,7 +254,7 @@ describe('bonus round cues', () => {
   })
 
   it('stays quiet on an undo, and knows it went back', () => {
-    const forward = [...p1Revealing, bonusReveal()]
+    const forward = [...p1Revealing, bonusReveal]
     const before = toBoardView(run(forward))
     const after = toBoardView(run(p1Revealing))
     expect(boardCues(before, after)).toEqual([])

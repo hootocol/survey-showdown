@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
-import type { NextReveal } from '../../engine/bonus'
 import {
   bonusClockEndsAt,
   bonusTotal,
   firstPlayersAnswerId,
   nextReveal,
-  RevealPart,
 } from '../../engine/bonus'
 import type {
   BonusEntry,
@@ -47,7 +45,9 @@ function describeBonus(
         ? "Time's up! Record an answer given before the buzzer, then end the turn."
         : `Read question ${bonus.current + 1} and click what player ${player} says.`
     case BonusPhase.REVEALING:
-      return `Turn over player ${player}'s answers one at a time: the words, then the points.`
+      return `Turn over player ${player}'s points one answer at a time.`
+    case BonusPhase.SHOWING:
+      return `Player ${player} scored ${total}. Hide their answers before player 2 comes back.`
     case BonusPhase.COMPLETE:
       return total >= bonusTarget
         ? `${total} points: ${state.config.teamNames[bonus.team]} win the bonus round!`
@@ -103,16 +103,36 @@ export function HostBonus({ state, dispatch }: HostBonusProps) {
       )}
 
       {bonus.phase === BonusPhase.ANSWERING && (
-        <AnswerControls bonus={bonus} dispatch={dispatch} />
-      )}
-
-      {next && (
-        <RevealControls
-          // A fresh box for each step, so typed words never carry over (undo).
-          key={`${bonus.player}-${next.question}-${next.part}`}
-          next={next}
+        <AnswerControls
+          // A fresh "What they said" box for each question (and after an undo).
+          key={`${bonus.player}-${bonus.current}`}
+          bonus={bonus}
           dispatch={dispatch}
         />
+      )}
+
+      {next !== null && (
+        <div className="actions">
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => dispatch({ type: GameEventType.BONUS_REVEAL })}
+          >
+            Reveal answer {next + 1}'s points
+          </button>
+        </div>
+      )}
+
+      {bonus.phase === BonusPhase.SHOWING && (
+        <div className="actions">
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => dispatch({ type: GameEventType.BONUS_NEXT_PLAYER })}
+          >
+            Hide player {bonus.player + 1}'s answers
+          </button>
+        </div>
       )}
 
       <AnswerTable bonus={bonus} />
@@ -129,8 +149,17 @@ function AnswerControls({
 }) {
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
+  const [words, setWords] = useState('')
   const answerWith = (answerId: string | null) => () =>
     dispatch({ type: GameEventType.BONUS_ANSWER, answerId })
+  const notOnSurvey = () => {
+    const done = dispatch({
+      type: GameEventType.BONUS_ANSWER,
+      answerId: null,
+      text: words,
+    })
+    if (done) setWords('')
+  }
 
   return (
     <>
@@ -162,7 +191,15 @@ function AnswerControls({
         })}
       </ol>
       <div className="actions">
-        <button type="button" className="button" onClick={answerWith(null)}>
+        <label className="host-bonus__words">
+          What they said
+          <input
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+            placeholder="optional"
+          />
+        </label>
+        <button type="button" className="button" onClick={notOnSurvey}>
           {NOT_ON_SURVEY}
         </button>
         <button
@@ -181,46 +218,6 @@ function AnswerControls({
         </button>
       </div>
     </>
-  )
-}
-
-function RevealControls({
-  next,
-  dispatch,
-}: {
-  next: NextReveal
-  dispatch: HostBonusProps['dispatch']
-}) {
-  const [words, setWords] = useState('')
-  const n = next.question + 1
-  const label =
-    next.part === RevealPart.POINTS
-      ? `Reveal answer ${n}'s points`
-      : `Reveal answer ${n}`
-  const reveal = () => {
-    const done = dispatch(
-      next.needsWords
-        ? { type: GameEventType.BONUS_REVEAL, text: words }
-        : { type: GameEventType.BONUS_REVEAL },
-    )
-    if (done) setWords('')
-  }
-  return (
-    <div className="actions">
-      {next.needsWords && (
-        <label className="host-bonus__words">
-          What they said
-          <input
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-            placeholder="optional"
-          />
-        </label>
-      )}
-      <button type="button" className="button button--primary" onClick={reveal}>
-        {label}
-      </button>
-    </div>
   )
 }
 

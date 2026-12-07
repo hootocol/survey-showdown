@@ -101,13 +101,15 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
     case GameEventType.BONUS_START_CLOCK:
       return bonusRules.startClock(state, event.at)
     case GameEventType.BONUS_ANSWER:
-      return bonusRules.answer(state, event.answerId)
+      return bonusRules.answer(state, event.answerId, event.text)
     case GameEventType.BONUS_PASS:
       return bonusRules.pass(state)
     case GameEventType.BONUS_END_TURN:
       return bonusRules.endTurn(state)
     case GameEventType.BONUS_REVEAL:
-      return bonusRules.revealNext(state, event.text)
+      return bonusRules.revealNext(state)
+    case GameEventType.BONUS_NEXT_PLAYER:
+      return bonusRules.nextPlayer(state)
     default:
       // Unreachable for well-typed events; guards replays of corrupt saves.
       throw new GameRuleError(

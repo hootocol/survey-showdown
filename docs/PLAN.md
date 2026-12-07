@@ -50,6 +50,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D19 | **Always show whose turn it is** (user, 2026-12-07)                           | Both the TV and the host console label each family: **Face-off** (both), **Play or pass?** (face-off winner), **Playing** (the family answering), **Steal!** (the other family after three strikes). The family with the turn glows (red and pulsing for a steal); the other dims. One engine rule (`turnRole`) drives both screens.                                                                                                                                                                  |
 | D20 | **Bonus round: the host clicks, the clock never cuts them off** (2026-12-07)  | Host clicks the survey answer given, "Not on the survey", or Pass; passed questions come back. Time-up only sounds and shows — the host ends the turn, so an answer given before the buzzer still counts. Unanswered questions score 0. Words of an answer not on the survey can be typed at reveal (optional). Each pack carries 5 `bonusQuestions`; a pack without them uses unplayed main questions. The bonus total is a prize, not added to the family's game score.                             |
 | D21 | **A repeated answer gets a quick "dn-dn" buzzer** (user, 2026-12-07)          | When player 2 repeats player 1's survey answer, the board plays two quick, low buzzer hits and the host sees "ask them to try again"; nothing is recorded, the question stays open.                                                                                                                                                                                                                                                                                                                   |
+| D22 | **Bonus answers show as they're given; points wait** (user, 2026-12-07)       | Each answer's words appear on the board the moment the host records it (for one not on the survey, what the host typed in "What they said", or nothing). After the clock, **Reveal** turns over the points one answer at a time. Player 1's answers and points stay up after their last reveal; the host clicks **Hide player 1's answers** before player 2 comes back. Replaces the earlier words-then-points reveal.                                                                                |
 
 ---
 
@@ -84,6 +85,8 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 20. **AI also writes bonus-round questions** (user, 2026-12-07): a generated set comes
     with its 5 bonus questions, and AI judges spoken/typed answers in the bonus round
     as well as the main rounds (§7.1, §7.2).
+21. **Bonus answers appear as they're given**, points at the reveal; player 1's column
+    stays up until the host hides it (D22).
 
 ---
 
@@ -164,14 +167,17 @@ First family to reach the target score (after a round is banked) wins and goes t
   Player 2 must give a different answer.
 - Each answer scores the points of its matching survey answer (0 if not on the survey).
 - Combined total ≥ **200** (configurable) = **win**.
-- Reveal flow: host reveals each answer text, then its points, one at a time (for drama).
+- Reveal flow: each answer's words show as it's given; after the clock the host reveals
+  the points one answer at a time (for drama) (D22).
 - **In the app (D20):** after the game is won the host clicks **Play the bonus round**.
   For each player: **Start the clock** (as the first question is read) → click the
-  answer given, **Not on the survey**, or **Pass** (passed questions come back) →
+  answer given (its words appear on the TV at once), **Not on the survey** (optionally
+  typing **What they said** first), or **Pass** (passed questions come back) →
   the turn ends when all five are answered or the host clicks **End turn**. The clock
   ticks through its last 5 seconds and sounds time-up but never ends the turn itself.
-  Then **Reveal** steps through words, then points. While player 2 plays, player 1's
-  answers are covered on the board (the total stays). Every step can be undone.
+  Then **Reveal** turns over each answer's points. Player 1's full column stays up until
+  the host clicks **Hide player 1's answers**; while player 2 plays they stay covered
+  (the total stays). Every step can be undone.
 
 ### 4.5 Undo
 

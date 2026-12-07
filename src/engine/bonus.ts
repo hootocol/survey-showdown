@@ -19,34 +19,12 @@ const emptyEntry: BonusEntry = {
   pointsRevealed: false,
 }
 
-export const RevealPart = { WORDS: 'words', POINTS: 'points' } as const
-export type RevealPartId = (typeof RevealPart)[keyof typeof RevealPart]
-
-export interface NextReveal {
-  question: number
-  part: RevealPartId
-  /** The answer isn't on the survey, so the host may type what was said. */
-  needsWords: boolean
-}
-
-/** What the next reveal turns over for the current player; null if not revealing. */
-export function nextReveal(bonus: BonusState): NextReveal | null {
+/** Which of this player's answers has its points turned over next; null if none. */
+export function nextReveal(bonus: BonusState): number | null {
   if (bonus.phase !== BonusPhase.REVEALING) return null
-  const own = bonus.entries[bonus.player]
-  const question = own.findIndex((e) => !e.pointsRevealed)
-  const entry = own[question]
-  if (entry.textRevealed) {
-    return { question, part: RevealPart.POINTS, needsWords: false }
-  }
-  return {
-    question,
-    part: RevealPart.WORDS,
-    needsWords: isUnmatched(entry),
-  }
+  const index = bonus.entries[bonus.player].findIndex((e) => !e.pointsRevealed)
+  return index === -1 ? null : index
 }
-
-const isUnmatched = (entry: BonusEntry) =>
-  entry.status === BonusEntryStatus.ANSWERED && entry.answerId === null
 
 /** Points turned over so far, both players together. */
 export function bonusTotal(bonus: BonusState): number {
@@ -126,7 +104,15 @@ export function startClock(state: GameState, at: number): GameState {
   })
 }
 
-export function answer(state: GameState, answerId: string | null): GameState {
+/**
+ * Records the player's answer; its words show on the board at once (D22), its
+ * points wait for the reveal. `text` is what was said, for an answer not on the survey.
+ */
+export function answer(
+  state: GameState,
+  answerId: string | null,
+  text?: string,
+): GameState {
   const bonus = requireAnswering(state)
   const question = bonus.questions[bonus.current]
   const match =
@@ -148,8 +134,9 @@ export function answer(state: GameState, answerId: string | null): GameState {
     ...emptyEntry,
     status: BonusEntryStatus.ANSWERED,
     answerId: match?.id ?? null,
-    text: match?.text ?? '',
+    text: match?.text ?? (typeof text === 'string' ? text.trim() : ''),
     points: match?.points ?? 0,
+    textRevealed: true,
   })
   const next = nextOpenQuestion(entries[bonus.player], bonus.current)
   return withBonus(
@@ -178,51 +165,48 @@ export function endTurn(state: GameState): GameState {
 }
 
 /**
- * Turns over the next thing on this player's side: an answer's words, then its
- * points. An unanswered question shows its (empty) words and 0 in one step.
+ * Turns over the points of this player's next answer. An unanswered question
+ * shows its (empty) words and 0 together. After player 1's last answer their
+ * column stays up until the host hides it (`nextPlayer`).
  */
-export function revealNext(state: GameState, text?: string): GameState {
+export function revealNext(state: GameState): GameState {
   const bonus = requireBonus(
     state,
     BonusPhase.REVEALING,
     'Answers are revealed after the clock stops',
   )
-  const { question: index, part, needsWords } = nextReveal(bonus)!
-  const entry = bonus.entries[bonus.player][index]
-  let revealed: BonusEntry
-  if (part === RevealPart.POINTS) {
-    revealed = { ...entry, pointsRevealed: true }
-  } else {
-    const typed = typeof text === 'string' ? text.trim() : ''
-    revealed = {
-      ...entry,
-      text: needsWords ? typed : entry.text,
-      textRevealed: true,
-      // Nothing was said: the words (none) and the 0 show together.
-      pointsRevealed: entry.status !== BonusEntryStatus.ANSWERED,
-    }
-  }
+  const index = nextReveal(bonus)!
   const entries = bonus.entries.map((list, p) =>
     p === bonus.player
-      ? list.map((e, i) => (i === index ? revealed : e))
+      ? list.map((e, i) =>
+          i === index ? { ...e, textRevealed: true, pointsRevealed: true } : e,
+        )
       : list,
   )
   const turnDone = entries[bonus.player].every((e) => e.pointsRevealed)
   if (!turnDone) return withBonus(state, { ...bonus, entries })
   const lastPlayer = bonus.player === BONUS_PLAYERS - 1
-  return withBonus(
+  return withBonus(state, {
+    ...bonus,
+    entries,
+    phase: lastPlayer ? BonusPhase.COMPLETE : BonusPhase.SHOWING,
+  })
+}
+
+/** Hides player 1's answers on the board and gets player 2's clock ready. */
+export function nextPlayer(state: GameState): GameState {
+  const bonus = requireBonus(
     state,
-    lastPlayer
-      ? { ...bonus, entries, phase: BonusPhase.COMPLETE }
-      : {
-          ...bonus,
-          entries,
-          player: bonus.player + 1,
-          phase: BonusPhase.READY,
-          current: 0,
-          clockStartedAt: null,
-        },
+    BonusPhase.SHOWING,
+    "Player 1's answers must all be turned over first",
   )
+  return withBonus(state, {
+    ...bonus,
+    player: bonus.player + 1,
+    phase: BonusPhase.READY,
+    current: 0,
+    clockStartedAt: null,
+  })
 }
 
 /** The next question after `from` (wrapping round) not yet answered; null if none. */

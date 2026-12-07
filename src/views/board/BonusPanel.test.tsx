@@ -40,9 +40,9 @@ describe('bonus round board', () => {
     expect(screen.queryByLabelText('Round bank')).toBeNull()
   })
 
-  it('fills in the words, then the points, as the host reveals them', () => {
+  it('shows the words as given, then the points as the host reveals them', () => {
     const answered = [...bonusP1Answering(), ...bonusP1Answers()]
-    showBoard([...answered, bonusReveal(), bonusReveal(), bonusReveal()])
+    showBoard([...answered, bonusReveal])
     expect(cell(1, 1)).toHaveAccessibleName(
       'Player 1, answer 1: Sandwiches, 40 points',
     )
@@ -68,7 +68,7 @@ describe('bonus round board', () => {
   })
 
   it('says how far short a missed goal was', () => {
-    showBoard([...bonusP2Answering(), endTurn, ...bonusRevealAll().slice(0, 5)])
+    showBoard([...bonusP2Answering(), endTurn, ...bonusRevealAll()])
     expect(screen.getByText('110 short')).toBeInTheDocument()
   })
 })
