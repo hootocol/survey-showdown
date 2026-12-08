@@ -16,6 +16,7 @@ import {
   GamePhase,
   GameRuleError,
   MAX_STRIKES,
+  MAX_TEAM_MEMBERS,
   PlayChoice,
   RoundPhase,
   Team,
@@ -99,7 +100,7 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
     case GameEventType.CHOOSE_PLAY_OR_PASS:
       return choosePlayOrPass(state, event.choice)
     case GameEventType.START_BONUS:
-      return bonusRules.startBonus(state, event.questions)
+      return bonusRules.startBonus(state, event.questions, event.players)
     case GameEventType.BONUS_START_CLOCK:
       return bonusRules.startClock(state, event.at)
     case GameEventType.BONUS_ANSWER:
@@ -145,6 +146,8 @@ function startGame(
       ? {
           bonusTarget: DEFAULT_CONFIG.bonusTarget,
           bonusSeconds: DEFAULT_CONFIG.bonusSeconds,
+          // …and older still, no family members.
+          teamMembers: DEFAULT_CONFIG.teamMembers,
           ...(config as Partial<GameConfig>),
         }
       : config
@@ -179,8 +182,22 @@ function assertValidConfig(config: GameConfig | undefined): void {
     isPositive(config.bonusTarget) &&
     Array.isArray(config.bonusSeconds) &&
     config.bonusSeconds.length === BONUS_PLAYERS &&
-    config.bonusSeconds.every(isPositive)
+    config.bonusSeconds.every(isPositive) &&
+    TEAMS.every((team) => isMemberList(config.teamMembers?.[team]))
   if (!valid) throw new GameRuleError('The game settings are not valid')
+}
+
+/**
+ * Up to MAX_TEAM_MEMBERS names, none blank or padded with spaces, and no two
+ * the same ignoring case (D34).
+ */
+export function isMemberList(members: unknown): members is string[] {
+  if (!Array.isArray(members) || members.length > MAX_TEAM_MEMBERS) return false
+  const names = members.filter(
+    (m): m is string => typeof m === 'string' && m !== '' && m.trim() === m,
+  )
+  const distinct = new Set(names.map((name) => name.toLowerCase()))
+  return names.length === members.length && distinct.size === names.length
 }
 
 function startRound(state: GameState, question: SurveyQuestion): GameState {
@@ -216,6 +233,7 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
       bank: 0,
       strikes: 0,
       faceoffMisses: 0,
+      playTurns: 0,
       faceoffWinner: null,
       controllingTeam: null,
       awardedTo: null,
@@ -239,7 +257,10 @@ function reveal(state: GameState, answerId: string): GameState {
     case RoundPhase.FACEOFF:
       return withRound(state, banked(round, answerId, answer.points))
     case RoundPhase.PLAYING: {
-      const next = withRound(state, banked(round, answerId, answer.points))
+      const next = withRound(state, {
+        ...banked(round, answerId, answer.points),
+        playTurns: round.playTurns + 1,
+      })
       return isBoardCleared(next.round!)
         ? award(next, round.controllingTeam!)
         : next
@@ -277,7 +298,12 @@ function strike(state: GameState): GameState {
       const strikes = round.strikes + 1
       const phase =
         strikes >= MAX_STRIKES ? RoundPhase.STEAL : RoundPhase.PLAYING
-      return withRound(state, { ...round, strikes, phase })
+      return withRound(state, {
+        ...round,
+        strikes,
+        phase,
+        playTurns: round.playTurns + 1,
+      })
     }
     case RoundPhase.STEAL:
       // Failed steal: the family that built the bank keeps it.

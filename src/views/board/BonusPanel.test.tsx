@@ -40,6 +40,18 @@ describe('bonus round board', () => {
     expect(screen.queryByLabelText('Round bank')).toBeNull()
   })
 
+  it('names the player answering, when the family picked two by name (D34)', () => {
+    const events = bonusP1Answering()
+    const view = toBoardView(run(events))
+    const named = { ...view, bonus: { ...view.bonus!, playerName: 'Amy' } }
+    render(<BoardScreen snapshot={{ view: named, theme: Theme.CLASSIC }} />)
+    expect(screen.getByText('Amy')).toBeInTheDocument()
+    expect(screen.queryByText('Player 1')).toBeNull()
+    cleanup()
+    showBoard(events)
+    expect(screen.getByText('Player 1')).toBeInTheDocument()
+  })
+
   it('shows the player the question to answer', () => {
     showBoard(bonusP1Answering(), 17)
     expect(

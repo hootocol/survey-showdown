@@ -2,9 +2,12 @@ import type { Judge } from '../../ai/heard'
 import { HeardKind } from '../../ai/heard'
 import { AnswerStatus, answerStatus } from '../../engine/boardView'
 import { canApply, otherTeam, turnRole } from '../../engine/engine'
+import { upNow } from '../../engine/lineup'
 import { TURN_LABELS } from '../turnLabels'
 import type { GameEvent, GameState } from '../../engine/types'
+import { useState } from 'react'
 import {
+  BONUS_PLAYERS,
   GameEventType,
   GamePhase,
   MAX_STRIKES,
@@ -42,23 +45,105 @@ function describePhase(state: GameState): string {
   const round = state.round
   if (!round) return 'Start the round when everyone is ready.'
   const playing = round.controllingTeam && names[round.controllingTeam]
+  // Who's up, by name, when the families gave names (D34).
+  const up = upNow(state.config, round)
   switch (round.phase) {
-    case RoundPhase.FACEOFF:
-      return round.isSuddenDeath
-        ? 'Sudden death: only the top answer counts. Reveal it, then pick who said it.'
+    case RoundPhase.FACEOFF: {
+      const facing = TEAMS.filter((team) => up[team])
+        .map((team) => `${up[team]} (${names[team]})`)
+        .join(' vs ')
+      const lead = facing ? `Face-off: ${facing}. ` : ''
+      if (round.isSuddenDeath) {
+        return `${lead}Sudden death: only the top answer counts. Reveal it, then pick who said it.`
+      }
+      return facing
+        ? `${lead}Reveal the answer given, or mark it wrong. Then pick who won.`
         : 'Face-off: reveal the answer given, or mark it wrong. Then pick who won.'
+    }
     case RoundPhase.PLAY_OR_PASS:
       return `${names[round.faceoffWinner!]} won the face-off. Play or pass?`
-    case RoundPhase.PLAYING:
-      return `${playing} are playing. Strikes: ${round.strikes} of ${MAX_STRIKES}.`
-    case RoundPhase.STEAL:
-      return `${names[otherTeam(round.controllingTeam!)]} can steal: reveal their answer if it's on the board, or mark it wrong.`
+    case RoundPhase.PLAYING: {
+      const asker = up[round.controllingTeam!]
+      return `${playing} are playing${asker ? `: ask ${asker}` : ''}. Strikes: ${round.strikes} of ${MAX_STRIKES}.`
+    }
+    case RoundPhase.STEAL: {
+      const stealers = otherTeam(round.controllingTeam!)
+      const captain = up[stealers]
+      return captain
+        ? `${names[stealers]} can steal: they talk it over, then ${captain} answers. Reveal their answer if it's on the board, or mark it wrong.`
+        : `${names[stealers]} can steal: reveal their answer if it's on the board, or mark it wrong.`
+    }
     case RoundPhase.REVEAL_REMAINING:
       return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Reveal the rest for fun, or start the next round.`
     case RoundPhase.COMPLETE:
       return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Start the next round when ready.`
   }
 }
+
+/**
+ * Play the bonus round. A family that gave names picks its two players first
+ * (D34).
+ */
+function BonusStart({
+  line,
+  questions,
+  dispatch,
+}: {
+  line: string[]
+  questions: SurveyQuestion[] | null
+  dispatch: (event: GameEvent) => boolean
+}) {
+  const [picked, setPicked] = useState<(string | undefined)[]>([])
+  const named = line.length >= BONUS_PLAYERS
+  // Until picked, player 1 is first in line, player 2 the first who isn't
+  // player 1. (This is only shown once a game is won, so picks start fresh.)
+  const first = picked[0] ?? line[0]
+  const players = [first, picked[1] ?? line.find((name) => name !== first)]
+  const same = named && players[0] === players[1]
+  const pick = (slot: number, name: string) =>
+    setPicked((now) => PLAYER_SLOTS.map((i) => (i === slot ? name : now[i])))
+  return (
+    <>
+      {named &&
+        PLAYER_SLOTS.map((slot) => (
+          <label key={slot} className="host-game__pick">
+            Bonus player {slot + 1}
+            <select
+              value={players[slot]}
+              onChange={(e) => pick(slot, e.target.value)}
+            >
+              {line.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      <button
+        type="button"
+        className="button button--primary"
+        disabled={!questions || same}
+        onClick={() =>
+          questions &&
+          dispatch({
+            type: GameEventType.START_BONUS,
+            questions,
+            ...(named && { players: [players[0]!, players[1]!] }),
+          })
+        }
+      >
+        Play the bonus round
+      </button>
+      {same && (
+        <p className="host__error" role="alert">
+          Pick two different players.
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Bonus player 1 and 2, by index. */
+const PLAYER_SLOTS = Array.from({ length: BONUS_PLAYERS }, (_, i) => i)
 
 export function HostGame({
   state,
@@ -69,6 +154,7 @@ export function HostGame({
 }: HostGameProps) {
   const { round, config } = state
   const names = config.teamNames
+  const up = upNow(config, round)
   const can = (event: GameEvent) => canApply(state, event)
   const act = (event: GameEvent) => () => dispatch(event)
 
@@ -113,6 +199,7 @@ export function HostGame({
               )
             : null
           const turnLabel = role && TURN_LABELS[role]
+          const name = up[team]
           return (
             <div
               key={team}
@@ -123,6 +210,14 @@ export function HostGame({
               <span className="score__who">
                 <span className="score__name">{names[team]}</span>
                 {turnLabel && <span className="score__turn">{turnLabel}</span>}
+                {name && (
+                  <span
+                    className="score__up"
+                    aria-label={`${names[team]}: up now`}
+                  >
+                    {name}
+                  </span>
+                )}
               </span>
               <span className="score__value" data-testid="score">
                 {state.scores[team]}
@@ -248,21 +343,12 @@ export function HostGame({
             {round ? 'Next round' : 'Start round'}
           </button>
         )}
-        {gameOver && (
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={!bonusQuestions}
-            onClick={() =>
-              bonusQuestions &&
-              dispatch({
-                type: GameEventType.START_BONUS,
-                questions: bonusQuestions,
-              })
-            }
-          >
-            Play the bonus round
-          </button>
+        {gameOver && state.winner && (
+          <BonusStart
+            line={config.teamMembers[state.winner]}
+            questions={bonusQuestions}
+            dispatch={dispatch}
+          />
         )}
         {gameOver && !bonusQuestions && (
           <p className="host__note">

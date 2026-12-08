@@ -19,7 +19,7 @@ import {
   strike,
 } from './testFixtures'
 import { generalPack } from '../surveys/samples/generalPack'
-import type { GameEvent, TeamId } from './types'
+import type { GameConfig, GameEvent, TeamId } from './types'
 import {
   DEFAULT_CONFIG,
   GameEventType,
@@ -146,6 +146,41 @@ describe('starting a game', () => {
     expect(() =>
       run([malformed({ ...startGame(), pack: brokenQuestion })]),
     ).toThrow(GameRuleError)
+  })
+
+  it("keeps each family's members: up to 8 different names, or none (D34)", () => {
+    const teamMembers = { A: ['Ann', 'Al'], B: [] }
+    expect(
+      run([startGame({ ...DEFAULT_CONFIG, teamMembers })]).config.teamMembers,
+    ).toEqual(teamMembers)
+    // Games saved before names existed have none.
+    const older: Partial<GameConfig> = { ...DEFAULT_CONFIG }
+    delete older.teamMembers
+    expect(
+      run([malformed({ ...startGame(), config: older })]).config.teamMembers,
+    ).toEqual({ A: [], B: [] })
+    const withA = (A: unknown) =>
+      malformed({
+        ...startGame(),
+        config: { ...DEFAULT_CONFIG, teamMembers: { A, B: [] } },
+      })
+    for (const A of [
+      Array.from({ length: 9 }, (_, i) => `P${i}`),
+      [''],
+      ['  '],
+      [3],
+      'Ann',
+      ['Ann', 'Ann'],
+      // The same as setup: case doesn't make a different name, nor do spaces.
+      ['Ann', 'ann'],
+      [' Ann'],
+      ['Ann', 'Al', 3],
+    ]) {
+      expect(() => run([withA(A)])).toThrow(GameRuleError)
+    }
+    expect(() =>
+      run([withA(['Ann', 'Al', 'Amy', 'Abe', 'Ada', 'Ava', 'Asa', 'Ali'])]),
+    ).not.toThrow()
   })
 
   it('cannot start a round before the game starts', () => {

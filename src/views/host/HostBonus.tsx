@@ -1,3 +1,4 @@
+import { BonusPlayer, bonusPlayer } from '../bonusPlayer'
 import type { Judge } from '../../ai/heard'
 import { HeardKind } from '../../ai/heard'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
@@ -35,6 +36,11 @@ const NOT_ON_SURVEY = 'Not on the survey'
 /** The name of the host's script before each turn (D33). */
 const READ_ALOUD = 'Read this to the player'
 
+const playerName = (bonus: BonusState, player: number) =>
+  bonusPlayer(bonus.playerNames?.[player], player)
+const PlayerName = (bonus: BonusState, player: number) =>
+  BonusPlayer(bonus.playerNames?.[player], player)
+
 /** One sentence telling the host what to do now. */
 function describeBonus(
   state: GameState,
@@ -43,7 +49,10 @@ function describeBonus(
   /** The mic runs the turn by itself (D31). */
   handsFree: boolean,
 ): string {
-  const player = bonus.player + 1
+  const now = PlayerName(bonus, bonus.player)
+  const player = playerName(bonus, bonus.player)
+  const first = playerName(bonus, 0)
+  const second = playerName(bonus, 1)
   const total = bonusTotal(bonus)
   const { bonusTarget } = state.config
   const start = handsFree
@@ -51,22 +60,25 @@ function describeBonus(
     : 'Start the clock as you read the first question.'
   switch (bonus.phase) {
     case BonusPhase.READY:
-      return bonus.player === 0
-        ? `${state.config.teamNames[bonus.team]}: pick two players and send player 2 out of earshot. ${start}`
-        : `Bring player 2 back: player 1's answers are hidden on the board. ${start}`
+      if (bonus.player > 0) {
+        return `Bring ${second} back: ${first}'s answers are hidden on the board. ${start}`
+      }
+      return bonus.playerNames
+        ? `${state.config.teamNames[bonus.team]}: send ${second} out of earshot. ${start}`
+        : `${state.config.teamNames[bonus.team]}: pick two players and send player 2 out of earshot. ${start}`
     case BonusPhase.ANSWERING:
       if (handsFree) {
         return secondsLeft === 0
           ? "Time's up! The turn ends once the last answer is in, or click End turn."
-          : `Player ${player} is answering question ${bonus.current + 1}. Click an answer yourself if the mic misses one.`
+          : `${now} is answering question ${bonus.current + 1}. Click an answer yourself if the mic misses one.`
       }
       return secondsLeft === 0
         ? "Time's up! Record an answer given before the buzzer, then end the turn."
-        : `Read question ${bonus.current + 1} and click what player ${player} says.`
+        : `Read question ${bonus.current + 1} and click what ${player} says.`
     case BonusPhase.REVEALING:
-      return `Turn over player ${player}'s points one answer at a time.`
+      return `Turn over ${player}'s points one answer at a time.`
     case BonusPhase.SHOWING:
-      return `Player ${player} scored ${total}. Hide their answers before player 2 comes back.`
+      return `${now} scored ${total}. Hide their answers before ${second} comes back.`
     case BonusPhase.COMPLETE:
       return total >= bonusTarget
         ? `${total} points: ${state.config.teamNames[bonus.team]} win the bonus round!`
@@ -87,7 +99,7 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
     <section className="host-game host-bonus">
       <div className="round-info">
         <span>Bonus round: {state.config.teamNames[bonus.team]}</span>
-        <span>Player {bonus.player + 1}</span>
+        <span>{PlayerName(bonus, bonus.player)}</span>
         <span>
           Total {bonusTotal(bonus)} of {state.config.bonusTarget}
         </span>
@@ -168,7 +180,7 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
             className="button button--primary"
             onClick={() => dispatch({ type: GameEventType.BONUS_NEXT_PLAYER })}
           >
-            Hide player {bonus.player + 1}'s answers
+            Hide {playerName(bonus, bonus.player)}'s answers
           </button>
         </div>
       )}
@@ -183,6 +195,8 @@ function suggestBonus(
   heard: HeardAnswer,
   /** Player 1's answer to this question, for player 2's turn. */
   firstPlayersAnswer: string | null,
+  /** Player 1, as the host knows them. */
+  firstPlayer: string,
 ): Suggestion {
   switch (heard.kind) {
     case HeardKind.PASS:
@@ -200,7 +214,7 @@ function suggestBonus(
       const { answer } = heard
       const repeat =
         answer.id === firstPlayersAnswer
-          ? ': the same as player 1, so they try again'
+          ? `: the same as ${firstPlayer}, so they try again`
           : ''
       return {
         text: `“${heard.summary}”, counted as ${answer.text}${repeat}.`,
@@ -246,7 +260,9 @@ function AnswerControls({
         question={question}
         bonus
         moment={state}
-        suggest={(heard) => suggestBonus(heard, firstPlayersAnswer)}
+        suggest={(heard) =>
+          suggestBonus(heard, firstPlayersAnswer, playerName(bonus, 0))
+        }
         dispatch={dispatch}
         hands={
           handsFree
@@ -261,7 +277,7 @@ function AnswerControls({
       />
       {bonus.tryAgain && (
         <p className="host__error" role="alert">
-          Same as player 1: ask them to try again.
+          Same as {playerName(bonus, 0)}: ask them to try again.
         </p>
       )}
       {/* Above the answers, so they're in reach however long the list is. */}
@@ -296,11 +312,13 @@ function AnswerControls({
               <button
                 type="button"
                 className={`answer ${repeat ? 'answer--repeat' : ''}`}
-                aria-label={`${answer.text}, ${answer.points} points${repeat ? ' — player 1 said this' : ''}`}
+                aria-label={`${answer.text}, ${answer.points} points${repeat ? ` — ${playerName(bonus, 0)} said this` : ''}`}
                 onClick={() => record(answer.id)}
               >
                 <span className="answer__text">{answer.text}</span>
-                {repeat && <span className="answer__note">Player 1</span>}
+                {repeat && (
+                  <span className="answer__note">{PlayerName(bonus, 0)}</span>
+                )}
                 <span className="answer__points">{answer.points}</span>
               </button>
             </li>
@@ -319,8 +337,8 @@ function AnswerTable({ bonus }: { bonus: BonusState }) {
         <tr>
           <th scope="col">#</th>
           <th scope="col">Question</th>
-          <th scope="col">Player 1</th>
-          <th scope="col">Player 2</th>
+          <th scope="col">{PlayerName(bonus, 0)}</th>
+          <th scope="col">{PlayerName(bonus, 1)}</th>
         </tr>
       </thead>
       <tbody>

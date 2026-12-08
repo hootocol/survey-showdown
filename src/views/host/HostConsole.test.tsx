@@ -13,6 +13,7 @@ import { createBoardSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
 import { saveLibrary } from '../../surveys/library'
 import { blankPack } from '../../surveys/testPacks'
 import { buildQuestion } from '../../surveys/samples/build'
+import { MEMBERS_HELP } from './GameSetup'
 import { HostConsole } from './HostConsole'
 
 const fruitQuestion = (id: string, text: string) =>
@@ -301,6 +302,63 @@ describe('host console', () => {
     await user.clear(screen.getByLabelText('Points to win'))
     await user.click(screen.getByRole('button', { name: 'Start game' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/points to win/i)
+  })
+
+  it("prompts for who's up, by name, following the show's order (D34)", async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.clear(screen.getByLabelText('Family 1 name'))
+    await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
+    await user.clear(screen.getByLabelText('Family 2 name'))
+    await user.type(screen.getByLabelText('Family 2 name'), 'Joneses')
+    await user.type(screen.getByLabelText('Smiths members'), ' Ann, Al,Amy ,')
+    await user.type(screen.getByLabelText('Joneses members'), 'Bo, Bea')
+    await user.selectOptions(
+      screen.getByLabelText('Question set'),
+      'General Fun',
+    )
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    const status = () => screen.getByRole('status')
+    const card = (family: string) =>
+      screen.getByRole('group', { name: `${family} score` })
+
+    expect(status()).toHaveTextContent(
+      /^Face-off: Ann \(Smiths\) vs Bo \(Joneses\)\./,
+    )
+    expect(card('Smiths')).toHaveTextContent('Ann')
+    expect(card('Joneses')).toHaveTextContent('Bo')
+    await user.click(answerButton(/answer 1: batteries/i))
+    await user.click(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Play' }))
+    expect(status()).toHaveTextContent(/^Smiths are playing: ask Al\./)
+    const wrong = screen.getByRole('button', { name: /wrong answer/i })
+    await user.click(wrong)
+    expect(status()).toHaveTextContent(/^Smiths are playing: ask Amy\./)
+    expect(card('Smiths')).toHaveTextContent('Amy')
+    await user.click(wrong)
+    await user.click(wrong)
+    expect(status()).toHaveTextContent(
+      /^Joneses can steal: they talk it over, then Bo answers\./,
+    )
+  })
+
+  it('asks for up to 8 different names per family', async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    const members = screen.getByLabelText('Family A members')
+    await user.type(members, 'Ann, Al, ann')
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(MEMBERS_HELP)
+    await user.clear(members)
+    await user.type(members, 'a, b, c, d, e, f, g, h, i')
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(MEMBERS_HELP)
+    await user.clear(members)
+    await user.type(members, 'a, b, c, d, e, f, g, h')
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows a clear message for invalid round multipliers', async () => {

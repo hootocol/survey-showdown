@@ -59,6 +59,17 @@ describe('board screen', () => {
     expect(screen.getByLabelText('2 strikes')).toBeInTheDocument()
   })
 
+  it("names who's up under each family, when they gave names (D34)", () => {
+    const named = {
+      ...config,
+      teamMembers: { A: ['Ann', 'Al'], B: ['Bo', 'Bea'] },
+    }
+    const view = toBoardView(run([startGame(named), startRound()]))
+    render(<BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />)
+    expect(screen.getByLabelText('Smiths: up now')).toHaveTextContent('Ann')
+    expect(screen.getByLabelText('Joneses: up now')).toHaveTextContent('Bo')
+  })
+
   it('shows the face-off winner deciding to play or pass', () => {
     const deciding = run([
       startGame(config),

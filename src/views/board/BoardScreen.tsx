@@ -108,6 +108,14 @@ function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
     >
       {turnLabel && <span className="family__turn">{turnLabel}</span>}
       <span className="family__name">{view.teamNames[team]}</span>
+      {view.up[team] && (
+        <span
+          className="family__up"
+          aria-label={`${view.teamNames[team]}: up now`}
+        >
+          {view.up[team]}
+        </span>
+      )}
       {/* Keyed by score so the number pops each time it changes. */}
       <span key={view.scores[team]} className="family__score">
         {view.scores[team]}

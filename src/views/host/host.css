@@ -118,6 +118,11 @@
   color: #1a1030;
   background: #ffd86b;
 }
+/* Who's up in this family (D34). */
+.score__up {
+  font-weight: 700;
+  color: #ffd86b;
+}
 .score--faceoff .score__turn {
   background: #e8e4ff;
 }

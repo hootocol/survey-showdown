@@ -288,6 +288,13 @@
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
+/* Who's up in this family (D34): under the family name, a step smaller. */
+.family__up {
+  font-size: 1.5cqw;
+  line-height: 1.1;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
 .family__score {
   font-family: var(--font-display);
   font-weight: 400;

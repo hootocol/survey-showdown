@@ -53,6 +53,38 @@ describe('starting the bonus round', () => {
     expect(bonusTotal(bonus)).toBe(0)
   })
 
+  it('is played by two members the family picks, when it has names (D34)', () => {
+    const named = [
+      startGame({
+        ...DEFAULT_CONFIG,
+        targetScore: 90,
+        teamMembers: { A: ['Ann', 'Al', 'Amy'], B: ['Bo'] },
+      }),
+      ...won.slice(1),
+    ]
+    expect(
+      bonusOf([...named, startBonus(bonusQuestions(), ['Amy', 'Ann'])])
+        .playerNames,
+    ).toEqual(['Amy', 'Ann'])
+    expect(bonusOf([...won, startBonus()]).playerNames).toBeNull()
+    for (const players of [
+      ['Ann', 'Ann'],
+      ['Ann', 'Bo'],
+      ['Ann'],
+      // Three names, two of them the same: still not two players.
+      ['Ann', 'Al', 'Ann'],
+      ['Ann', 7],
+    ]) {
+      expect(() =>
+        run([...named, startBonus(bonusQuestions(), players as never)]),
+      ).toThrow(GameRuleError)
+    }
+    // A family with no names has none to pick.
+    expect(() =>
+      run([...won, startBonus(bonusQuestions(), ['Ann', 'Al'])]),
+    ).toThrow(GameRuleError)
+  })
+
   it('cannot start before the game is won, or twice', () => {
     expect(() => run([startGame(), startBonus()])).toThrow(GameRuleError)
     expect(() => run([...won, startBonus(), startBonus()])).toThrow(

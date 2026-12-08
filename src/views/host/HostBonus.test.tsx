@@ -177,6 +177,72 @@ describe('bonus round on the host console', () => {
     expect(status()).toHaveTextContent('0 points: 200 short of 200.')
   })
 
+  it('has the family pick its two players by name, and calls them that (D34)', async () => {
+    const user = await smithsWinTheGame(async (u) => {
+      await u.type(screen.getByLabelText('Family A members'), 'Ann, Al, Amy')
+    })
+    const first = screen.getByLabelText('Bonus player 1')
+    const second = screen.getByLabelText('Bonus player 2')
+    // The first two in line, until the family picks.
+    expect(first).toHaveValue('Ann')
+    expect(second).toHaveValue('Al')
+    await user.selectOptions(second, 'Ann')
+    expect(button('Play the bonus round')).toBeDisabled()
+    expect(screen.getByText('Pick two different players.')).toBeInTheDocument()
+    await user.selectOptions(first, 'Amy')
+    // A name the host picked for player 2 stays, even once player 1 takes it.
+    await user.selectOptions(second, 'Al')
+    await user.selectOptions(first, 'Al')
+    expect(second).toHaveValue('Al')
+    await user.selectOptions(first, 'Amy')
+    await user.selectOptions(second, 'Ann')
+    await user.click(button('Play the bonus round'))
+    expect(status()).toHaveTextContent(/^Smiths: send Ann out of earshot\./)
+    expect(
+      screen.getByRole('columnheader', { name: 'Amy' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Ann' }),
+    ).toBeInTheDocument()
+    await user.click(button('Start the clock (40 seconds)'))
+    expect(status()).toHaveTextContent('click what Amy says')
+    await user.click(button('Apple, 38 points'))
+    await user.click(button('End turn'))
+    expect(status()).toHaveTextContent("Turn over Amy's points")
+    for (let n = 1; n <= 5; n++) {
+      await user.click(button(`Reveal answer ${n}'s points`))
+    }
+    expect(status()).toHaveTextContent(
+      'Amy scored 38. Hide their answers before Ann comes back.',
+    )
+    await user.click(button("Hide Amy's answers"))
+    expect(status()).toHaveTextContent(
+      /^Bring Ann back: Amy's answers are hidden/,
+    )
+    await user.click(button('Start the clock (50 seconds)'))
+    await user.click(button('Apple, 38 points — Amy said this'))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Same as Amy: ask them to try again.',
+    )
+  })
+
+  it("defaults bonus player 2 to the first in line who isn't player 1", async () => {
+    const user = await smithsWinTheGame(async (u) => {
+      await u.type(screen.getByLabelText('Family A members'), 'Ann, Al, Amy')
+    })
+    await user.selectOptions(screen.getByLabelText('Bonus player 1'), 'Al')
+    expect(screen.getByLabelText('Bonus player 2')).toHaveValue('Ann')
+    expect(button('Play the bonus round')).toBeEnabled()
+  })
+
+  it("doesn't ask for bonus players when the family named fewer than two", async () => {
+    await smithsWinTheGame(async (u) => {
+      await u.type(screen.getByLabelText('Family A members'), 'Ann')
+    })
+    expect(screen.queryByLabelText('Bonus player 1')).toBeNull()
+    expect(button('Play the bonus round')).toBeEnabled()
+  })
+
   it('uses the goal and clock lengths chosen at setup', async () => {
     const user = await smithsWinTheGame(async (u) => {
       await u.clear(screen.getByLabelText('Bonus points to win'))

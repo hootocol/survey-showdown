@@ -65,7 +65,11 @@ export const pass: GameEvent = {
 
 export const startBonus = (
   questions: SurveyQuestion[] = bonusQuestions(),
-): GameEvent => ({ type: GameEventType.START_BONUS, questions })
+  players?: [string, string],
+): GameEvent =>
+  players
+    ? { type: GameEventType.START_BONUS, questions, players }
+    : { type: GameEventType.START_BONUS, questions }
 /** Five bonus questions b1–b5, each with makeQuestion's picnic answers. */
 export const bonusQuestions = (): SurveyQuestion[] =>
   [1, 2, 3, 4, 5].map((n) => ({

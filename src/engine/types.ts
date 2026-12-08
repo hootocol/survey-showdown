@@ -33,9 +33,16 @@ export const PlayChoice = { PLAY: 'play', PASS: 'pass' } as const
 export type PlayChoice = (typeof PlayChoice)[keyof typeof PlayChoice]
 
 export const MAX_STRIKES = 3
+/** The most members a family can name (D34). */
+export const MAX_TEAM_MEMBERS = 8
 
 export interface GameConfig {
   teamNames: Record<TeamId, string>
+  /**
+   * Each family's members, in line order; the first is the captain (D34). None
+   * for a family that didn't give names: it's never prompted.
+   */
+  teamMembers: Record<TeamId, string[]>
   targetScore: number
   /** Multiplier per round, in order. Rounds beyond this list are sudden death. */
   multipliers: number[]
@@ -50,6 +57,7 @@ export interface GameConfig {
 
 export const DEFAULT_CONFIG: GameConfig = {
   teamNames: { A: 'Family A', B: 'Family B' },
+  teamMembers: { A: [], B: [] },
   targetScore: 300,
   multipliers: [1, 1, 2, 3],
   suddenDeathMultiplier: 3,
@@ -74,6 +82,8 @@ export interface RoundState {
   strikes: number
   /** Wrong answers during the face-off (shown on the board, not counted as strikes). */
   faceoffMisses: number
+  /** Answers given while playing the board, right or wrong: whose turn it is (D34). */
+  playTurns: number
   faceoffWinner: TeamId | null
   controllingTeam: TeamId | null
   awardedTo: TeamId | null
@@ -127,6 +137,8 @@ export interface BonusState {
   questions: SurveyQuestion[]
   /** 0 for player 1, 1 for player 2. */
   player: number
+  /** The two members the family picked, in order; null without names (D34). */
+  playerNames: [string, string] | null
   phase: BonusPhase
   /** The question being asked now (index into `questions`). */
   current: number
@@ -193,7 +205,12 @@ export type GameEvent =
   | { type: typeof GameEventType.STRIKE }
   | { type: typeof GameEventType.FACEOFF_WON; team: TeamId }
   | { type: typeof GameEventType.CHOOSE_PLAY_OR_PASS; choice: PlayChoice }
-  | { type: typeof GameEventType.START_BONUS; questions: SurveyQuestion[] }
+  | {
+      type: typeof GameEventType.START_BONUS
+      questions: SurveyQuestion[]
+      /** The two members playing, from the family's names (D34). */
+      players?: [string, string]
+    }
   /** `at`: the host's clock (ms since epoch), recorded so replays agree. */
   | { type: typeof GameEventType.BONUS_START_CLOCK; at: number }
   /** `answerId` null: the answer isn't on the survey. */

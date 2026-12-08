@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { isMemberList } from '../../engine/engine'
 import type { FormEvent } from 'react'
 import type { GameConfig } from '../../engine/types'
-import { DEFAULT_CONFIG } from '../../engine/types'
+import { DEFAULT_CONFIG, MAX_TEAM_MEMBERS } from '../../engine/types'
 import { SAMPLE_PACKS } from '../../surveys/samples'
 import type { SurveyPack } from '../../surveys/types'
 import {
@@ -33,6 +34,16 @@ function PackOption({ pack }: { pack: SurveyPack }) {
 }
 
 const TARGET_HELP = 'Points to win must be a number above zero'
+export const MEMBERS_HELP = `Each family can name up to ${MAX_TEAM_MEMBERS} people, each one once`
+
+/** "Ann, Al ,Amy," → ['Ann', 'Al', 'Amy']; null if too many or one twice. */
+function parseMembers(text: string): string[] | null {
+  const names = text
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  return isMemberList(names) ? names : null
+}
 const BONUS_HELP = 'Bonus round points and seconds must be numbers above zero'
 
 const positiveNumber = (text: string): number | null => {
@@ -51,6 +62,35 @@ function parseMultipliers(text: string): number[] | null {
   return valid ? numbers : null
 }
 
+/** A family's members, captain first (D34): optional. */
+function MembersField({
+  id,
+  family,
+  value,
+  onChange,
+}: {
+  id: string
+  family: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="setup__field">
+      <label htmlFor={id}>{family} members</label>
+      <input
+        id={id}
+        value={value}
+        placeholder="Captain first: Ann, Al, Amy"
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby={`${id}-help`}
+      />
+      <small id={`${id}-help`}>
+        Optional. In line order, separated by commas: the game says who's up.
+      </small>
+    </div>
+  )
+}
+
 export function GameSetup({
   ownPacks,
   pack,
@@ -62,6 +102,8 @@ export function GameSetup({
   const questionCount = playableCount(pack)
   const [familyA, setFamilyA] = useState(DEFAULT_CONFIG.teamNames.A)
   const [familyB, setFamilyB] = useState(DEFAULT_CONFIG.teamNames.B)
+  const [membersA, setMembersA] = useState('')
+  const [membersB, setMembersB] = useState('')
   const [targetScore, setTargetScore] = useState(
     String(DEFAULT_CONFIG.targetScore),
   )
@@ -94,6 +136,11 @@ export function GameSetup({
       setFormError(MULTIPLIER_HELP)
       return
     }
+    const teamMembers = { A: parseMembers(membersA), B: parseMembers(membersB) }
+    if (teamMembers.A === null || teamMembers.B === null) {
+      setFormError(MEMBERS_HELP)
+      return
+    }
     const bonus = [bonusTarget, firstSeconds, secondSeconds].map(positiveNumber)
     const [goal, first, second] = bonus
     if (goal === null || first === null || second === null) {
@@ -119,6 +166,7 @@ export function GameSetup({
         A: familyA.trim() || DEFAULT_CONFIG.teamNames.A,
         B: familyB.trim() || DEFAULT_CONFIG.teamNames.B,
       },
+      teamMembers: { A: teamMembers.A, B: teamMembers.B },
       targetScore: target,
       multipliers: parsed,
       stealAddsAnswerPoints,
@@ -141,6 +189,18 @@ export function GameSetup({
           Family 2 name
           <input value={familyB} onChange={(e) => setFamilyB(e.target.value)} />
         </label>
+        <MembersField
+          id="members-a"
+          family={familyA.trim() || DEFAULT_CONFIG.teamNames.A}
+          value={membersA}
+          onChange={setMembersA}
+        />
+        <MembersField
+          id="members-b"
+          family={familyB.trim() || DEFAULT_CONFIG.teamNames.B}
+          value={membersB}
+          onChange={setMembersB}
+        />
         <label>
           Question set
           <select

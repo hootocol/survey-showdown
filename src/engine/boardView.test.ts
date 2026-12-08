@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { toBoardView } from './boardView'
 import {
   bonusAnswer,
+  startClock,
+  startBonus,
+  bonusQuestions,
   bonusP1Answering,
   bonusP1Answers,
   bonusP2Answering,
@@ -20,7 +23,7 @@ import {
   strike,
 } from './testFixtures'
 import type { GameEvent } from './types'
-import { Team } from './types'
+import { DEFAULT_CONFIG, Team } from './types'
 
 describe('board view', () => {
   it('never contains the text of unrevealed answers', () => {
@@ -77,6 +80,19 @@ describe('board view', () => {
     expect(view.strikes).toBe(3)
   })
 
+  it("names who's up in each family, when they gave names (D34)", () => {
+    const named = startGame({
+      ...DEFAULT_CONFIG,
+      teamMembers: { A: ['Ann', 'Al'], B: ['Bo'] },
+    })
+    expect(toBoardView(run([named, startRound()])).up).toEqual({
+      A: 'Ann',
+      B: 'Bo',
+    })
+    expect(toBoardView(run([startGame(), startRound()])).up).toEqual({})
+    expect(toBoardView(run([named])).up).toEqual({})
+  })
+
   it('has no tiles before the first round', () => {
     const view = toBoardView(run([startGame()]))
     expect(view.tiles).toEqual([])
@@ -98,6 +114,29 @@ describe('bonus round on the board', () => {
     expect(bonusView(p1Answering).clockEndsAt).toBe(1_000_000 + 40_000)
     expect(bonusView(p2Answering).clockEndsAt).toBe(2_000_000 + 50_000)
     expect(bonusView([...p1Answering, ...p1Answers]).clockEndsAt).toBeNull()
+  })
+
+  it('names the player answering, once the family picked two (D34)', () => {
+    const named = [
+      startGame({
+        ...DEFAULT_CONFIG,
+        targetScore: 90,
+        teamMembers: { A: ['Ann', 'Al', 'Amy'], B: [] },
+      }),
+      ...gameWonByA().slice(1),
+      startBonus(bonusQuestions(), ['Amy', 'Al']),
+    ]
+    expect(bonusView(named).playerName).toBe('Amy')
+    expect(
+      bonusView([
+        ...named,
+        startClock(),
+        endTurn,
+        ...bonusRevealAll(),
+        nextPlayer,
+      ]).playerName,
+    ).toBe('Al')
+    expect(bonusView(p1Answering).playerName).toBeNull()
   })
 
   it('shows the question being answered while the clock runs (D31)', () => {

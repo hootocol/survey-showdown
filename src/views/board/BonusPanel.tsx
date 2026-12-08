@@ -1,3 +1,4 @@
+import { BonusPlayer } from '../bonusPlayer'
 import type { BonusCell, BonusView } from '../../engine/boardView'
 import { CLOCK_WARNING_SECONDS } from '../../clock/countdown'
 import { BonusPhase } from '../../engine/types'
@@ -24,7 +25,9 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
       className={`board bonus-board ${reached ? 'bonus-board--won' : ''} ${bonus.question ? 'bonus-board--asking' : ''}`}
     >
       <header className="board__header">
-        <span className="board__multiplier">Player {bonus.player + 1}</span>
+        <span className="board__multiplier">
+          {BonusPlayer(bonus.playerName, bonus.player)}
+        </span>
         {shownSeconds === null ? (
           <span className="bonus-board__title">Bonus round</span>
         ) : (

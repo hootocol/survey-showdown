@@ -52,6 +52,8 @@ export function firstPlayersAnswerId(bonus: BonusState): string | null {
 export function startBonus(
   state: GameState,
   questions: SurveyQuestion[],
+  /** The two members playing, picked from the family's names (D34). */
+  players?: [string, string],
 ): GameState {
   if (state.phase !== GamePhase.GAME_OVER || state.winner === null) {
     throw new GameRuleError('The bonus round is played after a family wins')
@@ -67,6 +69,18 @@ export function startBonus(
   if (new Set(questions.map((q) => q.id)).size !== questions.length) {
     throw new GameRuleError('Each bonus question must be different')
   }
+  const members = state.config.teamMembers[state.winner]
+  if (
+    players !== undefined &&
+    !(
+      Array.isArray(players) &&
+      players.length === BONUS_PLAYERS &&
+      players.every((p) => members.includes(p)) &&
+      new Set(players).size === BONUS_PLAYERS
+    )
+  ) {
+    throw new GameRuleError('Pick two different members of the family')
+  }
   // Highest points first, as on a main-round board (stable for ties).
   const ranked = questions.map((q) => ({
     ...q,
@@ -78,6 +92,7 @@ export function startBonus(
       team: state.winner,
       questions: ranked,
       player: 0,
+      playerNames: players ?? null,
       phase: BonusPhase.READY,
       current: 0,
       clockStartedAt: null,

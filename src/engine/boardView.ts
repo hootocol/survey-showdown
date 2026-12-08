@@ -1,3 +1,4 @@
+import { upNow } from './lineup'
 import { bonusClockEndsAt, bonusTotal } from './bonus'
 import { BonusPhase } from './types'
 import type {
@@ -57,6 +58,8 @@ export interface BoardView {
   faceoffMisses: number
   controllingTeam: TeamId | null
   faceoffWinner: TeamId | null
+  /** Who's up in each family that gave names (D34). */
+  up: Partial<Record<TeamId, string>>
   bonus: BonusView | null
 }
 
@@ -71,6 +74,8 @@ export interface BonusView {
   phase: BonusPhase
   /** 0 for player 1, 1 for player 2. */
   player: number
+  /** The player's name, when the family picked two by name (D34). */
+  playerName: string | null
   /** When the running clock reaches zero (ms since epoch); null when stopped. */
   clockEndsAt: number | null
   /** Seconds this player gets on the clock. */
@@ -101,6 +106,7 @@ function toBonusView(bonus: BonusState, config: GameConfig): BonusView {
   return {
     phase: bonus.phase,
     player: bonus.player,
+    playerName: bonus.playerNames?.[bonus.player] ?? null,
     clockEndsAt: bonusClockEndsAt(bonus, config),
     seconds: config.bonusSeconds[bonus.player],
     question:
@@ -149,6 +155,7 @@ export function toBoardView(state: GameState): BoardView {
     faceoffMisses: round?.faceoffMisses ?? 0,
     controllingTeam: round?.controllingTeam ?? null,
     faceoffWinner: round?.faceoffWinner ?? null,
+    up: upNow(state.config, round),
     bonus: state.bonus && toBonusView(state.bonus, state.config),
   }
 }
