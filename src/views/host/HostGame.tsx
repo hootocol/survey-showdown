@@ -1,3 +1,5 @@
+import type { Judge } from '../../ai/heard'
+import { HeardKind } from '../../ai/heard'
 import { AnswerStatus, answerStatus } from '../../engine/boardView'
 import { canApply, otherTeam, turnRole } from '../../engine/engine'
 import { TURN_LABELS } from '../turnLabels'
@@ -11,6 +13,8 @@ import {
   TEAMS,
 } from '../../engine/types'
 import type { SurveyQuestion } from '../../surveys/types'
+import type { HeardAnswer, Suggestion } from './MicPanel'
+import { MicPanel } from './MicPanel'
 
 interface HostGameProps {
   state: GameState
@@ -18,7 +22,16 @@ interface HostGameProps {
   /** The bonus round's questions, or null if the pack can't supply five. */
   bonusQuestions: SurveyQuestion[] | null
   dispatch: (event: GameEvent) => boolean
+  /** Claude, to judge what the mic hears; null without an API key. */
+  judge?: Judge | null
 }
+
+/** The round phases where an answer is being given. */
+const ANSWERING: ReadonlySet<string> = new Set([
+  RoundPhase.FACEOFF,
+  RoundPhase.PLAYING,
+  RoundPhase.STEAL,
+])
 
 /** One sentence telling the host what happens next. */
 function describePhase(state: GameState): string {
@@ -52,6 +65,7 @@ export function HostGame({
   upcoming,
   bonusQuestions,
   dispatch,
+  judge = null,
 }: HostGameProps) {
   const { round, config } = state
   const names = config.teamNames
@@ -61,6 +75,24 @@ export function HostGame({
   const roundOver = !round || round.awardedTo !== null
   const gameOver = state.phase === GamePhase.GAME_OVER
   const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
+  // Claude's call on a heard answer, as a reveal or a wrong answer.
+  const suggest = (heard: HeardAnswer): Suggestion => {
+    if (heard.kind !== HeardKind.ANSWER) {
+      const said = heard.kind === HeardKind.NONE ? heard.summary : 'a pass'
+      return { text: `“${said}”, not on the board.`, event: wrongAnswer }
+    }
+    const { answer } = heard
+    if (answerStatus(round!, answer.id) !== AnswerStatus.HIDDEN) {
+      return {
+        text: `${answer.text}, which is already on the board.`,
+        event: null,
+      }
+    }
+    return {
+      text: `${answer.text}, ${answer.points} points.`,
+      event: { type: GameEventType.REVEAL, answerId: answer.id },
+    }
+  }
   const nextRound: GameEvent | null = upcoming && {
     type: GameEventType.START_ROUND,
     question: upcoming,
@@ -147,6 +179,16 @@ export function HostGame({
               )
             })}
           </ol>
+          {ANSWERING.has(round.phase) && (
+            <MicPanel
+              judge={judge}
+              question={round.question}
+              bonus={false}
+              moment={state}
+              suggest={suggest}
+              dispatch={dispatch}
+            />
+          )}
         </>
       )}
 

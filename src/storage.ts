@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   SURVEY_LIBRARY_BACKUP: 'survey-showdown:survey-library-backup',
   /** The host's own Anthropic API key: kept in this browser only, never committed (PLAN §7.4). */
   ANTHROPIC_API_KEY: 'survey-showdown:anthropic-api-key',
+  /** Whether Claude's call on a heard answer is accepted without a click (D29). */
+  AUTO_ACCEPT: 'survey-showdown:auto-accept',
 } as const
 
 /** Reads a saved choice, falling back when nothing (or something invalid) is saved. */

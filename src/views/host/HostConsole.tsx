@@ -1,3 +1,4 @@
+import { useApiKey } from '../../ai/useApiKey'
 import { GAME_TITLE } from '../../app/brand'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { routeHref, Route } from '../../app/useHashRoute'
@@ -23,6 +24,7 @@ import { useHostSync } from '../../sync/useSync'
 import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
+import { loadJudge } from './mic'
 import { useUndoShortcuts } from './useUndoShortcuts'
 import './host.css'
 
@@ -39,6 +41,8 @@ export function HostConsole() {
     DEFAULT_THEME,
   )
   const library = useLibrary(localStorage)
+  const { apiKey } = useApiKey(localStorage)
+  const judge = useMemo(() => (apiKey ? loadJudge(apiKey) : null), [apiKey])
   const [packId, setPackId] = usePersistentChoice<string>(
     localStorage,
     STORAGE_KEYS.SURVEY_PACK,
@@ -198,13 +202,14 @@ export function HostConsole() {
               </p>
             )}
             {state.bonus ? (
-              <HostBonus state={state} dispatch={game.dispatch} />
+              <HostBonus state={state} dispatch={game.dispatch} judge={judge} />
             ) : (
               <HostGame
                 state={state}
                 upcoming={nextQuestion(pack, state)}
                 bonusQuestions={bonusQuestionsFor(pack, state)}
                 dispatch={game.dispatch}
+                judge={judge}
               />
             )}
           </>

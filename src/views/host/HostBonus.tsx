@@ -1,3 +1,5 @@
+import type { Judge } from '../../ai/heard'
+import { HeardKind } from '../../ai/heard'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
 import {
   bonusClockEndsAt,
@@ -17,10 +19,14 @@ import {
   BonusPhase,
   GameEventType,
 } from '../../engine/types'
+import type { HeardAnswer, Suggestion } from './MicPanel'
+import { MicPanel } from './MicPanel'
 
 interface HostBonusProps {
   state: GameState
   dispatch: (event: GameEvent) => boolean
+  /** Claude, to judge what the mic hears; null without an API key. */
+  judge?: Judge | null
 }
 
 const NOT_ON_SURVEY = 'Not on the survey'
@@ -55,7 +61,7 @@ function describeBonus(
 }
 
 /** The host's controls for the bonus round: clock, answers, then the reveal. */
-export function HostBonus({ state, dispatch }: HostBonusProps) {
+export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
   const bonus = state.bonus!
   const seconds = state.config.bonusSeconds[bonus.player]
   const secondsLeft = useCountdown(bonusClockEndsAt(bonus, state.config))
@@ -102,7 +108,12 @@ export function HostBonus({ state, dispatch }: HostBonusProps) {
       )}
 
       {bonus.phase === BonusPhase.ANSWERING && (
-        <AnswerControls bonus={bonus} dispatch={dispatch} />
+        <AnswerControls
+          state={state}
+          bonus={bonus}
+          dispatch={dispatch}
+          judge={judge}
+        />
       )}
 
       {next !== null && (
@@ -134,12 +145,52 @@ export function HostBonus({ state, dispatch }: HostBonusProps) {
   )
 }
 
+/** Claude's call on a heard answer, as what gets recorded (the summary goes on the board: D24). */
+function suggestBonus(
+  heard: HeardAnswer,
+  /** Player 1's answer to this question, for player 2's turn. */
+  firstPlayersAnswer: string | null,
+): Suggestion {
+  switch (heard.kind) {
+    case HeardKind.PASS:
+      return { text: 'a pass.', event: { type: GameEventType.BONUS_PASS } }
+    case HeardKind.NONE:
+      return {
+        text: `“${heard.summary}”, not on the survey.`,
+        event: {
+          type: GameEventType.BONUS_ANSWER,
+          answerId: null,
+          text: heard.summary,
+        },
+      }
+    case HeardKind.ANSWER: {
+      const { answer } = heard
+      const repeat =
+        answer.id === firstPlayersAnswer
+          ? ': the same as player 1, so they try again'
+          : ''
+      return {
+        text: `“${heard.summary}”, counted as ${answer.text}${repeat}.`,
+        event: {
+          type: GameEventType.BONUS_ANSWER,
+          answerId: answer.id,
+          text: heard.summary,
+        },
+      }
+    }
+  }
+}
+
 function AnswerControls({
+  state,
   bonus,
   dispatch,
+  judge,
 }: {
+  state: GameState
   bonus: BonusState
   dispatch: HostBonusProps['dispatch']
+  judge: Judge | null
 }) {
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
@@ -152,6 +203,14 @@ function AnswerControls({
       <h2 className="host__question">
         Question {bonus.current + 1} of {BONUS_QUESTIONS}: {question.text}
       </h2>
+      <MicPanel
+        judge={judge}
+        question={question}
+        bonus
+        moment={state}
+        suggest={(heard) => suggestBonus(heard, firstPlayersAnswer)}
+        dispatch={dispatch}
+      />
       {bonus.tryAgain && (
         <p className="host__error" role="alert">
           Same as player 1: ask them to try again.

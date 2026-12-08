@@ -299,3 +299,22 @@
 .host a:not(.button) {
   color: #5fe8dc;
 }
+
+/* The mic (D29): Listen, Claude's call, and the auto-accept switch. */
+.mic {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.mic__auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mic__result p {
+  margin: 0;
+}
+.mic__heard {
+  font-style: italic;
+  opacity: 0.85;
+}

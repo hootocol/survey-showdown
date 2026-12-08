@@ -14,6 +14,9 @@ export const AiMessage = {
   NOTHING_USABLE: "Claude's questions weren't usable this time. Try again.",
   ALREADY_IN_SET: 'The set already has that question.',
   FAILED: 'Something went wrong asking Claude.',
+  /** Judging an answer: refused, cut short or unreadable (the others are for writing questions). */
+  NO_CALL:
+    "Claude couldn't judge that answer. Listen again, or click the answer.",
 } as const
 
 /** A failure already put into words for the host. */

@@ -5,6 +5,9 @@ import Anthropic from '@anthropic-ai/sdk'
  * acceptable only because it's the user's key on their own machine, never a key
  * built into the site (PLAN §7.4).
  */
-export function createClaude(apiKey: string): Anthropic {
-  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
+export function createClaude(
+  apiKey: string,
+  limits: { timeout?: number; maxRetries?: number } = {},
+): Anthropic {
+  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, ...limits })
 }

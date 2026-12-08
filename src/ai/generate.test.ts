@@ -4,8 +4,8 @@ import { BONUS_QUESTIONS } from '../engine/types'
 import { SurveySource } from '../surveys/types'
 import { AiError, AiMessage } from './errors'
 import { fakeClaude, fruitQuestion, rawReply } from './fakeClaude'
+import { CLAUDE_MODEL } from './ask'
 import {
-  CLAUDE_MODEL,
   generateAnswers,
   generateBonus,
   generateMore,

@@ -1,0 +1,31 @@
+import type { Judge } from '../../ai/heard'
+
+/** Saved values of the auto-accept switch (D29). */
+export const AutoAccept = { ON: 'on', OFF: 'off' } as const
+export type AutoAccept = (typeof AutoAccept)[keyof typeof AutoAccept]
+export const isAutoAccept = (value: unknown): value is AutoAccept =>
+  value === AutoAccept.ON || value === AutoAccept.OFF
+
+export const MicMessage = {
+  JUDGING: 'Claude is judging…',
+  MOVED_ON: 'The game moved on, so that answer was left out.',
+  NOTHING: "Claude didn't catch an answer. Listen again.",
+  // A failed load stays failed until the page is reloaded.
+  /** Anything else that goes wrong showing Claude's call. */
+  FAILED: 'Something went wrong with the mic. Click the answer instead.',
+  LOAD_FAILED:
+    "Claude couldn't be reached. Check the internet connection, then reload the page.",
+} as const
+
+/**
+ * A Judge for the host's key. The Claude code is fetched on first use, so the
+ * host console loads without it.
+ */
+export const loadJudge =
+  (apiKey: string): Judge =>
+  async (input) => {
+    const judge = await import('../../ai/judge').catch(() => {
+      throw new Error(MicMessage.LOAD_FAILED)
+    })
+    return judge.judgeWithKey(apiKey, input)
+  }

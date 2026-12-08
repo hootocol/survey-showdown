@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installFakeSpeech } from './fakeSpeech'
+import { SpeechMessage, useSpeech } from './useSpeech'
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('listening with the browser', () => {
+  it('says when the browser has no speech recognition', () => {
+    const { result } = renderHook(() => useSpeech())
+    expect(result.current.supported).toBe(false)
+  })
+
+  it('shows words as they come, then hands over what was said', () => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    expect(result.current.supported).toBe(true)
+    act(() => result.current.listen(done))
+    const r = speech.last()
+    expect(r.started).toBe(true)
+    expect(r.interimResults).toBe(true)
+    expect(r.continuous).toBe(false)
+    expect(result.current.listening).toBe(true)
+
+    act(() => r.say('a pil', false))
+    expect(result.current.heard).toBe('a pil')
+    act(() => r.say('a pillow'))
+    act(() => r.end())
+    expect(result.current.listening).toBe(false)
+    expect(done).toHaveBeenCalledWith('a pillow')
+  })
+
+  it('uses what it has when the host stops it early', () => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done))
+    act(() => speech.last().say('teddy', false))
+    act(() => result.current.stop())
+    expect(done).toHaveBeenCalledWith('teddy')
+  })
+
+  it.each([
+    ['not-allowed', SpeechMessage.BLOCKED],
+    ['audio-capture', SpeechMessage.NO_MIC],
+    ['no-speech', SpeechMessage.NOTHING_HEARD],
+    ['network', SpeechMessage.OFFLINE],
+    ['something-else', SpeechMessage.FAILED],
+  ])('explains a %s error, and hands over nothing', (code, message) => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done))
+    act(() => speech.last().fail(code))
+    expect(result.current.error).toBe(message)
+    expect(result.current.listening).toBe(false)
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  it('says when it heard nothing at all', () => {
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn()))
+    act(() => speech.last().end())
+    expect(result.current.error).toBe(SpeechMessage.NOTHING_HEARD)
+  })
+
+  it('stops listening when the page goes away', () => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result, unmount } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done))
+    act(() => speech.last().say('pillow', false))
+    unmount()
+    expect(speech.last().started).toBe(false)
+    expect(done).not.toHaveBeenCalled()
+  })
+})
