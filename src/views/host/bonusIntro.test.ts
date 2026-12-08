@@ -24,7 +24,7 @@ describe("the host's script before each bonus turn (D33)", () => {
         firstPlayerPoints: 112,
       }),
     ).toBe(
-      "Your partner did pretty good: 112 points. You need 88 to win. Now, I'm gonna ask you the same five questions. If you give me the same answer your partner gave, you're gonna hear a buzzer. When you hear that, I'm gonna say 'try again,' and you've got to give me another answer. You've got 25 seconds. Let's remind everybody of player 1's answers. Cover 'em up. 25 seconds on the clock, please. The clock will start after the first question is displayed.",
+      "Your partner did pretty good: 112 points. You need 88 to win. Now, I'm gonna ask you the same five questions. If you give me the same answer your partner gave, you're gonna hear a buzzer. When you hear that, I'm gonna say 'try again,' and you've got to give me another answer. You've got 25 seconds. 25 seconds on the clock, please. The clock will start after the first question is displayed.",
     )
   })
 

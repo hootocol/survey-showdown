@@ -36,5 +36,5 @@ export function bonusIntro({
   const needed = target - firstPlayerPoints
   const toWin =
     needed > 0 ? `You need ${needed} to win.` : "That's already enough to win."
-  return `${partner}: ${firstPlayerPoints} points. ${toWin} Now, I'm gonna ask you the same five questions. If you give me the same answer your partner gave, you're gonna hear a buzzer. When you hear that, I'm gonna say 'try again,' and you've got to give me another answer. You've got ${seconds} seconds. Let's remind everybody of player 1's answers. Cover 'em up. ${seconds} seconds on the clock, please. ${CLOCK_STARTS}`
+  return `${partner}: ${firstPlayerPoints} points. ${toWin} Now, I'm gonna ask you the same five questions. If you give me the same answer your partner gave, you're gonna hear a buzzer. When you hear that, I'm gonna say 'try again,' and you've got to give me another answer. You've got ${seconds} seconds. ${seconds} seconds on the clock, please. ${CLOCK_STARTS}`
 }
