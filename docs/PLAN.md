@@ -348,6 +348,10 @@ Storage:
    mishearings count; things only related don't. — `src/ai/judge.ts`
    Chrome's other guesses at the words go too (it's asked for 3): a short word is
    easily misheard, and in play "pens" came back as "pins" with "pens" a lesser guess.
+   Chrome writes "star" said on its own as `*` ("a star" came back as "A _"), which
+   Claude can't read as the word: a lone `*` is written back as "star" before anything
+   sees it. A `*` inside a word is Chrome hiding a swear word ("s_**") and stays.
+   — `src/speech/useSpeech.ts`
 2. No local word matching: without a key the mic isn't offered, and the host clicks.
 3. Claude's call is shown to the host as a suggestion with **Accept** / **Not it**, or
    applied by itself when **Accept Claude's call automatically** is on. An answer
@@ -400,6 +404,8 @@ Storage:
   `@anthropic-ai/sdk` with browser access explicitly enabled (acceptable because it is the
   user's own key on their own machine; never deploy with a baked-in key).
 - Settings shows: key set/not set, a "Test key" button, and "Clear key".
+- An account out of credit is told as such: the API sends it as a 400 (not a 402),
+  recognised by its "credit balance is too low" wording. — `src/ai/errors.ts`
 - Caveat: the site is served from `hootocol.github.io`, an address every GitHub Pages
   project on that account shares, so any of them could read the key from browser
   storage. Fine while they're all the user's own; otherwise use a spending-limited key.

@@ -41,10 +41,19 @@ export const SpeechMessage = {
  */
 const GUESSES = 3
 
+/**
+ * "Star" said on its own: Chrome writes it as "*" ("a star" comes back as
+ * "A *"), which Claude can't read as the word. A "*" after a letter is Chrome
+ * hiding a swear word ("s***"), and stays.
+ */
+const LONE_STAR = /(?<!\S)\*/g
+const STAR = 'star'
+
 /** The words of every result, reading the `n`th guess of each (or the best). */
 const guessAt = (results: RecognitionEvent['results'], n: number): string =>
   Array.from(results, (r) => (n < r.length ? r[n] : r[0]).transcript)
     .join('')
+    .replace(LONE_STAR, STAR)
     .trim()
 
 /** Our own abort (a new listen, or leaving the page): not a failure. */

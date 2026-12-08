@@ -45,6 +45,27 @@ describe('listening with the browser', () => {
     expect(done).toHaveBeenCalledWith('pins', ['pens'])
   })
 
+  it('writes "star" as the word, where Chrome wrote "*"', () => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done))
+    // Seen in play: "a star" came back as "A *". A swear word Chrome hides stays hidden.
+    act(() => speech.last().say('A *.', true, ['a * or a *', 'the s***']))
+    act(() => speech.last().end())
+    expect(result.current.heard).toBe('A star.')
+    expect(done).toHaveBeenCalledWith('A star.', [
+      'a star or a star',
+      'the s***',
+    ])
+
+    // Written back, a guess the same as the best one is dropped.
+    act(() => result.current.listen(done))
+    act(() => speech.last().say('A star', true, ['a *', '*']))
+    act(() => speech.last().end())
+    expect(done).toHaveBeenLastCalledWith('A star', ['star'])
+  })
+
   it('uses what it has when the host stops it early', () => {
     const speech = installFakeSpeech()
     const done = vi.fn()

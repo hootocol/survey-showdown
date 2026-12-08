@@ -4,12 +4,27 @@ import { AiError, aiErrorMessage, AiMessage } from './errors'
 
 const status = (code: number) =>
   Anthropic.APIError.generate(code, undefined, 'x', new Headers())
+const noCredit = Anthropic.APIError.generate(
+  400,
+  {
+    type: 'error',
+    error: {
+      type: 'invalid_request_error',
+      message:
+        'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.',
+    },
+  },
+  undefined,
+  new Headers(),
+)
 
 describe('what to tell the host when Claude fails', () => {
   it.each([
     ['a refused key', status(401), AiMessage.BAD_KEY],
     ['a key without access', status(403), AiMessage.BAD_KEY],
     ['an account out of credit', status(402), AiMessage.NO_CREDIT],
+    // What the API actually sends when the credit runs out: a 400.
+    ['an account out of credit (a 400)', noCredit, AiMessage.NO_CREDIT],
     ['too many requests', status(429), AiMessage.RATE_LIMITED],
     ['an overloaded service', status(529), AiMessage.BUSY],
     ['a server error', status(500), AiMessage.BUSY],

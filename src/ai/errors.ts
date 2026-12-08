@@ -27,6 +27,13 @@ export class AiError extends Error {
   }
 }
 
+/** How the API words running out of credit, which it sends as a 400. */
+const NO_CREDIT_TEXT = /credit balance is too low/i
+
+const outOfCredit = (error: unknown): boolean =>
+  error instanceof Anthropic.BadRequestError &&
+  NO_CREDIT_TEXT.test(error.message)
+
 /**
  * The words for any failure. Never the raw error text: it isn't written for the
  * host, and must never risk showing request details such as the key.
@@ -39,8 +46,9 @@ export function aiErrorMessage(error: unknown): string {
   ) {
     return AiMessage.BAD_KEY
   }
-  if (error instanceof Anthropic.PaymentRequiredError)
+  if (error instanceof Anthropic.PaymentRequiredError || outOfCredit(error)) {
     return AiMessage.NO_CREDIT
+  }
   if (error instanceof Anthropic.RateLimitError) return AiMessage.RATE_LIMITED
   // Before APIError: a connection failure is one, with no status.
   if (error instanceof Anthropic.APIConnectionError) return AiMessage.OFFLINE
