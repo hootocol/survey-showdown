@@ -5,6 +5,9 @@
  * channel stays: the separation.
  */
 
+/** How often the levels are read, in the check and the face-off. */
+export const FRAME_MS = 50
+
 /** One moment's level on the left and right channels (0 to 1). */
 export type Frame = [left: number, right: number]
 
@@ -110,4 +113,31 @@ export function judgeCheck(
       ? CheckVerdict.GOOD
       : CheckVerdict.TOO_CLOSE,
   )
+}
+
+/** In the face-off, a player's own channel is at least this much louder. */
+export const BUZZ_MARGIN_DB = 6
+/** For this many frames in a row (about a tenth of a second): not a click. */
+export const BUZZ_FRAMES = 2
+
+/**
+ * The two-mic face-off's buzzer: fed a frame at a time, it names the channel
+ * whose player started talking first, once that channel has been clearly the
+ * louder for BUZZ_FRAMES frames in a row; null until then.
+ */
+export function buzzDetector(): (frame: Frame) => 0 | 1 | null {
+  let channel: 0 | 1 | null = null
+  let frames = 0
+  return ([left, right]) => {
+    const talking = Math.max(left, right) >= TALKING_LEVEL
+    const apart = decibels(Math.max(left, right), Math.min(left, right))
+    const louder = left >= right ? 0 : 1
+    if (!talking || apart < BUZZ_MARGIN_DB) {
+      channel = null
+      return null
+    }
+    frames = louder === channel ? frames + 1 : 1
+    channel = louder
+    return frames >= BUZZ_FRAMES ? channel : null
+  }
 }

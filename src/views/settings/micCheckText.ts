@@ -1,7 +1,7 @@
 import { GOOD_SEPARATION_DB } from '../../speech/micCheck'
 
-/** How often the levels are read. */
-export const FRAME_MS = 50
+export { FRAME_MS } from '../../speech/micCheck'
+
 /** How long each mic is recorded. */
 export const STEP_SECONDS = 4
 
@@ -35,6 +35,8 @@ export const MicCheckMessage = {
     'Mic 1 comes in on the right channel and mic 2 on the left: fine, as long as they stay that way.',
   good: (separation: number) =>
     `Good enough: each mic picks up the other player ${db(separation)} dB quieter, so the game can tell who spoke first.`,
+  ON: 'The two-mic face-off is on: it listens on both mics and lights up whoever answers first.',
+  OFF_AFTER_FAIL: 'The two-mic face-off is off until a check passes.',
   tooClose: (separation: number) =>
     `Not enough separation: each mic picks up the other player only ${db(separation)} dB quieter, and the game needs ${GOOD_SEPARATION_DB}. Move the players further apart, or turn each mic away from the other player, then check again.`,
   notHeard: (mic: number) =>

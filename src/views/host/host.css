@@ -175,7 +175,8 @@
   color: #fff;
   background: #ff3fa4;
 }
-.score--playing {
+.score--playing,
+.score--answering {
   border-color: #ffd86b;
 }
 .score--stealing {

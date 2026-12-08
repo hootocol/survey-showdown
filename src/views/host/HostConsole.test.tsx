@@ -159,6 +159,29 @@ describe('host console', () => {
     expect(card('Smiths')).toHaveClass('score--waiting')
   })
 
+  it('lights up the face-off player answering, then the other one (D35)', async () => {
+    const user = await startSmithsVsJoneses()
+    const card = (family: string) =>
+      screen.getByRole('group', { name: `${family} score` })
+    await user.click(
+      screen.getByRole('button', { name: 'Joneses answer first' }),
+    )
+    expect(card('Joneses')).toHaveTextContent('Answering')
+    expect(card('Joneses')).toHaveClass('score--answering')
+    expect(card('Smiths')).toHaveClass('score--waiting')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Face-off: over to Joneses\./,
+    )
+    // One buzz per pair.
+    expect(screen.queryByRole('button', { name: /answer first/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    expect(card('Smiths')).toHaveTextContent('Answering')
+    expect(card('Joneses')).toHaveClass('score--waiting')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Face-off: over to Smiths\./,
+    )
+  })
+
   it('shows face-off misses to the host', async () => {
     const user = await startSmithsVsJoneses()
     await user.click(screen.getByRole('button', { name: /wrong answer/i }))

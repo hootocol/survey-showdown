@@ -84,6 +84,10 @@ export interface RoundState {
   faceoffMisses: number
   /** Answers given while playing the board, right or wrong: whose turn it is (D34). */
   playTurns: number
+  /** The face-off player answering now: buzzed in first, then the other (D35). */
+  faceoffTurn: TeamId | null
+  /** Answers the face-off pair now up has given (a new pair starts at 0). */
+  faceoffAnswers: number
   faceoffWinner: TeamId | null
   controllingTeam: TeamId | null
   awardedTo: TeamId | null
@@ -183,6 +187,8 @@ export const GameEventType = {
   REVEAL: 'reveal',
   STRIKE: 'strike',
   FACEOFF_WON: 'faceoffWon',
+  /** A face-off player buzzed in first: by mic, or the host says (D35). */
+  FACEOFF_BUZZ: 'faceoffBuzz',
   CHOOSE_PLAY_OR_PASS: 'choosePlayOrPass',
   START_BONUS: 'startBonus',
   BONUS_START_CLOCK: 'bonusStartClock',
@@ -204,6 +210,7 @@ export type GameEvent =
   | { type: typeof GameEventType.REVEAL; answerId: string }
   | { type: typeof GameEventType.STRIKE }
   | { type: typeof GameEventType.FACEOFF_WON; team: TeamId }
+  | { type: typeof GameEventType.FACEOFF_BUZZ; team: TeamId }
   | { type: typeof GameEventType.CHOOSE_PLAY_OR_PASS; choice: PlayChoice }
   | {
       type: typeof GameEventType.START_BONUS

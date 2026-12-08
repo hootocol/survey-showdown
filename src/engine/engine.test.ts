@@ -7,6 +7,7 @@ import {
   turnRole,
 } from './engine'
 import {
+  buzz,
   faceoffWon,
   makeQuestion,
   questionWithAnswers,
@@ -280,6 +281,60 @@ describe('face-off', () => {
   })
 })
 
+describe('who answers first in the face-off', () => {
+  const faceoff = [startGame(), startRound()]
+  const turn = (events: GameEvent[]) => run(events).round!.faceoffTurn
+
+  it('is nobody until a player buzzes in (by mic, or the host says)', () => {
+    expect(turn(faceoff)).toBeNull()
+    expect(turn([...faceoff, buzz(Team.A)])).toBe(Team.A)
+  })
+
+  it('goes to the other player after a miss, or an answer below the top one', () => {
+    expect(turn([...faceoff, buzz(Team.A), strike()])).toBe(Team.B)
+    expect(turn([...faceoff, buzz(Team.B), reveal('q1-blanket')])).toBe(Team.A)
+  })
+
+  it('is nobody once the top answer is up, or both players have answered', () => {
+    expect(turn([...faceoff, buzz(Team.A), reveal('q1-sandwiches')])).toBeNull()
+    const both = [...faceoff, buzz(Team.A), reveal('q1-blanket'), strike()]
+    expect(turn(both)).toBeNull()
+    // The host then says who won; nobody can buzz in again.
+    expect(() => run([...both, buzz(Team.A)])).toThrow(GameRuleError)
+  })
+
+  it('counts an answer tied with the top one as the top answer', () => {
+    const tied = questionWithAnswers(4)
+    tied.answers[1] = { ...tied.answers[1], points: tied.answers[0].points }
+    const events = [startGame(), startRound(tied), buzz(Team.A)]
+    expect(turn([...events, reveal('qn-a1')])).toBeNull()
+    expect(turn([...events, reveal('qn-a2')])).toBe(Team.B)
+  })
+
+  it('waits for the next pair to buzz in when both players miss', () => {
+    const bothMissed = [...faceoff, buzz(Team.A), strike(), strike()]
+    expect(turn(bothMissed)).toBeNull()
+    expect(turn([...bothMissed, buzz(Team.B)])).toBe(Team.B)
+    expect(turn([...bothMissed, buzz(Team.B), strike()])).toBe(Team.A)
+  })
+
+  it('takes one buzz per player pair, only in the face-off', () => {
+    expect(() => run([...faceoff, buzz(Team.A), buzz(Team.B)])).toThrow(
+      GameRuleError,
+    )
+    expect(() => run([...faceoff, strike(), buzz(Team.B)])).toThrow(
+      GameRuleError,
+    )
+    expect(() => run([...playingAsA, buzz(Team.A)])).toThrow(GameRuleError)
+    expect(() =>
+      run([
+        ...faceoff,
+        malformed({ type: GameEventType.FACEOFF_BUZZ, team: 'C' }),
+      ]),
+    ).toThrow(GameRuleError)
+  })
+})
+
 describe('playing the board', () => {
   it('adds each revealed answer to the bank', () => {
     expect(run([...playingAsA, reveal('q1-drinks')]).round!.bank).toBe(55)
@@ -487,6 +542,7 @@ describe('whose turn it is', () => {
         roundPhase: round.phase,
         controllingTeam: round.controllingTeam,
         faceoffWinner: round.faceoffWinner,
+        faceoffTurn: round.faceoffTurn,
       },
       team,
     )
@@ -497,6 +553,14 @@ describe('whose turn it is', () => {
   it('puts both families in the face-off', () => {
     expect(roleOf(faceoff, Team.A)).toBe(TurnRole.FACEOFF)
     expect(roleOf(faceoff, Team.B)).toBe(TurnRole.FACEOFF)
+  })
+
+  it('names the face-off player answering, then the other one', () => {
+    const buzzed = [...faceoff, buzz(Team.B)]
+    expect(roleOf(buzzed, Team.B)).toBe(TurnRole.ANSWERING)
+    expect(roleOf(buzzed, Team.A)).toBe(TurnRole.WAITING)
+    expect(roleOf([...buzzed, strike()], Team.A)).toBe(TurnRole.ANSWERING)
+    expect(roleOf([...buzzed, strike()], Team.B)).toBe(TurnRole.WAITING)
   })
 
   it('has the face-off winner decide play or pass', () => {

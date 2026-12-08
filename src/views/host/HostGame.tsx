@@ -13,11 +13,16 @@ import {
   MAX_STRIKES,
   PlayChoice,
   RoundPhase,
+  Team,
   TEAMS,
 } from '../../engine/types'
 import type { SurveyQuestion } from '../../surveys/types'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
+import { useBuzzIn } from './useBuzzIn'
+import type { StereoAudio } from '../../speech/stereoInput'
+import { browserAudio } from '../../speech/stereoInput'
+import { channelTeam, readTwoMics } from '../../speech/twoMics'
 
 interface HostGameProps {
   state: GameState
@@ -27,6 +32,8 @@ interface HostGameProps {
   dispatch: (event: GameEvent) => boolean
   /** Claude, to judge what the mic hears; null without an API key. */
   judge?: Judge | null
+  /** The two-mic face-off's mics (D35): the browser's, unless a test's. */
+  stereoAudio?: StereoAudio
 }
 
 /** The round phases where an answer is being given. */
@@ -49,6 +56,11 @@ function describePhase(state: GameState): string {
   const up = upNow(state.config, round)
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
+      const turn = round.faceoffTurn
+      if (turn) {
+        const who = up[turn] ? `${up[turn]} (${names[turn]})` : names[turn]
+        return `Face-off: over to ${who}. Reveal their answer if it's on the board, or mark it wrong.`
+      }
       const facing = TEAMS.filter((team) => up[team])
         .map((team) => `${up[team]} (${names[team]})`)
         .join(' vs ')
@@ -79,6 +91,22 @@ function describePhase(state: GameState): string {
       return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Start the next round when ready.`
   }
 }
+
+/**
+ * Where the game is, for the mic: a call heard at one moment is dropped at
+ * another. A buzz-in doesn't move it on: it comes as the player starts the
+ * very answer being heard (D35).
+ */
+const micMoment = (state: GameState) =>
+  JSON.stringify([
+    state.phase,
+    state.scores,
+    state.round && {
+      ...state.round,
+      question: state.round.question.id,
+      faceoffTurn: null,
+    },
+  ])
 
 /**
  * Play the bonus round. A family that gave names picks its two players first
@@ -151,6 +179,7 @@ export function HostGame({
   bonusQuestions,
   dispatch,
   judge = null,
+  stereoAudio = browserAudio,
 }: HostGameProps) {
   const { round, config } = state
   const names = config.teamNames
@@ -158,6 +187,27 @@ export function HostGame({
   const can = (event: GameEvent) => canApply(state, event)
   const act = (event: GameEvent) => () => dispatch(event)
 
+  // The face-off question has just gone up: the mic listens by itself (D35).
+  const faceoffStart =
+    round?.phase === RoundPhase.FACEOFF &&
+    round.revealedIds.length === 0 &&
+    round.faceoffMisses === 0
+      ? round.number
+      : null
+  // With two mics, whoever talks first is entered as answering first (D35).
+  const mics = readTwoMics(localStorage)
+  const buzzError = useBuzzIn(
+    round && can({ type: GameEventType.FACEOFF_BUZZ, team: Team.A })
+      ? `${round.number}:${round.question.id}:${round.faceoffMisses}`
+      : null,
+    mics,
+    stereoAudio,
+    (channel) =>
+      dispatch({
+        type: GameEventType.FACEOFF_BUZZ,
+        team: channelTeam(mics!, channel),
+      }),
+  )
   const roundOver = !round || round.awardedTo !== null
   const gameOver = state.phase === GamePhase.GAME_OVER
   const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
@@ -194,6 +244,7 @@ export function HostGame({
                   roundPhase: round.phase,
                   controllingTeam: round.controllingTeam,
                   faceoffWinner: round.faceoffWinner,
+                  faceoffTurn: round.faceoffTurn,
                 },
                 team,
               )
@@ -279,15 +330,33 @@ export function HostGame({
               judge={judge}
               question={round.question}
               bonus={false}
-              moment={state}
+              moment={micMoment(state)}
               suggest={suggest}
               dispatch={dispatch}
+              listenAt={faceoffStart}
             />
           )}
         </>
       )}
 
+      {buzzError && <p className="host__note">{buzzError}</p>}
       <div className="actions">
+        {round &&
+          TEAMS.map((team) => {
+            const event: GameEvent = { type: GameEventType.FACEOFF_BUZZ, team }
+            return (
+              can(event) && (
+                <button
+                  key={team}
+                  type="button"
+                  className="button"
+                  onClick={act(event)}
+                >
+                  {names[team]} answer first
+                </button>
+              )
+            )
+          })}
         {round?.phase === RoundPhase.FACEOFF &&
           TEAMS.map((team) => {
             const event: GameEvent = { type: GameEventType.FACEOFF_WON, team }

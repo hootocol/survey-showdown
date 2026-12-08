@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Frame } from './micCheck'
 import {
   CheckVerdict,
+  BUZZ_FRAMES,
+  BUZZ_MARGIN_DB,
+  buzzDetector,
   GOOD_SEPARATION_DB,
   judgeCheck,
   SILENT_LEVEL,
@@ -143,5 +146,44 @@ describe('mic check (two-mic face-off, PLAN Phase 9)', () => {
       verdict: CheckVerdict.NOT_HEARD,
       mic: 1,
     })
+  })
+
+  it('calls a buzz-in for the channel that is talking clearly louder, held for a moment', () => {
+    const buzz = buzzDetector()
+    const left: Frame = [0.2, apart(BUZZ_MARGIN_DB + 1)]
+    // Quiet, and both channels alike: nobody yet.
+    expect(buzz([0.001, 0.001])).toBeNull()
+    expect(buzz([0.2, 0.2])).toBeNull()
+    // A quiet sound on one mic only (a chair, a breath) isn't anyone talking.
+    for (let i = 0; i < BUZZ_FRAMES * 2; i++) {
+      expect(buzz([0.01, 0.0001])).toBeNull()
+    }
+    for (let i = 1; i < BUZZ_FRAMES; i++) expect(buzz(left)).toBeNull()
+    expect(buzz(left)).toBe(0)
+  })
+
+  it('needs the frames in a row, so a click on one mic is not a buzz', () => {
+    const buzz = buzzDetector()
+    const right: Frame = [apart(BUZZ_MARGIN_DB + 1), 0.2]
+    for (let i = 1; i < BUZZ_FRAMES; i++) buzz(right)
+    expect(buzz([0.001, 0.001])).toBeNull()
+    for (let i = 1; i < BUZZ_FRAMES; i++) expect(buzz(right)).toBeNull()
+    expect(buzz(right)).toBe(1)
+  })
+
+  it('starts the count again when the other channel takes over', () => {
+    const buzz = buzzDetector()
+    const left: Frame = [0.2, apart(BUZZ_MARGIN_DB + 1)]
+    const right: Frame = [apart(BUZZ_MARGIN_DB + 1), 0.2]
+    for (let i = 1; i < BUZZ_FRAMES; i++) buzz(left)
+    for (let i = 1; i < BUZZ_FRAMES; i++) expect(buzz(right)).toBeNull()
+    expect(buzz(right)).toBe(1)
+  })
+
+  it('ignores a channel only a little louder: that could be either player', () => {
+    const buzz = buzzDetector()
+    for (let i = 0; i < BUZZ_FRAMES * 3; i++) {
+      expect(buzz([0.2, apart(BUZZ_MARGIN_DB - 1)])).toBeNull()
+    }
   })
 })

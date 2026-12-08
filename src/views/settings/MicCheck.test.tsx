@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Frame } from '../../speech/micCheck'
 import { GOOD_SEPARATION_DB } from '../../speech/micCheck'
 import type { StereoAudio, StereoInput } from '../../speech/stereoInput'
+import { readTwoMics, saveTwoMics } from '../../speech/twoMics'
 import { MicCheck } from './MicCheck'
 import { FRAME_MS, MicCheckMessage, STEP_SECONDS } from './micCheckText'
 
@@ -30,7 +31,10 @@ function fakeAudio(channels = 2, inputs = ['DJI Mic', 'Laptop mic']) {
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
-beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  localStorage.clear()
+})
 afterEach(() => vi.useRealTimers())
 
 async function setUp(channels = 2) {
@@ -144,6 +148,31 @@ describe('mic check (PLAN Phase 9)', () => {
     await act(async () => opened(late))
     expect(audio.open).toHaveBeenCalledTimes(1)
     expect(late.stop).toHaveBeenCalled()
+  })
+
+  it('turns the two-mic face-off on when a check passes, on the input checked', async () => {
+    const { record, user } = await setUp()
+    await user.selectOptions(screen.getByLabelText('Input'), 'Laptop mic')
+    await screen.findByRole('button', { name: 'Record mic 1' })
+    await record(1, [apart(20), 0.2])
+    await record(2, [0.2, apart(20)])
+    expect(readTwoMics(localStorage)).toEqual({ deviceId: 'd1', swapped: true })
+    expect(screen.getByText(MicCheckMessage.ON)).toBeInTheDocument()
+    await user.click(button('Turn off the two-mic face-off'))
+    expect(readTwoMics(localStorage)).toBeNull()
+    expect(screen.queryByText(MicCheckMessage.ON)).toBeNull()
+    // Turned off by hand: the check didn't fail.
+    expect(screen.queryByText(MicCheckMessage.OFF_AFTER_FAIL)).toBeNull()
+  })
+
+  it('turns the two-mic face-off off when a check fails', async () => {
+    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    const { record } = await setUp()
+    expect(screen.getByText(MicCheckMessage.ON)).toBeInTheDocument()
+    await record(1, [0.2, apart(GOOD_SEPARATION_DB - 3)])
+    await record(2, [apart(30), 0.2])
+    expect(readTwoMics(localStorage)).toBeNull()
+    expect(screen.getByText(MicCheckMessage.OFF_AFTER_FAIL)).toBeInTheDocument()
   })
 
   it('notes mics on swapped channels', async () => {

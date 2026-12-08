@@ -335,7 +335,8 @@
   color: #fff;
   background: #ff3fa4;
 }
-.family--playing {
+.family--playing,
+.family--answering {
   box-shadow:
     0 0 0 0.25cqw #ffd86b,
     0 0 1.5cqw #ffd86b;

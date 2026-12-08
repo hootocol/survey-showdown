@@ -30,6 +30,8 @@ const PLAY_CHOICES: readonly unknown[] = Object.values(PlayChoice)
 export const TurnRole = {
   /** Both families: one player each is up for the face-off. */
   FACEOFF: 'faceoff',
+  /** This family's face-off player is answering (D35). */
+  ANSWERING: 'answering',
   /** The face-off winner is choosing to play or pass. */
   DECIDING: 'deciding',
   /** This family is answering for the bank. */
@@ -46,13 +48,15 @@ export interface TurnInfo {
   roundPhase: RoundPhase | null
   controllingTeam: TeamId | null
   faceoffWinner: TeamId | null
+  faceoffTurn: TeamId | null
 }
 
 /** `team`'s part in the round right now; null when nobody is answering. */
 export function turnRole(turn: TurnInfo, team: TeamId): TurnRoleId | null {
   switch (turn.roundPhase) {
     case RoundPhase.FACEOFF:
-      return TurnRole.FACEOFF
+      if (turn.faceoffTurn === null) return TurnRole.FACEOFF
+      return team === turn.faceoffTurn ? TurnRole.ANSWERING : TurnRole.WAITING
     case RoundPhase.PLAY_OR_PASS:
       return team === turn.faceoffWinner ? TurnRole.DECIDING : TurnRole.WAITING
     case RoundPhase.PLAYING:
@@ -97,6 +101,8 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       return strike(state)
     case GameEventType.FACEOFF_WON:
       return faceoffWon(state, event.team)
+    case GameEventType.FACEOFF_BUZZ:
+      return faceoffBuzz(state, event.team)
     case GameEventType.CHOOSE_PLAY_OR_PASS:
       return choosePlayOrPass(state, event.choice)
     case GameEventType.START_BONUS:
@@ -234,6 +240,8 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
       strikes: 0,
       faceoffMisses: 0,
       playTurns: 0,
+      faceoffTurn: null,
+      faceoffAnswers: 0,
       faceoffWinner: null,
       controllingTeam: null,
       awardedTo: null,
@@ -254,8 +262,15 @@ function reveal(state: GameState, answerId: string): GameState {
   }
 
   switch (round.phase) {
-    case RoundPhase.FACEOFF:
-      return withRound(state, banked(round, answerId, answer.points))
+    case RoundPhase.FACEOFF: {
+      // The top answer (or one tied with it) wins outright; otherwise the
+      // other player answers.
+      const top = answer.points === round.question.answers[0].points
+      return withRound(state, {
+        ...banked(round, answerId, answer.points),
+        ...faceoffAnswered(round, top),
+      })
+    }
     case RoundPhase.PLAYING: {
       const next = withRound(state, {
         ...banked(round, answerId, answer.points),
@@ -289,11 +304,20 @@ function reveal(state: GameState, answerId: string): GameState {
 function strike(state: GameState): GameState {
   const round = requireRound(state)
   switch (round.phase) {
-    case RoundPhase.FACEOFF:
-      return withRound(state, {
+    case RoundPhase.FACEOFF: {
+      const next = {
         ...round,
         faceoffMisses: round.faceoffMisses + 1,
-      })
+        ...faceoffAnswered(round, false),
+      }
+      // Both players missed: the next pair steps up, and buzzes in afresh.
+      const bothMissed =
+        next.faceoffAnswers >= FACEOFF_PAIR && round.revealedIds.length === 0
+      return withRound(
+        state,
+        bothMissed ? { ...next, faceoffAnswers: 0 } : next,
+      )
+    }
     case RoundPhase.PLAYING: {
       const strikes = round.strikes + 1
       const phase =
@@ -311,6 +335,31 @@ function strike(state: GameState): GameState {
     default:
       throw new GameRuleError('A strike cannot be given right now')
   }
+}
+
+/** Each face-off pair is two players, one per family. */
+const FACEOFF_PAIR = 2
+
+/** After a face-off answer: the other player's turn, or nobody's once done. */
+function faceoffAnswered(round: RoundState, done: boolean) {
+  const faceoffAnswers = round.faceoffAnswers + 1
+  const next =
+    !done && faceoffAnswers < FACEOFF_PAIR && round.faceoffTurn !== null
+      ? otherTeam(round.faceoffTurn)
+      : null
+  return { faceoffAnswers, faceoffTurn: next }
+}
+
+/** A face-off player buzzed in first: their answer comes first (D35). */
+function faceoffBuzz(state: GameState, team: TeamId): GameState {
+  if (!TEAM_IDS.includes(team)) throw new GameRuleError('Unknown family')
+  const round = requireRound(state)
+  if (round.phase !== RoundPhase.FACEOFF)
+    throw new GameRuleError('There is no face-off in progress')
+  if (round.faceoffTurn !== null || round.faceoffAnswers > 0) {
+    throw new GameRuleError('This face-off pair has already buzzed in')
+  }
+  return withRound(state, { ...round, faceoffTurn: team })
 }
 
 function faceoffWon(state: GameState, team: TeamId): GameState {

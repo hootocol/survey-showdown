@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
 import {
+  buzz,
   faceoffWon,
   questionWithAnswers,
   play,
@@ -86,6 +87,29 @@ describe('board screen', () => {
       screen.getByText(name).closest('.family') as HTMLElement
     expect(panel('Joneses')).toHaveTextContent('Play or pass?')
     expect(panel('Smiths')).toHaveClass('family--waiting')
+  })
+
+  it('lights up the face-off player answering, then the other one (D35)', () => {
+    const panel = (name: string) =>
+      screen.getByText(name).closest('.family') as HTMLElement
+    const buzzed = [startGame(config), startRound(), buzz(Team.B)]
+    const first = render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(run(buzzed)), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(panel('Joneses')).toHaveTextContent('Answering')
+    expect(panel('Joneses')).toHaveClass('family--answering')
+    expect(panel('Smiths')).toHaveClass('family--waiting')
+    first.unmount()
+    const missed = run([...buzzed, strike()])
+    render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(missed), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(panel('Smiths')).toHaveClass('family--answering')
+    expect(panel('Joneses')).toHaveClass('family--waiting')
   })
 
   it('shows who is answering: the playing family, then the family stealing', () => {

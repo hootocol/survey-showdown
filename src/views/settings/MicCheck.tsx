@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Frame, StepResult } from '../../speech/micCheck'
+import type { CheckResult, Frame, StepResult } from '../../speech/micCheck'
 import {
   CheckVerdict,
   judgeCheck,
@@ -12,6 +12,7 @@ import type {
   StereoInput,
 } from '../../speech/stereoInput'
 import { browserAudio } from '../../speech/stereoInput'
+import { clearTwoMics, readTwoMics, saveTwoMics } from '../../speech/twoMics'
 import { FRAME_MS, MicCheckMessage, STEP_SECONDS } from './micCheckText'
 
 /** The meters show the last this-many decibels above silence. */
@@ -63,6 +64,7 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
   const frames = useRef<Frame[] | null>(null)
   const stepTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [opening, setOpening] = useState(false)
+  const [twoMics, setTwoMics] = useState(() => readTwoMics(localStorage))
   // Each open counts up; a mic that opens after a newer open, or after the
   // page closed, is let go at once rather than left on.
   const opens = useRef(0)
@@ -117,14 +119,29 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
   }
 
   const record = (mic: number) => {
+    if (!input) return
     frames.current = []
     setRecording(mic)
     stepTimer.current = setTimeout(() => {
       const heard = measureStep(frames.current ?? [])
       frames.current = null
       setRecording(null)
-      setResults((now) => MICS.map((m) => (m === mic ? heard : now[m - 1])))
+      // Mic 2 can only be recorded once mic 1's result is in, so it's here.
+      const next = MICS.map((m) => (m === mic ? heard : results[m - 1]))
+      setResults(next)
+      const [one, two] = next
+      if (one && two) decide(judgeCheck(input.channels, [one, two]))
     }, STEP_SECONDS * 1000)
+  }
+
+  /** A passing check turns the two-mic face-off on; a failing one, off. */
+  const decide = ({ verdict, swapped }: CheckResult) => {
+    if (verdict === CheckVerdict.GOOD) {
+      saveTwoMics(localStorage, { deviceId: deviceId ?? null, swapped })
+    } else {
+      clearTwoMics(localStorage)
+    }
+    setTwoMics(readTwoMics(localStorage))
   }
 
   const [first, second] = results
@@ -133,9 +150,21 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
       ? judgeCheck(input.channels, [first, second])
       : null
 
+  const twoMicsState = (
+    <TwoMicsState
+      on={twoMics !== null}
+      failed={check !== null && check.verdict !== CheckVerdict.GOOD}
+      onTurnOff={() => {
+        clearTwoMics(localStorage)
+        setTwoMics(null)
+      }}
+    />
+  )
+
   if (!input) {
     return (
       <div className="mic-check">
+        {twoMicsState}
         <button
           type="button"
           className="button button--primary"
@@ -155,6 +184,7 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
 
   return (
     <div className="mic-check">
+      {twoMicsState}
       {inputs.length > 1 && (
         <label>
           Input
@@ -225,6 +255,31 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
         </p>
       )}
     </div>
+  )
+}
+
+/** Whether the face-off listens on both mics, and the way to turn it off. */
+function TwoMicsState({
+  on,
+  failed,
+  onTurnOff,
+}: {
+  on: boolean
+  failed: boolean
+  onTurnOff: () => void
+}) {
+  if (!on) {
+    return failed ? (
+      <p className="host__note">{MicCheckMessage.OFF_AFTER_FAIL}</p>
+    ) : null
+  }
+  return (
+    <p className="host__note mic-check__on">
+      {MicCheckMessage.ON}{' '}
+      <button type="button" className="button" onClick={onTurnOff}>
+        Turn off the two-mic face-off
+      </button>
+    </p>
   )
 }
 

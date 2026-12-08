@@ -9,6 +9,7 @@ import { HeardKind } from '../../ai/heard'
 import { applyEvent, canApply } from '../../engine/engine'
 import {
   bonusP2Ready,
+  buzz,
   gameWonByA,
   reveal,
   run,
@@ -16,11 +17,13 @@ import {
   startClock,
   startGame,
   startRound,
+  strike,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, GameEventType } from '../../engine/types'
 import { installFakeSpeech } from '../../speech/fakeSpeech'
 import { HostBonus } from './HostBonus'
+import { Team } from '../../engine/types'
 import { HostGame } from './HostGame'
 import { MicLog, MicMessage } from './mic'
 
@@ -50,10 +53,16 @@ function mainRound(judge: Judge | null, events: GameEvent[] = []) {
     judge,
   }
   const view = render(
-    <HostGame state={run([startGame(), startRound(), ...events])} {...props} />,
+    <HostGame state={run([...afterAMiss, ...events])} {...props} />,
   )
   return { speech, dispatch, user: userEvent.setup(), view, props }
 }
+
+/**
+ * The face-off after one miss: the mic waits for the host's Listen. (As the
+ * question goes up, it listens by itself: D35.)
+ */
+const afterAMiss = [startGame(), startRound(), strike()]
 
 /** The player says `words`, and the mic stops at the pause. */
 async function hear(
@@ -67,6 +76,64 @@ async function hear(
 }
 
 describe('the mic in the main rounds', () => {
+  it("keeps the first face-off answer when its player's buzz-in comes mid-answer (D35)", async () => {
+    const speech = installFakeSpeech()
+    const judge = judging({
+      kind: HeardKind.ANSWER,
+      answerId: 'q1-blanket',
+      summary: 'Blanket',
+    })
+    const props = {
+      upcoming: null,
+      bonusQuestions: null,
+      dispatch: vi.fn(() => true),
+      judge,
+    }
+    const { rerender } = render(
+      <HostGame state={run([startGame(), startRound()])} {...props} />,
+    )
+    act(() => speech.last().say('a blanket'))
+    // Talking is what buzzes in: the game state changes as the player speaks.
+    rerender(
+      <HostGame
+        state={run([startGame(), startRound(), buzz(Team.A)])}
+        {...props}
+      />,
+    )
+    await act(async () => speech.last().end())
+    expect(
+      await screen.findByText("Claude's call: Blanket, 25 points."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(MicMessage.MOVED_ON)).toBeNull()
+  })
+
+  it('listens by itself as the face-off question goes up, once (D35)', async () => {
+    const speech = installFakeSpeech()
+    const judge = judging(nothingHeard)
+    const props = {
+      upcoming: null,
+      bonusQuestions: null,
+      dispatch: vi.fn(() => true),
+      judge,
+    }
+    const { rerender } = render(
+      <HostGame state={run([startGame(), startRound()])} {...props} />,
+    )
+    expect(speech.last().started).toBe(true)
+    act(() => speech.last().say('blanket'))
+    await act(async () => speech.last().end())
+    expect(judge).toHaveBeenCalledTimes(1)
+    // The next player: the host clicks Listen.
+    rerender(
+      <HostGame
+        state={run([startGame(), startRound(), strike()])}
+        {...props}
+      />,
+    )
+    expect(button('Listen')).toBeInTheDocument()
+    expect(speech.last().started).toBe(false)
+  })
+
   it("sends what was heard to Claude, and Accept reveals Claude's call", async () => {
     const judge = judging({
       kind: HeardKind.ANSWER,

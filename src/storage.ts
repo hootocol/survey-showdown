@@ -10,6 +10,8 @@ export const STORAGE_KEYS = {
   ANTHROPIC_API_KEY: 'survey-showdown:anthropic-api-key',
   /** Whether Claude's call on a heard answer is accepted without a click (D29). */
   AUTO_ACCEPT: 'survey-showdown:auto-accept',
+  /** The two-mic face-off, saved when a mic check passes (PLAN Phase 9). */
+  TWO_MICS: 'survey-showdown:two-mics',
 } as const
 
 /** Reads a saved choice, falling back when nothing (or something invalid) is saved. */

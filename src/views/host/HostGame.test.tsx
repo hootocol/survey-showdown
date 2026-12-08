@@ -1,8 +1,47 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { gameWonByA, run } from '../../engine/testFixtures'
+import { render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  buzz,
+  gameWonByA,
+  run,
+  startGame,
+  startRound,
+  strike,
+} from '../../engine/testFixtures'
+import type { GameEvent } from '../../engine/types'
+import { GameEventType, Team } from '../../engine/types'
+import type { Frame } from '../../speech/micCheck'
+import type { StereoAudio, StereoInput } from '../../speech/stereoInput'
+import { saveTwoMics } from '../../speech/twoMics'
 import { HostGame } from './HostGame'
+import { BuzzMessage } from './useBuzzIn'
+
+beforeEach(() => localStorage.clear())
+
+/** Two mics whose levels the test sets: `levels.now`. */
+function twoMics(levels: Frame) {
+  const input: StereoInput = { channels: 2, read: () => levels, stop: vi.fn() }
+  const audio: StereoAudio = {
+    open: vi.fn(async () => input),
+    list: vi.fn(async () => []),
+  }
+  return { input, audio }
+}
+
+function faceoff(audio: StereoAudio, events: GameEvent[] = []) {
+  const dispatch = vi.fn((_event: GameEvent) => true)
+  const props = {
+    upcoming: null,
+    bonusQuestions: null,
+    dispatch,
+    stereoAudio: audio,
+  }
+  const view = render(
+    <HostGame state={run([startGame(), startRound(), ...events])} {...props} />,
+  )
+  return { dispatch, view, props }
+}
 
 describe('host game screen', () => {
   it("can't start the bonus round when the pack has no questions left for it", () => {
@@ -18,5 +57,97 @@ describe('host game screen', () => {
       screen.getByRole('button', { name: 'Play the bonus round' }),
     ).toBeDisabled()
     expect(screen.getByText(/five questions left/i)).toBeInTheDocument()
+  })
+
+  it('enters who buzzed in first, from which mic spoke (D35)', async () => {
+    saveTwoMics(localStorage, { deviceId: 'd1', swapped: false })
+    const { audio, input } = twoMics([0.01, 0.2])
+    const { dispatch, view, props } = faceoff(audio)
+    expect(audio.open).toHaveBeenCalledWith('d1')
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: GameEventType.FACEOFF_BUZZ,
+        team: Team.B,
+      }),
+    )
+    // Once someone has buzzed in, the mics are let go.
+    view.rerender(
+      <HostGame
+        state={run([startGame(), startRound(), buzz(Team.B)])}
+        {...props}
+      />,
+    )
+    expect(input.stop).toHaveBeenCalled()
+  })
+
+  it('leaves a buzz-in the host undid to the host, not the mics', async () => {
+    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    const { audio } = twoMics([0.01, 0.2])
+    const { dispatch, view, props } = faceoff(audio)
+    await waitFor(() => expect(dispatch).toHaveBeenCalled())
+    const at = (...events: GameEvent[]) => (
+      <HostGame
+        state={run([startGame(), startRound(), ...events])}
+        {...props}
+      />
+    )
+    view.rerender(at(buzz(Team.B)))
+    // Undone: whoever is still talking must not be entered again.
+    view.rerender(at())
+    expect(audio.open).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(BuzzMessage.UNDONE)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Family A answer first' }),
+    ).toBeInTheDocument()
+    // The next pair buzzes in by mic again.
+    view.rerender(at(strike(), strike()))
+    expect(audio.open).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives mic 1 to family 1 even when it came in on the right', async () => {
+    saveTwoMics(localStorage, { deviceId: null, swapped: true })
+    const { audio } = twoMics([0.01, 0.2])
+    const { dispatch } = faceoff(audio)
+    expect(audio.open).toHaveBeenCalledWith(undefined)
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: GameEventType.FACEOFF_BUZZ,
+        team: Team.A,
+      }),
+    )
+  })
+
+  it('listens for the next pair to buzz in after both miss', async () => {
+    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    const { audio } = twoMics([0.2, 0.01])
+    const { dispatch } = faceoff(audio, [buzz(Team.B), strike(), strike()])
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: GameEventType.FACEOFF_BUZZ,
+        team: Team.A,
+      }),
+    )
+  })
+
+  it('leaves the mics alone without a passed mic check, or once the pair has buzzed in', () => {
+    const { audio } = twoMics([0.2, 0.01])
+    faceoff(audio)
+    expect(audio.open).not.toHaveBeenCalled()
+    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    const after = twoMics([0.2, 0.01])
+    faceoff(after.audio, [buzz(Team.A)])
+    expect(after.audio.open).not.toHaveBeenCalled()
+  })
+
+  it("says so when the two mics can't open", async () => {
+    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    const audio: StereoAudio = {
+      open: vi.fn(async () => {
+        throw new Error('gone')
+      }),
+      list: vi.fn(async () => []),
+    }
+    faceoff(audio)
+    expect(await screen.findByText(BuzzMessage.CANT_OPEN)).toBeInTheDocument()
   })
 })

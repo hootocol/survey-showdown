@@ -58,6 +58,8 @@ export interface BoardView {
   faceoffMisses: number
   controllingTeam: TeamId | null
   faceoffWinner: TeamId | null
+  /** The face-off player answering now (D35). */
+  faceoffTurn: TeamId | null
   /** Who's up in each family that gave names (D34). */
   up: Partial<Record<TeamId, string>>
   bonus: BonusView | null
@@ -155,6 +157,7 @@ export function toBoardView(state: GameState): BoardView {
     faceoffMisses: round?.faceoffMisses ?? 0,
     controllingTeam: round?.controllingTeam ?? null,
     faceoffWinner: round?.faceoffWinner ?? null,
+    faceoffTurn: round?.faceoffTurn ?? null,
     up: upNow(state.config, round),
     bonus: state.bonus && toBonusView(state.bonus, state.config),
   }

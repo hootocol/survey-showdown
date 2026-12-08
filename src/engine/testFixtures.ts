@@ -54,6 +54,10 @@ export const faceoffWon = (team: TeamId): GameEvent => ({
   type: GameEventType.FACEOFF_WON,
   team,
 })
+export const buzz = (team: TeamId): GameEvent => ({
+  type: GameEventType.FACEOFF_BUZZ,
+  team,
+})
 export const play: GameEvent = {
   type: GameEventType.CHOOSE_PLAY_OR_PASS,
   choice: PlayChoice.PLAY,
