@@ -322,7 +322,7 @@ describe('bonus settings', () => {
     const { bonusTarget: _t, bonusSeconds: _s, ...older } = DEFAULT_CONFIG
     const state = run([startGame(older as unknown as typeof DEFAULT_CONFIG)])
     expect(state.config.bonusTarget).toBe(200)
-    expect(state.config.bonusSeconds).toEqual([20, 25])
+    expect(state.config.bonusSeconds).toEqual([40, 50])
   })
 
   it.each([

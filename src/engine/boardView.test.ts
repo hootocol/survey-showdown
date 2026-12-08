@@ -95,8 +95,8 @@ describe('bonus round on the board', () => {
   })
 
   it('runs the clock for the player answering', () => {
-    expect(bonusView(p1Answering).clockEndsAt).toBe(1_000_000 + 20_000)
-    expect(bonusView(p2Answering).clockEndsAt).toBe(2_000_000 + 25_000)
+    expect(bonusView(p1Answering).clockEndsAt).toBe(1_000_000 + 40_000)
+    expect(bonusView(p2Answering).clockEndsAt).toBe(2_000_000 + 50_000)
     expect(bonusView([...p1Answering, ...p1Answers]).clockEndsAt).toBeNull()
   })
 

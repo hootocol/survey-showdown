@@ -200,7 +200,7 @@ export function GameSetup({
           />
         </label>
         <label>
-          Player 1 seconds
+          Player 1's bonus seconds
           <input
             type="number"
             min={1}
@@ -209,7 +209,7 @@ export function GameSetup({
           />
         </label>
         <label>
-          Player 2 seconds
+          Player 2's bonus seconds
           <input
             type="number"
             min={1}

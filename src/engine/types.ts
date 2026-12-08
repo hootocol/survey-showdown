@@ -55,7 +55,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   suddenDeathMultiplier: 3,
   stealAddsAnswerPoints: true,
   bonusTarget: 200,
-  bonusSeconds: [20, 25],
+  // Long enough to read each question aloud and for Claude to judge (user, 2026-12-07).
+  bonusSeconds: [40, 50],
 }
 
 export interface RoundState {

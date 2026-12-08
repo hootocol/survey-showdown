@@ -7,7 +7,7 @@ import type { Heard, JudgeInput } from './heard'
 import { HeardKind } from './heard'
 
 const MAX_TOKENS = 2000
-/** A bonus turn is 20 seconds: a stalled call mustn't hold the mic for long. */
+/** A bonus turn is under a minute: a stalled call mustn't hold the mic for long. */
 const JUDGE_LIMITS = { timeout: 15_000, maxRetries: 1 }
 
 // These are worded for writing questions; judging says it its own way.

@@ -16,7 +16,7 @@ import {
   strike,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
-import { Team } from '../../engine/types'
+import { DEFAULT_CONFIG, Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
 import { fakeAudioContext } from '../../sound/fakeAudioContext'
 import { CROWD_VOICES, TICK_PITCH, TIME_UP_PITCH } from '../../sound/sounds'
@@ -175,8 +175,8 @@ describe('board window', () => {
     const user = userEvent.setup()
     render(<BoardWindow />)
     await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
-    // Player 1's 20-second clock, started so that 1.5 seconds remain.
-    const started = Date.now() + 1_500 - 20_000
+    // Player 1's clock, started so that 1.5 seconds remain.
+    const started = Date.now() + 1_500 - DEFAULT_CONFIG.bonusSeconds[0] * 1000
     host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
     host.publish(
       snapshotOf([...gameWonByA(), startBonus(), startClock(started)]),

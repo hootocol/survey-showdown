@@ -52,14 +52,14 @@ describe('bonus round on the host console', () => {
   it("starts with player 1's clock ready", async () => {
     await startBonus()
     expect(status()).toHaveTextContent(/send player 2 out/i)
-    expect(button('Start the clock (20 seconds)')).toBeInTheDocument()
+    expect(button('Start the clock (40 seconds)')).toBeInTheDocument()
     expect(screen.getByText('Total 0 of 200')).toBeInTheDocument()
   })
 
   it('records each answer and moves on, coming back to a passed question', async () => {
     const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
-    expect(await screen.findByRole('timer')).toHaveTextContent(/^(20|19)$/)
+    await user.click(button('Start the clock (40 seconds)'))
+    expect(await screen.findByRole('timer')).toHaveTextContent(/^(40|39)$/)
     expect(
       screen.getByRole('heading', { name: /question 1 of 5/i }),
     ).toHaveTextContent("Name a fruit you'd pack in a lunchbox")
@@ -83,7 +83,7 @@ describe('bonus round on the host console', () => {
 
   it('records an answer with one click: the answer given, or "Not on the survey"', async () => {
     const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
+    await user.click(button('Start the clock (40 seconds)'))
     // Nothing to type: the host only picks.
     expect(screen.queryByRole('textbox')).toBeNull()
     await user.click(button('Not on the survey'))
@@ -95,7 +95,7 @@ describe('bonus round on the host console', () => {
 
   it('puts "Not on the survey", Pass and End turn above the answer list', async () => {
     const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
+    await user.click(button('Start the clock (40 seconds)'))
     const firstAnswer = button('Apple, 38 points')
     for (const name of ['Not on the survey', 'Pass', 'End turn']) {
       expect(
@@ -107,7 +107,7 @@ describe('bonus round on the host console', () => {
 
   it("reveals points one by one, then keeps player 1's answers up until hidden", async () => {
     const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
+    await user.click(button('Start the clock (40 seconds)'))
     await user.click(button('Apple, 38 points'))
     await user.click(button('End turn'))
     expect(status()).toHaveTextContent(/turn over player 1's points/i)
@@ -123,12 +123,12 @@ describe('bonus round on the host console', () => {
 
     await user.click(button("Hide player 1's answers"))
     expect(status()).toHaveTextContent(/bring player 2 back/i)
-    expect(button('Start the clock (25 seconds)')).toBeInTheDocument()
+    expect(button('Start the clock (50 seconds)')).toBeInTheDocument()
   })
 
   it("asks player 2 to try again when they repeat player 1's answer", async () => {
     const user = await startBonus()
-    await user.click(button('Start the clock (20 seconds)'))
+    await user.click(button('Start the clock (40 seconds)'))
     await user.click(button('Apple, 38 points'))
     await user.click(button('End turn'))
     for (let n = 1; n <= 5; n++) {
@@ -136,7 +136,7 @@ describe('bonus round on the host console', () => {
     }
     await user.click(button("Hide player 1's answers"))
 
-    await user.click(button('Start the clock (25 seconds)'))
+    await user.click(button('Start the clock (50 seconds)'))
     await user.click(button('Apple, 38 points — player 1 said this'))
     expect(screen.getByRole('alert')).toHaveTextContent(/try again/i)
     expect(
@@ -152,13 +152,13 @@ describe('bonus round on the host console', () => {
 
   it('says how it ended', async () => {
     const user = await startBonus()
-    for (const seconds of [20, 25]) {
+    for (const seconds of [40, 50]) {
       await user.click(button(`Start the clock (${seconds} seconds)`))
       await user.click(button('End turn'))
       for (let n = 1; n <= 5; n++) {
         await user.click(button(`Reveal answer ${n}'s points`))
       }
-      if (seconds === 20) await user.click(button("Hide player 1's answers"))
+      if (seconds === 40) await user.click(button("Hide player 1's answers"))
     }
     expect(status()).toHaveTextContent('0 points: 200 short of 200.')
   })
@@ -167,8 +167,8 @@ describe('bonus round on the host console', () => {
     const user = await smithsWinTheGame(async (u) => {
       await u.clear(screen.getByLabelText('Bonus points to win'))
       await u.type(screen.getByLabelText('Bonus points to win'), '150')
-      await u.clear(screen.getByLabelText('Player 1 seconds'))
-      await u.type(screen.getByLabelText('Player 1 seconds'), '15')
+      await u.clear(screen.getByLabelText("Player 1's bonus seconds"))
+      await u.type(screen.getByLabelText("Player 1's bonus seconds"), '15')
     })
     await user.click(button('Play the bonus round'))
     expect(screen.getByText('Total 0 of 150')).toBeInTheDocument()
@@ -178,7 +178,7 @@ describe('bonus round on the host console', () => {
   it('asks for bonus settings above zero', async () => {
     const user = userEvent.setup()
     render(<HostConsole />)
-    await user.clear(screen.getByLabelText('Player 2 seconds'))
+    await user.clear(screen.getByLabelText("Player 2's bonus seconds"))
     await user.click(button('Start game'))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Bonus round points and seconds must be numbers above zero',

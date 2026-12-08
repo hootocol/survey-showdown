@@ -59,6 +59,7 @@ no `CD-` ticket keys. Repo: `github.com/hootocol/survey-showdown` (public).
 | D27 | **Sets are generated, never started blank** (user, 2026-12-07)                      | The library's **Generate a question set** (topic, optional; 2–15 questions) replaces **New question set**; in a set, **Generate more** (1–15) and **New bonus questions** replace adding blank questions. The editor stays for fixing what Claude wrote. Requests use low effort so the host waits less; spare bonus questions are asked for (7 for 5) in case some aren't usable.                                                                                                                                                                                                                                                      |
 | D28 | **Your own question, Claude's answers** (user, 2026-12-07)                          | Before a game, the host can type a question into a set (**Your own question** → **Add it, with answers**); Claude writes its answers and points, keeping the host's wording, and it opens in the editor to check. A question the set already has is refused before asking Claude. A game in progress is unaffected: it plays the copy of the set it started with.                                                                                                                                                                                                                                                                       |
 | D29 | **Claude judges what the mic hears; no word matcher** (user, 2026-12-07)            | Everything the mic hears goes to Claude, which says which answer it is, or none, or a pass (bonus round), with a short summary of what was said. There is no local word matching. So the mic needs an API key; without one (or in a browser without speech recognition) the host clicks, as before. Claude's call is shown as a suggestion (**Accept** / **Not it**). A switch beside **Listen**, **Accept Claude's call automatically**, applies it without a click; it is remembered in this browser. A call that arrives after the game has moved on is dropped, and a call on screen is withdrawn once the host does anything else. |
+| D30 | **Bonus round clocks: 40 and 50 seconds** (user, 2026-12-07)                        | 20 and 25 seconds was too short to read each question aloud, hear the answer and (with the mic) let Claude judge it. The defaults are now 40 s for player 1 and 50 s for player 2, set per game on the New game form (**Player 1's bonus seconds**, **Player 2's bonus seconds**).                                                                                                                                                                                                                                                                                                                                                      |
 
 ---
 
@@ -168,9 +169,9 @@ First family to reach the target score (after a round is banked) wins and goes t
 ### 4.4 Bonus round ("fast money" style)
 
 - Two players from the winning family. **5 questions**.
-- **Player 1**: 20 seconds (configurable) to answer all 5. May **pass** and return if time remains.
+- **Player 1**: 40 seconds (set on the New game form; D30) to answer all 5. May **pass** and return if time remains.
 - Player 1's answers are **hidden** from the board while Player 2 plays (Player 2 is offstage).
-- **Player 2**: 25 seconds (configurable) on the same 5 questions.
+- **Player 2**: 50 seconds (set on the New game form; D30) on the same 5 questions.
   **Duplicate answers** (same as Player 1's) are rejected with a "try again" sound;
   Player 2 must give a different answer.
 - Each answer scores the points of its matching survey answer (0 if not on the survey).
