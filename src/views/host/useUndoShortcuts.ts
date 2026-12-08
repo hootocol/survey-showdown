@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-
-const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
+import { isTypingIn } from './keys'
 
 /**
  * Ctrl/⌘+Z undoes; Ctrl/⌘+Shift+Z or Ctrl+Y redoes. Ignored while typing in a
@@ -10,13 +9,7 @@ export function useUndoShortcuts(undo: () => void, redo: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return
-      const target = event.target as HTMLElement | null
-      if (
-        target &&
-        (TYPING_TAGS.has(target.tagName) || target.isContentEditable)
-      ) {
-        return
-      }
+      if (isTypingIn(event.target)) return
       const key = event.key.toLowerCase()
       const action =
         key === 'z' && !event.shiftKey

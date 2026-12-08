@@ -7,6 +7,7 @@ import { usePersistentChoice } from '../../settings/usePersistentChoice'
 import { SpeechMessage, useSpeech } from '../../speech/useSpeech'
 import { STORAGE_KEYS } from '../../storage'
 import type { SurveyAnswer, SurveyQuestion } from '../../surveys/types'
+import { isTypingIn } from './keys'
 import { AutoAccept, isAutoAccept, MicMessage } from './mic'
 
 /** Claude's call, in words for the host, and the event that accepts it (if any). */
@@ -37,6 +38,10 @@ interface MicPanelProps {
    */
   hands?: HandsFree
 }
+
+/** The key that presses Listen (or Stop listening) for the host. */
+const LISTEN_KEY = ' '
+const LISTEN_KEY_NAME = 'Space'
 
 /** A mic that ends this soon after starting, with nothing heard… */
 const QUICK_END_MS = 1000
@@ -84,10 +89,10 @@ export function MicPanel(props: MicPanelProps) {
   )
   const [judging, setJudging] = useState(false)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  // The latest props, switch and listen, for a call that arrives later.
-  const latest = useRef({ props, auto, listen })
+  // The latest props, switch and listen, for a call (or key) that arrives later.
+  const latest = useRef({ props, auto, listen, toggle })
   useEffect(() => {
-    latest.current = { props, auto, listen }
+    latest.current = { props, auto, listen, toggle }
   })
   // Each listen gets a number: only the newest one's call is used.
   const request = useRef(0)
@@ -118,6 +123,42 @@ export function MicPanel(props: MicPanelProps) {
   useEffect(() => {
     if (timeUp && idle && armed.current) latest.current.props.hands?.onTimeUp()
   }, [timeUp, idle])
+
+  // Hands-free, the host's buttons appear only once an error has stopped the
+  // mic (silence just means listening again).
+  const stopped =
+    idle &&
+    (outcome?.kind === 'error' ||
+      (speech.error !== null && speech.error !== SpeechMessage.NOTHING_HEARD))
+  const showButtons = !hands || stopped
+  // Space presses whichever of Listen / Stop listening is showing. It also
+  // keeps space from pressing again the button last clicked (a second strike).
+  const keyWorks = judge !== null && speech.supported && showButtons
+  useEffect(() => {
+    if (!keyWorks) return
+    const ours = (event: KeyboardEvent) =>
+      event.key === LISTEN_KEY &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !isTypingIn(event.target)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!ours(event)) return
+      event.preventDefault()
+      // Held down, it would start and stop the mic over and over.
+      if (!event.repeat) latest.current.toggle()
+    }
+    // A focused button is pressed when space comes up: not this time.
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (ours(event)) event.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [keyWorks])
 
   /** Acts on Claude's call; true if nothing came of it, to listen again. */
   const decide = (heard: Heard, at: unknown): boolean => {
@@ -207,9 +248,15 @@ export function MicPanel(props: MicPanelProps) {
   }
 
   /** The host's own Listen: hands-free, it starts the mic running again. */
-  const listenNow = () => {
+  function listenNow() {
     quickEnds.current = 0
     listen()
+  }
+
+  /** What the space bar does: Listen, or Stop listening. */
+  function toggle() {
+    if (speech.listening) stop()
+    else listenNow()
   }
 
   if (!speech.supported) {
@@ -230,29 +277,27 @@ export function MicPanel(props: MicPanelProps) {
 
   const call =
     outcome?.kind === 'call' && outcome.at === moment ? outcome : null
-  // Hands-free, the host's buttons appear only once an error has stopped the
-  // mic (silence just means listening again).
-  const stopped =
-    !speech.listening &&
-    !judging &&
-    (outcome?.kind === 'error' ||
-      (speech.error !== null && speech.error !== SpeechMessage.NOTHING_HEARD))
-  const showButtons = !hands || stopped
 
   return (
     <div className="mic">
       <div className="actions">
         {!showButtons ? null : speech.listening ? (
-          <button type="button" className="button" onClick={speech.stop}>
-            Stop listening
+          <button
+            type="button"
+            className="button"
+            onClick={stop}
+            aria-keyshortcuts={LISTEN_KEY_NAME}
+          >
+            Stop listening <ListenKey />
           </button>
         ) : (
           <button
             type="button"
             className="button button--primary"
             onClick={listenNow}
+            aria-keyshortcuts={LISTEN_KEY_NAME}
           >
-            Listen
+            Listen <ListenKey />
           </button>
         )}
         {/* Hands-free, every call is recorded as it comes. */}
@@ -306,5 +351,14 @@ export function MicPanel(props: MicPanelProps) {
         </p>
       )}
     </div>
+  )
+}
+
+/** The key's name on the button; its accessible name stays the button's own. */
+function ListenKey() {
+  return (
+    <kbd className="mic__key" aria-hidden="true">
+      {LISTEN_KEY_NAME}
+    </kbd>
   )
 }

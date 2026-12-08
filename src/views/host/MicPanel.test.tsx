@@ -29,6 +29,7 @@ afterEach(() => vi.unstubAllGlobals())
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const AUTO = "Accept Claude's call automatically"
 const judging = (heard: Heard) => vi.fn<Judge>(async () => heard)
+const nothingHeard: Heard = { kind: HeardKind.NOTHING }
 
 function mainRound(judge: Judge | null, events: GameEvent[] = []) {
   const speech = installFakeSpeech()
@@ -224,6 +225,46 @@ describe('the mic in the main rounds', () => {
     ).toBeInTheDocument()
   })
 
+  it('listens, then stops, with the space bar', async () => {
+    const judge = judging({ kind: HeardKind.NONE, summary: 'Toothbrush' })
+    const { speech, user } = mainRound(judge)
+    expect(button('Listen')).toHaveAttribute('aria-keyshortcuts', 'Space')
+    // Only space.
+    await user.keyboard('l{Enter}')
+    expect(speech.instances).toHaveLength(0)
+    await user.keyboard(' ')
+    expect(speech.last().started).toBe(true)
+    act(() => speech.last().say('a toothbrush', false))
+    await user.keyboard(' ')
+    expect(judge).toHaveBeenCalledWith(
+      expect.objectContaining({ said: 'a toothbrush' }),
+    )
+  })
+
+  it("doesn't press the button last clicked when space starts the mic", async () => {
+    const { speech, dispatch, user } = mainRound(judging(nothingHeard))
+    await user.click(button(/wrong answer/i))
+    expect(dispatch).toHaveBeenCalledOnce()
+    await user.keyboard(' ')
+    expect(speech.last().started).toBe(true)
+    expect(dispatch).toHaveBeenCalledOnce()
+  })
+
+  it('leaves space alone in a field, and ignores a held-down key', async () => {
+    const { speech, user } = mainRound(judging(nothingHeard))
+    await user.click(screen.getByRole('checkbox', { name: AUTO }))
+    await user.keyboard(' ')
+    expect(speech.instances).toHaveLength(0)
+    // The space toggled the checkbox back, as it should.
+    expect(screen.getByRole('checkbox', { name: AUTO })).not.toBeChecked()
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', repeat: true }),
+      )
+    })
+    expect(speech.instances).toHaveLength(0)
+  })
+
   it('needs a Claude key, and a browser that can listen', () => {
     const { view } = mainRound(null)
     expect(screen.queryByRole('button', { name: 'Listen' })).toBeNull()
@@ -303,15 +344,19 @@ describe('the mic in the bonus round (D31)', () => {
       { kind: HeardKind.ANSWER, answerId: 'b1-drinks', summary: 'Lemonade' },
       { kind: HeardKind.NONE, summary: 'Frisbee' },
     )
-    const { sent, listening, says } = live(judge)
+    const { speech, sent, listening, says } = live(judge)
     await listening(1)
     expect(
       screen.getByText(/player 1 is answering question 1/i),
     ).toBeInTheDocument()
     // Nothing to accept: every call is recorded as it comes.
     expect(screen.queryByRole('checkbox', { name: AUTO })).toBeNull()
-    // Nor anything to stop: the mic runs the turn.
+    // Nor anything to stop: the mic runs the turn, and space is left alone.
     expect(screen.queryByRole('button', { name: /listen/i })).toBeNull()
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))
+    })
+    expect(speech.instances).toHaveLength(1)
 
     await says('lemonade')
     expect(judge).toHaveBeenCalledWith(
