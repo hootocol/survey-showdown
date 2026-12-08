@@ -245,10 +245,10 @@ describe('bonus round on the host console', () => {
 
   it('uses the goal and clock lengths chosen at setup', async () => {
     const user = await smithsWinTheGame(async (u) => {
-      await u.clear(screen.getByLabelText('Bonus points to win'))
-      await u.type(screen.getByLabelText('Bonus points to win'), '150')
-      await u.clear(screen.getByLabelText("Player 1's bonus seconds"))
-      await u.type(screen.getByLabelText("Player 1's bonus seconds"), '15')
+      await u.clear(screen.getByLabelText('Bonus points needed'))
+      await u.type(screen.getByLabelText('Bonus points needed'), '150')
+      await u.clear(screen.getByLabelText('Bonus seconds for player 1'))
+      await u.type(screen.getByLabelText('Bonus seconds for player 1'), '15')
     })
     await user.click(button('Play the bonus round'))
     expect(screen.getByText('Total 0 of 150')).toBeInTheDocument()
@@ -258,7 +258,7 @@ describe('bonus round on the host console', () => {
   it('asks for bonus settings above zero', async () => {
     const user = userEvent.setup()
     render(<HostConsole />)
-    await user.clear(screen.getByLabelText("Player 2's bonus seconds"))
+    await user.clear(screen.getByLabelText('Bonus seconds for player 2'))
     await user.click(button('Start game'))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Bonus round points and seconds must be numbers above zero',

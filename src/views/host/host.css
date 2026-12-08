@@ -58,31 +58,73 @@
   color: #c9c2ee;
 }
 
-/* Setup */
+/* Setup: three sections (families, main game, bonus round), read top to bottom. */
+.setup {
+  max-width: 48rem;
+}
 .setup h2 {
   margin-top: 0;
 }
+.setup__section {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid #2e2563;
+  border-radius: 0.75rem;
+}
+.setup__section > legend {
+  padding: 0 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffd86b;
+}
+.setup__families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+.setup__family {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.setup__family > legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
 .setup__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 1.5rem;
+  align-items: start;
 }
-.setup__grid label,
+.setup__grid--three {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.setup label,
 .setup__field {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   font-weight: 600;
 }
-.setup__grid small {
+.setup small {
   font-weight: 400;
   color: #b3abd9;
 }
-.setup__grid .setup__check {
+.setup__help {
+  display: block;
+  margin-top: 0.75rem;
+}
+.setup .setup__check {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
+  /* Level with the inputs beside it, under their labels. */
+  margin-top: 1.9rem;
 }
 
 /* Game */

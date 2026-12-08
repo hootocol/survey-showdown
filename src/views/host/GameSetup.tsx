@@ -62,32 +62,48 @@ function parseMultipliers(text: string): number[] | null {
   return valid ? numbers : null
 }
 
-/** A family's members, captain first (D34): optional. */
-function MembersField({
-  id,
-  family,
-  value,
-  onChange,
+/** The members boxes' shared help. */
+const MEMBERS_HELP_ID = 'members-help'
+
+/** One family's name, and its members captain first (D34: optional). */
+function FamilyFields({
+  number,
+  name,
+  onNameChange,
+  members,
+  onMembersChange,
+  fallback,
 }: {
-  id: string
-  family: string
-  value: string
-  onChange: (value: string) => void
+  number: number
+  name: string
+  onNameChange: (name: string) => void
+  members: string
+  onMembersChange: (members: string) => void
+  /** The family's name when the box is left empty. */
+  fallback: string
 }) {
   return (
-    <div className="setup__field">
-      <label htmlFor={id}>{family} members</label>
-      <input
-        id={id}
-        value={value}
-        placeholder="Captain first: Ann, Al, Amy"
-        onChange={(e) => onChange(e.target.value)}
-        aria-describedby={`${id}-help`}
-      />
-      <small id={`${id}-help`}>
-        Optional. In line order, separated by commas: the game says who's up.
-      </small>
-    </div>
+    <fieldset className="setup__family">
+      <legend>Family {number}</legend>
+      <label>
+        Name
+        <input
+          aria-label={`Family ${number} name`}
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+        />
+      </label>
+      <label>
+        Members
+        <input
+          aria-label={`${name.trim() || fallback} members`}
+          aria-describedby={MEMBERS_HELP_ID}
+          value={members}
+          placeholder="Ann, Al, Amy"
+          onChange={(e) => onMembersChange(e.target.value)}
+        />
+      </label>
+    </fieldset>
   )
 }
 
@@ -180,104 +196,123 @@ export function GameSetup({
   return (
     <form className="setup" onSubmit={submit}>
       <h2>New game</h2>
-      <div className="setup__grid">
-        <label>
-          Family 1 name
-          <input value={familyA} onChange={(e) => setFamilyA(e.target.value)} />
-        </label>
-        <label>
-          Family 2 name
-          <input value={familyB} onChange={(e) => setFamilyB(e.target.value)} />
-        </label>
-        <MembersField
-          id="members-a"
-          family={familyA.trim() || DEFAULT_CONFIG.teamNames.A}
-          value={membersA}
-          onChange={setMembersA}
-        />
-        <MembersField
-          id="members-b"
-          family={familyB.trim() || DEFAULT_CONFIG.teamNames.B}
-          value={membersB}
-          onChange={setMembersB}
-        />
-        <label>
-          Question set
-          <select
-            value={pack.id}
-            onChange={(e) => onPackChange(e.target.value)}
-          >
-            <optgroup label="Samples">
-              {SAMPLE_PACKS.map((p) => (
-                <PackOption key={p.id} pack={p} />
-              ))}
-            </optgroup>
-            {ownPacks.length > 0 && (
-              <optgroup label="Your sets">
-                {ownPacks.map((p) => (
+      <fieldset className="setup__section">
+        <legend>Families</legend>
+        <div className="setup__families">
+          <FamilyFields
+            number={1}
+            name={familyA}
+            onNameChange={setFamilyA}
+            members={membersA}
+            onMembersChange={setMembersA}
+            fallback={DEFAULT_CONFIG.teamNames.A}
+          />
+          <FamilyFields
+            number={2}
+            name={familyB}
+            onNameChange={setFamilyB}
+            members={membersB}
+            onMembersChange={setMembersB}
+            fallback={DEFAULT_CONFIG.teamNames.B}
+          />
+        </div>
+        <small id={MEMBERS_HELP_ID} className="setup__help">
+          Members are optional. List them captain first, separated by commas,
+          and the game says who's up.
+        </small>
+      </fieldset>
+
+      <fieldset className="setup__section">
+        <legend>Main game</legend>
+        <div className="setup__grid">
+          <label>
+            Question set
+            <select
+              value={pack.id}
+              onChange={(e) => onPackChange(e.target.value)}
+            >
+              <optgroup label="Samples">
+                {SAMPLE_PACKS.map((p) => (
                   <PackOption key={p.id} pack={p} />
                 ))}
               </optgroup>
-            )}
-          </select>
-        </label>
-        <label>
-          Points to win
-          <input
-            type="number"
-            min={1}
-            value={targetScore}
-            onChange={(e) => setTargetScore(e.target.value)}
-          />
-        </label>
-        <div className="setup__field">
-          <label htmlFor="multipliers">Round multipliers</label>
-          <input
-            id="multipliers"
-            value={multipliers}
-            onChange={(e) => setMultipliers(e.target.value)}
-            aria-describedby="multiplier-help"
-          />
-          <small id="multiplier-help">
-            One per round. After these, a sudden-death round decides it.
-          </small>
+              {ownPacks.length > 0 && (
+                <optgroup label="Your sets">
+                  {ownPacks.map((p) => (
+                    <PackOption key={p.id} pack={p} />
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+          <label>
+            Points to win
+            <input
+              type="number"
+              min={1}
+              value={targetScore}
+              onChange={(e) => setTargetScore(e.target.value)}
+            />
+          </label>
+          <div className="setup__field">
+            <label htmlFor="multipliers">Round multipliers</label>
+            <input
+              id="multipliers"
+              value={multipliers}
+              onChange={(e) => setMultipliers(e.target.value)}
+              aria-describedby="multiplier-help"
+            />
+            <small id="multiplier-help">
+              One per round. After these, a sudden-death round decides it.
+            </small>
+          </div>
+          <label className="setup__check">
+            <input
+              type="checkbox"
+              checked={stealAddsAnswerPoints}
+              onChange={(e) => setStealAddsAnswerPoints(e.target.checked)}
+            />
+            Steal adds the stolen answer's points
+          </label>
         </div>
-        <label className="setup__check">
-          <input
-            type="checkbox"
-            checked={stealAddsAnswerPoints}
-            onChange={(e) => setStealAddsAnswerPoints(e.target.checked)}
-          />
-          Steal adds the stolen answer's points
-        </label>
-        <label>
-          Bonus points to win
-          <input
-            type="number"
-            min={1}
-            value={bonusTarget}
-            onChange={(e) => setBonusTarget(e.target.value)}
-          />
-        </label>
-        <label>
-          Player 1's bonus seconds
-          <input
-            type="number"
-            min={1}
-            value={firstSeconds}
-            onChange={(e) => setFirstSeconds(e.target.value)}
-          />
-        </label>
-        <label>
-          Player 2's bonus seconds
-          <input
-            type="number"
-            min={1}
-            value={secondSeconds}
-            onChange={(e) => setSecondSeconds(e.target.value)}
-          />
-        </label>
-      </div>
+      </fieldset>
+
+      <fieldset className="setup__section">
+        <legend>Bonus round</legend>
+        <div className="setup__grid setup__grid--three">
+          <label>
+            Points needed
+            <input
+              type="number"
+              min={1}
+              aria-label="Bonus points needed"
+              value={bonusTarget}
+              onChange={(e) => setBonusTarget(e.target.value)}
+            />
+          </label>
+          <label>
+            Seconds for player 1
+            <input
+              type="number"
+              min={1}
+              aria-label="Bonus seconds for player 1"
+              value={firstSeconds}
+              onChange={(e) => setFirstSeconds(e.target.value)}
+            />
+          </label>
+          <label>
+            Seconds for player 2
+            <input
+              type="number"
+              min={1}
+              aria-label="Bonus seconds for player 2"
+              value={secondSeconds}
+              onChange={(e) => setSecondSeconds(e.target.value)}
+            />
+          </label>
+        </div>
+      </fieldset>
+
       {shownError && (
         <p className="host__error" role="alert">
           {shownError}
