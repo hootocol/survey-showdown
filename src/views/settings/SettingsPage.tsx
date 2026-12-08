@@ -6,6 +6,7 @@ import { createClaude } from '../../ai/client'
 import { aiErrorMessage } from '../../ai/errors'
 import { CLAUDE_MODEL } from '../../ai/ask'
 import { useClaude } from '../../ai/useClaude'
+import { MicCheck } from './MicCheck'
 import '../host/host.css'
 import './settings.css'
 
@@ -138,6 +139,18 @@ export function SettingsPage({
               {result.message}
             </p>
           )}
+        </section>
+        <section className="settings__section">
+          <h2>Mic check</h2>
+          <p className="host__note">
+            For a face-off with two mics (one per player), like a two-mic DJI
+            receiver in stereo mode. This checks your room, not the players:
+            that Chrome gets the two mics on separate channels, and that each
+            mic picks up little enough of the other player to tell who spoke
+            first. Put the mics where the players will stand, then record each
+            in turn.
+          </p>
+          <MicCheck />
         </section>
       </main>
     </div>

@@ -13,6 +13,16 @@ const button = (name: string) => screen.getByRole('button', { name })
 const KEY = 'fake-key-secret-abcd'
 
 describe('settings', () => {
+  it('has the mic check for a two-mic face-off', () => {
+    render(<SettingsPage />)
+    expect(
+      screen.getByRole('heading', { name: 'Mic check' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Start the mic check' }),
+    ).toBeInTheDocument()
+  })
+
   it('saves the API key in this browser, never showing it in full', async () => {
     const user = userEvent.setup()
     render(<SettingsPage />)

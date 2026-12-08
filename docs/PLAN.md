@@ -600,11 +600,21 @@ Commit per checklist item. Tests first (TDD) for engine, answer judging, and sur
 
 ### Phase 9 — Two-mic face-off (user, 2026-12-08)
 
-- [ ] **Mic check**: a setup screen that tests the room, not the players: whether
+- [x] **Mic check** (Settings, 2026-12-08): tests the room, not the players: whether
       Chrome gets the DJI receiver's two channels (stereo mode) separately, and whether
       each mic picks up little enough of the other one's voice at this table. Live left
       and right levels while two people talk into the two mics, one at a time, then
-      a verdict: is the separation good enough?
+      a verdict: is the separation good enough? Built: raw stereo input (Chrome's echo,
+      noise and level processing off, which can mix to mono), levels every 50 ms, a
+      4-second recording per mic; talking frames only (either channel ≥ 0.02 RMS, at
+      least 15), the median left-minus-right dB per step, the weaker step decides.
+      Verdicts: one channel; a mic not heard; both mics on one channel or under 3 dB
+      apart (set the receiver to stereo); the other mic switched off (it sends digital
+      zeros, so no bleed was measured: levels are floored at -80 dB); too close
+      (< 10 dB); good enough (≥ 10 dB; swapped channels noted, not yet saved: the
+      face-off will need it). Each step's result shows as soon as it's recorded. `src/speech/micCheck.ts`,
+      `src/speech/stereoInput.ts`, `src/views/settings/MicCheck.tsx`. The 10 dB bar is
+      a first guess, to tune with real play.
 - [ ] If it is: the face-off listens on both mics. Whoever's mic gets loud first buzzed in;
       no real answer within 5 seconds and the other player gets the chance; the next
       pair is called by the turn order (D34). The host can always override.
