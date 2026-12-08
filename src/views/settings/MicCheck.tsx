@@ -203,6 +203,9 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
           </select>
         </label>
       )}
+      <p className="host__note">
+        {MicCheckMessage.listeningTo(input.label, input.channels)}
+      </p>
       <Meter label="Left" level={levels[0]} />
       <Meter label="Right" level={levels[1]} />
       <div className="actions">

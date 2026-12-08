@@ -21,7 +21,12 @@ beforeEach(() => localStorage.clear())
 
 /** Two mics whose levels the test sets: `levels.now`. */
 function twoMics(levels: Frame) {
-  const input: StereoInput = { channels: 2, read: () => levels, stop: vi.fn() }
+  const input: StereoInput = {
+    channels: 2,
+    label: 'DJI Mic',
+    read: () => levels,
+    stop: vi.fn(),
+  }
   const audio: StereoAudio = {
     open: vi.fn(async () => input),
     list: vi.fn(async () => []),

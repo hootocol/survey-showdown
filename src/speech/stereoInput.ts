@@ -5,6 +5,8 @@ import { rms } from './micCheck'
 export interface StereoInput {
   /** Channels Chrome gets from the input: 1 means no way to tell two mics apart. */
   channels: number
+  /** The input's name, as the computer calls it. */
+  label: string
   /** Each channel's level now, over the last few hundredths of a second. */
   read: () => Frame
   /** Lets go of the mic. */
@@ -59,6 +61,7 @@ async function open(deviceId: string | undefined): Promise<StereoInput> {
   return {
     // Unreported, take two: a mono input then shows as both mics on the left.
     channels: track?.getSettings().channelCount ?? 2,
+    label: track?.label ?? '',
     read: () => [level(analysers[0]), level(analysers[1])],
     stop: () => {
       for (const t of stream.getTracks()) t.stop()

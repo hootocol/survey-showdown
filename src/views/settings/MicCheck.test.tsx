@@ -17,6 +17,7 @@ function fakeAudio(channels = 2, inputs = ['DJI Mic', 'Laptop mic']) {
   const levels: { now: Frame } = { now: [0, 0] }
   const input: StereoInput = {
     channels,
+    label: 'DJI Mic',
     read: () => levels.now,
     stop: vi.fn(),
   }
@@ -65,6 +66,13 @@ describe('mic check (PLAN Phase 9)', () => {
     expect(
       screen.getByRole('meter', { name: 'Right channel' }),
     ).toHaveAttribute('aria-valuenow', '0.1')
+  })
+
+  it('names the input it hears, and how many channels it sends', async () => {
+    await setUp(1)
+    expect(
+      screen.getByText(MicCheckMessage.listeningTo('DJI Mic', 1)),
+    ).toBeInTheDocument()
   })
 
   it('passes two mics on their own channels, far enough apart', async () => {
@@ -135,7 +143,12 @@ describe('mic check (PLAN Phase 9)', () => {
   it('opens the mic once, however often Start is clicked, and lets go of one that opens too late', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     let opened: (input: StereoInput) => void = () => {}
-    const late: StereoInput = { channels: 2, read: () => [0, 0], stop: vi.fn() }
+    const late: StereoInput = {
+      channels: 2,
+      label: 'DJI Mic',
+      read: () => [0, 0],
+      stop: vi.fn(),
+    }
     const audio: StereoAudio = {
       open: vi.fn(() => new Promise<StereoInput>((r) => (opened = r))),
       list: vi.fn(async () => []),

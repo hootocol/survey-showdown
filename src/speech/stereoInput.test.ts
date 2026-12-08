@@ -4,7 +4,11 @@ import { browserAudio } from './stereoInput'
 
 /** Chrome's audio, faked: records what the input asks of it. */
 function fakeBrowser(channelCount: number | undefined) {
-  const track = { stop: vi.fn(), getSettings: () => ({ channelCount }) }
+  const track = {
+    label: 'DJI Mic',
+    stop: vi.fn(),
+    getSettings: () => ({ channelCount }),
+  }
   const stream = { getAudioTracks: () => [track], getTracks: () => [track] }
   const getUserMedia = vi.fn(async () => stream)
   const connections: [string, number | undefined][] = []
@@ -74,6 +78,7 @@ describe('the stereo input (PLAN Phase 9)', () => {
     expect(left).toBeCloseTo(0.5)
     expect(right).toBeCloseTo(0.25)
     expect(input.channels).toBe(2)
+    expect(input.label).toBe('DJI Mic')
   })
 
   it('reports the channels Chrome gets, taking two when it does not say', async () => {
