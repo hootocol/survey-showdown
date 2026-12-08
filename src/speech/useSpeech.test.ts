@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installFakeSpeech } from './fakeSpeech'
-import { SpeechMessage, useSpeech } from './useSpeech'
+import { SpeechLog, SpeechMessage, useSpeech } from './useSpeech'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -115,29 +115,55 @@ describe('listening with the browser', () => {
   })
 
   it('takes Chrome stopping the mic by itself as a pause, and notes it', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const log = vi.fn()
     const speech = installFakeSpeech()
     const done = vi.fn()
     const silence = vi.fn()
-    const { result } = renderHook(() => useSpeech())
+    const { result } = renderHook(() => useSpeech(log))
     act(() => result.current.listen(done, silence))
     act(() => speech.last().fail('aborted'))
     expect(silence).toHaveBeenCalledOnce()
     expect(result.current.error).toBe(SpeechMessage.NOTHING_HEARD)
     expect(result.current.listening).toBe(false)
-    expect(warn).toHaveBeenCalledOnce()
+    expect(log).toHaveBeenCalledWith(SpeechLog.ABORTED)
     // Words already heard still count.
     act(() => result.current.listen(done, silence))
     act(() => speech.last().say('a sled', false))
     act(() => speech.last().fail('aborted'))
     expect(done).toHaveBeenCalledWith('a sled', [])
     expect(silence).toHaveBeenCalledOnce()
-    warn.mockRestore()
+  })
+
+  it('logs each step, so the host can see where the mic stopped', () => {
+    const log = vi.fn()
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech(log))
+    act(() => result.current.listen(vi.fn()))
+    act(() => speech.last().say('a sl', false))
+    act(() => speech.last().say('a sled'))
+    act(() => speech.last().end())
+    act(() => result.current.listen(vi.fn()))
+    act(() => speech.last().end())
+    act(() => result.current.listen(vi.fn()))
+    act(() => speech.last().fail('network'))
+    expect(log.mock.calls.map(([line]) => line)).toEqual([
+      SpeechLog.ON,
+      SpeechLog.SOUND,
+      SpeechLog.SPEECH,
+      'Heard “a sled”',
+      SpeechLog.ON,
+      SpeechLog.SOUND,
+      SpeechLog.NOTHING,
+      SpeechLog.ON,
+      SpeechLog.SOUND,
+      'Chrome error: network',
+    ])
   })
 
   it('is never heard from a dropped recognizer again', () => {
     const speech = installFakeSpeech()
-    const { result } = renderHook(() => useSpeech())
+    const log = vi.fn()
+    const { result } = renderHook(() => useSpeech(log))
     act(() => result.current.listen(vi.fn()))
     const dropped = speech.last()
     act(() => result.current.listen(vi.fn()))
@@ -147,6 +173,14 @@ describe('listening with the browser', () => {
     expect(result.current.heard).toBe('')
     expect(result.current.error).toBeNull()
     expect(result.current.listening).toBe(true)
+    // Only its ending is logged: Chrome may hold the mic until then.
+    expect(log.mock.calls.map(([line]) => line)).toEqual([
+      SpeechLog.ON,
+      SpeechLog.SOUND,
+      SpeechLog.OLD_ENDED,
+      SpeechLog.ON,
+      SpeechLog.SOUND,
+    ])
   })
 
   it("doesn't call a failure, or its own abort, silence", () => {
@@ -165,7 +199,8 @@ describe('listening with the browser', () => {
 
   it("isn't left listening when the mic won't start", () => {
     const speech = installFakeSpeech()
-    const { result } = renderHook(() => useSpeech())
+    const log = vi.fn()
+    const { result } = renderHook(() => useSpeech(log))
     act(() => result.current.listen(vi.fn()))
     const proto = Object.getPrototypeOf(speech.last())
     // Chrome ends an aborted recognizer later, and may refuse a new one meanwhile.
@@ -176,6 +211,7 @@ describe('listening with the browser', () => {
     act(() => result.current.listen(vi.fn()))
     expect(result.current.listening).toBe(false)
     expect(result.current.error).toBe(SpeechMessage.FAILED)
+    expect(log).toHaveBeenLastCalledWith(SpeechLog.WONT_START)
   })
 
   it('stops listening when the page goes away', () => {

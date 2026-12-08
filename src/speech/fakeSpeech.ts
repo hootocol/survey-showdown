@@ -27,11 +27,16 @@ export function installFakeSpeech() {
     onresult: ((event: unknown) => void) | null = null
     onerror: ((event: { error: string }) => void) | null = null
     onend: (() => void) | null = null
+    onaudiostart: (() => void) | null = null
+    onspeechstart: (() => void) | null = null
+    private spoken = false
     constructor() {
       instances.push(this)
     }
     start() {
       this.started = true
+      // The mic hears the room straight away.
+      this.onaudiostart?.()
     }
     stop() {
       this.end()
@@ -41,6 +46,8 @@ export function installFakeSpeech() {
       this.end()
     }
     say(text: string, isFinal = true, others: string[] = []) {
+      if (!this.spoken) this.onspeechstart?.()
+      this.spoken = true
       const guesses = [text, ...others].map((transcript) => ({
         transcript,
         confidence: 0.9,

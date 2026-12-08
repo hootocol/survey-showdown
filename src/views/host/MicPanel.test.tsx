@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +22,7 @@ import { DEFAULT_CONFIG, GameEventType } from '../../engine/types'
 import { installFakeSpeech } from '../../speech/fakeSpeech'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
-import { MicMessage } from './mic'
+import { MicLog, MicMessage } from './mic'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -31,6 +31,12 @@ afterEach(() => {
 })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const AUTO = "Accept Claude's call automatically"
+/** The mic log's lines, oldest first (it shows newest first), without times. */
+const logLines = () =>
+  within(screen.getByRole('list', { name: MicLog.TITLE }))
+    .getAllByRole('listitem')
+    .reverse()
+    .map((li) => li.textContent?.replace(/^\S+ /, ''))
 const judging = (heard: Heard) => vi.fn<Judge>(async () => heard)
 const nothingHeard: Heard = { kind: HeardKind.NOTHING }
 
@@ -132,6 +138,40 @@ describe('the mic in the main rounds', () => {
     view.unmount()
     render(<HostGame state={run([startGame(), startRound()])} {...props} />)
     expect(screen.getByRole('checkbox', { name: AUTO })).toBeChecked()
+  })
+
+  it("logs it when the game won't take Claude's call, and leaves the call up", async () => {
+    const judge = judging({
+      kind: HeardKind.ANSWER,
+      answerId: 'q1-blanket',
+      summary: 'Blanket',
+    })
+    const { speech, dispatch, user } = mainRound(judge)
+    dispatch.mockReturnValue(false)
+    await user.click(screen.getByRole('checkbox', { name: AUTO }))
+    await hear(user, speech, 'blanket')
+    await screen.findByText("Claude's call: Blanket, 25 points.")
+    expect(logLines()).toContain(MicLog.REFUSED)
+  })
+
+  it('logs a call that comes back after the host listened again, and drops it', async () => {
+    let answer: (heard: Heard) => void = () => {}
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise((r) => (answer = r)))
+      .mockImplementation(() => new Promise(() => {}))
+    const { speech, user } = mainRound(judge)
+    await hear(user, speech, 'blanket')
+    await user.click(button('Listen'))
+    await act(async () =>
+      answer({
+        kind: HeardKind.ANSWER,
+        answerId: 'q1-blanket',
+        summary: 'Blanket',
+      }),
+    )
+    expect(logLines()).toContain(MicLog.LATE)
+    expect(screen.queryByText(/^Claude's call:/)).toBeNull()
   })
 
   it("doesn't accept an answer already on the board", async () => {
@@ -244,6 +284,7 @@ describe('the mic in the main rounds', () => {
     expect(judge).toHaveBeenCalledWith(
       expect.objectContaining({ said: 'a toothbrush' }),
     )
+    expect(logLines()).toContain(MicLog.HOST_STOP)
   })
 
   // Key down and key up are both cancelled, since browsers differ on which one
@@ -398,6 +439,36 @@ describe('the mic in the bonus round (D31)', () => {
     await listening(3)
   })
 
+  it('keeps a log of what the mic and Claude did, to see where it stopped', async () => {
+    const judge = heard({
+      kind: HeardKind.ANSWER,
+      answerId: 'b1-drinks',
+      summary: 'Lemonade',
+    })
+    const { listening, says, user } = live(judge)
+    await listening(1)
+    await says('lemonade')
+    await question(2)
+    await listening(2)
+    await user.click(button('Restart mic'))
+    await listening(3)
+    await user.click(screen.getByText(MicLog.TITLE))
+    expect(logLines()).toEqual([
+      'Mic on',
+      'Chrome hears sound',
+      'Chrome hears speech',
+      'Heard “lemonade”',
+      'Claude: “Lemonade”, counted as Drinks.',
+      'Recorded',
+      'Mic on',
+      'Chrome hears sound',
+      'Host started the mic',
+      'Old mic ended',
+      'Mic on',
+      'Chrome hears sound',
+    ])
+  })
+
   it('hears a pass, and moves on', async () => {
     const { sent, listening, says } = live(heard({ kind: HeardKind.PASS }))
     await listening(1)
@@ -437,6 +508,7 @@ describe('the mic in the bonus round (D31)', () => {
     await says('um')
     await listening(3)
     expect(screen.queryByText(MicMessage.NOTHING)).toBeNull()
+    expect(logLines()).toContain(MicLog.NOTHING)
   })
 
   it('starts afresh on the new question when the host clicks an answer', async () => {
@@ -469,6 +541,7 @@ describe('the mic in the bonus round (D31)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       AiMessage.BAD_KEY,
     )
+    expect(logLines()).toContain(AiMessage.BAD_KEY)
     // Give a wrongly restarted mic the chance to show itself.
     await act(() => new Promise((r) => setTimeout(r, 150)))
     expect(speech.instances).toHaveLength(1)

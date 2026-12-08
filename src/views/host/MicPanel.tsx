@@ -8,7 +8,7 @@ import { SpeechMessage, useSpeech } from '../../speech/useSpeech'
 import { STORAGE_KEYS } from '../../storage'
 import type { SurveyAnswer, SurveyQuestion } from '../../surveys/types'
 import { isTypingIn } from './keys'
-import { AutoAccept, isAutoAccept, MicMessage } from './mic'
+import { AutoAccept, isAutoAccept, MicLog, MicMessage } from './mic'
 
 /** Claude's call, in words for the host, and the event that accepts it (if any). */
 export interface Suggestion {
@@ -40,6 +40,14 @@ interface MicPanelProps {
 }
 
 const MicButton = { LISTEN: 'Listen', RESTART: 'Restart mic' } as const
+
+/** The mic log keeps this many lines, the newest. */
+const LOG_LINES = 40
+interface LogLine {
+  id: number
+  at: number
+  text: string
+}
 
 /** The key that presses Listen (or Stop listening) for the host. */
 const LISTEN_KEY = ' '
@@ -80,7 +88,16 @@ type Outcome =
  */
 export function MicPanel(props: MicPanelProps) {
   const { judge, question, bonus, moment } = props
-  const speech = useSpeech()
+  // What the mic and Claude did, newest last: to see where the mic stopped.
+  const [log, setLog] = useState<LogLine[]>([])
+  const logId = useRef(0)
+  const addLog = (text: string) => {
+    const id = ++logId.current
+    setLog((lines) =>
+      [...lines, { id, at: Date.now(), text }].slice(-LOG_LINES),
+    )
+  }
+  const speech = useSpeech(addLog)
   const { stop } = speech
   const hands = props.hands ?? null
   const [auto, setAuto] = usePersistentChoice<AutoAccept>(
@@ -166,14 +183,21 @@ export function MicPanel(props: MicPanelProps) {
     }
   }, [keyWorks])
 
+  /** A note for the host, logged too. */
+  const tell = (kind: 'note' | 'error', text: string) => {
+    addLog(text)
+    setOutcome({ kind, text })
+  }
+
   /** Acts on Claude's call; true if nothing came of it, to listen again. */
   const decide = (heard: Heard, at: unknown): boolean => {
     const now = latest.current
     if (now.props.moment !== at) {
-      setOutcome({ kind: 'note', text: MicMessage.MOVED_ON })
+      tell('note', MicMessage.MOVED_ON)
       return false
     }
     if (heard.kind === HeardKind.NOTHING) {
+      addLog(MicLog.NOTHING)
       // Hands-free, it listens again: nothing for the host to do.
       if (!hands) setOutcome({ kind: 'note', text: MicMessage.NOTHING })
       return true
@@ -188,11 +212,16 @@ export function MicPanel(props: MicPanelProps) {
       found = heard
     }
     const suggestion = now.props.suggest(found)
+    addLog(MicLog.claude(suggestion.text))
     const { event } = suggestion
     const accept = hands !== null || now.auto === AutoAccept.ON
-    if (accept && event && now.props.dispatch(event)) {
-      setOutcome({ kind: 'note', text: `Accepted: ${suggestion.text}` })
-      return false
+    if (accept && event) {
+      if (now.props.dispatch(event)) {
+        addLog(MicLog.RECORDED)
+        setOutcome({ kind: 'note', text: `Accepted: ${suggestion.text}` })
+        return false
+      }
+      addLog(MicLog.REFUSED)
     }
     setOutcome({ kind: 'call', suggestion, at })
     return false
@@ -216,7 +245,7 @@ export function MicPanel(props: MicPanelProps) {
       const quick = Date.now() - startedAt < QUICK_END_MS
       quickEnds.current = quick ? quickEnds.current + 1 : 0
       if (quickEnds.current >= QUICK_ENDS_LIMIT) {
-        setOutcome({ kind: 'error', text: MicMessage.FAILED })
+        tell('error', MicMessage.FAILED)
         return
       }
       listenAgain()
@@ -225,29 +254,26 @@ export function MicPanel(props: MicPanelProps) {
       if (ticket !== request.current) return
       quickEnds.current = 0
       if (latest.current.props.moment !== at) {
-        setOutcome({ kind: 'note', text: MicMessage.MOVED_ON })
+        tell('note', MicMessage.MOVED_ON)
         return
       }
       setJudging(true)
       const current = () => ticket === request.current
       judge({ question, said, alternatives, bonus }).then(
         (heard) => {
-          if (!current()) return
+          if (!current()) return addLog(MicLog.LATE)
           setJudging(false)
           try {
             if (decide(heard, at)) listenAgain()
           } catch {
-            setOutcome({ kind: 'error', text: MicMessage.FAILED })
+            tell('error', MicMessage.FAILED)
           }
         },
         (e: unknown) => {
-          if (!current()) return
+          if (!current()) return addLog(MicLog.LATE)
           setJudging(false)
           // The judge's errors are written for the host (AiError, LOAD_FAILED).
-          setOutcome({
-            kind: 'error',
-            text: e instanceof Error ? e.message : MicMessage.FAILED,
-          })
+          tell('error', e instanceof Error ? e.message : MicMessage.FAILED)
         },
       )
     }, onSilence)
@@ -255,13 +281,20 @@ export function MicPanel(props: MicPanelProps) {
 
   /** The host's own Listen: hands-free, it starts the mic afresh. */
   function listenNow() {
+    addLog(MicLog.HOST_START)
     quickEnds.current = 0
     listen()
   }
 
+  /** The host's own Stop listening: what was heard so far is judged. */
+  function stopNow() {
+    addLog(MicLog.HOST_STOP)
+    stop()
+  }
+
   /** What the space bar does: Listen, or Stop listening. */
   function toggle() {
-    if (speech.listening) stop()
+    if (speech.listening) stopNow()
     else listenNow()
   }
 
@@ -283,6 +316,7 @@ export function MicPanel(props: MicPanelProps) {
 
   const call =
     outcome?.kind === 'call' && outcome.at === moment ? outcome : null
+  const micButton = speech.listening ? MicButton.RESTART : MicButton.LISTEN
 
   return (
     <div className="mic">
@@ -291,7 +325,7 @@ export function MicPanel(props: MicPanelProps) {
           <button
             type="button"
             className="button"
-            onClick={stop}
+            onClick={stopNow}
             aria-keyshortcuts={LISTEN_KEY_NAME}
           >
             Stop listening <ListenKey />
@@ -311,7 +345,7 @@ export function MicPanel(props: MicPanelProps) {
             mustn't cut off an answer. */}
         {!showButtons && canRestart && (
           <button type="button" className="button" onClick={listenNow}>
-            {speech.listening ? MicButton.RESTART : MicButton.LISTEN}
+            {micButton}
           </button>
         )}
         {/* Hands-free, every call is recorded as it comes. */}
@@ -368,8 +402,26 @@ export function MicPanel(props: MicPanelProps) {
           {outcome?.kind === 'error' ? outcome.text : speech.error}
         </p>
       )}
+      {log.length > 0 && (
+        <details className="mic__log">
+          <summary>{MicLog.TITLE}</summary>
+          <ol aria-label={MicLog.TITLE}>
+            {/* Newest first: what just happened, without scrolling. */}
+            {log.toReversed().map((line) => (
+              <li key={line.id}>{`${clockTime(line.at)} ${line.text}`}</li>
+            ))}
+          </ol>
+        </details>
+      )}
     </div>
   )
+}
+
+/** A log time on the host's clock, to the millisecond: 21:04:09.250. */
+const clockTime = (at: number) => {
+  const time = new Date(at)
+  const ms = String(time.getMilliseconds()).padStart(3, '0')
+  return `${time.toTimeString().slice(0, 8)}.${ms}`
 }
 
 /** The key's name on the button; its accessible name stays the button's own. */

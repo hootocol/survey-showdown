@@ -12,6 +12,9 @@ interface Recognition {
   onresult: ((event: RecognitionEvent) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
+  /** The mic is picking up sound / someone talking (for the log). */
+  onaudiostart: (() => void) | null
+  onspeechstart: (() => void) | null
 }
 interface RecognitionEvent {
   results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>
@@ -62,7 +65,6 @@ const guessAt = (results: RecognitionEvent['results'], n: number): string =>
  * aborts are never heard: see `drop`.)
  */
 const ABORTED = 'aborted'
-const ABORTED_NOTE = 'Speech: Chrome stopped the mic by itself.'
 /** Chrome's timeout when nobody speaks: silence, not a fault. */
 const NO_SPEECH = 'no-speech'
 const ERRORS: Record<string, string> = {
@@ -73,17 +75,38 @@ const ERRORS: Record<string, string> = {
   network: SpeechMessage.OFFLINE,
 }
 
+/** What the mic did, for the host's mic log: to see where it stopped. */
+export const SpeechLog = {
+  ON: 'Mic on',
+  SOUND: 'Chrome hears sound',
+  SPEECH: 'Chrome hears speech',
+  NOTHING: 'Mic off: nothing heard',
+  ABORTED: 'Chrome stopped the mic by itself',
+  WONT_START: "Mic wouldn't start",
+  /** A replaced mic finally ending: Chrome may not free the mic till then. */
+  OLD_ENDED: 'Old mic ended',
+  heard: (words: string) => `Heard “${words}”`,
+  error: (code: string) => `Chrome error: ${code}`,
+} as const
+
 /**
  * Listens for one thing said (until a pause), showing the words as they come.
  * `listen(onDone, onSilence)` hands over the final words and the recognizer's
  * other, different guesses at them; nothing on an error. `onSilence` hears when
  * nothing at all was said. A dropped recognizer is never heard from again.
  */
-export function useSpeech() {
+export function useSpeech(
+  /** Told each step the mic takes (SpeechLog). */
+  log?: (line: string) => void,
+) {
   const [listening, setListening] = useState(false)
   const [heard, setHeard] = useState('')
   const [error, setError] = useState<string | null>(null)
   const current = useRef<Recognition | null>(null)
+  const note = useRef(log)
+  useEffect(() => {
+    note.current = log
+  })
 
   /** Stops the mic, unheard: its ending no longer touches this hook. */
   const drop = useCallback(() => {
@@ -128,10 +151,10 @@ export function useSpeech() {
       recognition.onerror = (event) => {
         if (current.current !== recognition) return
         if (event.error === ABORTED) {
-          // A trace, to confirm the cause if the mic goes quiet again.
-          console.warn(ABORTED_NOTE)
+          note.current?.(SpeechLog.ABORTED)
           return
         }
+        note.current?.(SpeechLog.error(event.error))
         failed = true
         silent = event.error === NO_SPEECH
         setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
@@ -139,7 +162,10 @@ export function useSpeech() {
       recognition.onend = () => {
         // A dropped recognizer ending, at once or (in Chrome) a moment later,
         // mustn't touch the one listening now.
-        if (current.current !== recognition) return
+        if (current.current !== recognition) {
+          note.current?.(SpeechLog.OLD_ENDED)
+          return
+        }
         current.current = null
         setListening(false)
         if (failed) {
@@ -148,16 +174,25 @@ export function useSpeech() {
         }
         // Stopped early (by the host, or by Chrome), the last words heard count.
         if (words) {
+          note.current?.(SpeechLog.heard(words))
           onDone(words, alternatives)
         } else {
+          note.current?.(SpeechLog.NOTHING)
           setError(SpeechMessage.NOTHING_HEARD)
           onSilence?.()
         }
+      }
+      recognition.onaudiostart = () => {
+        if (current.current === recognition) note.current?.(SpeechLog.SOUND)
+      }
+      recognition.onspeechstart = () => {
+        if (current.current === recognition) note.current?.(SpeechLog.SPEECH)
       }
       setHeard('')
       setError(null)
       current.current = recognition
       try {
+        note.current?.(SpeechLog.ON)
         recognition.start()
         setListening(true)
       } catch {
@@ -166,6 +201,7 @@ export function useSpeech() {
         // for this hook: it isn't the current one any more.
         setListening(false)
         setError(SpeechMessage.FAILED)
+        note.current?.(SpeechLog.WONT_START)
       }
     },
     [drop],

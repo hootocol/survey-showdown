@@ -18,6 +18,18 @@ export const MicMessage = {
     "Claude couldn't be reached. Check the internet connection, then reload the page.",
 } as const
 
+/** Lines of the mic log (with the speech hook's own: SpeechLog). */
+export const MicLog = {
+  TITLE: 'Mic log',
+  NOTHING: 'Claude: no answer caught',
+  RECORDED: 'Recorded',
+  REFUSED: "The game didn't take it",
+  LATE: 'Claude answered after the mic restarted: dropped',
+  HOST_START: 'Host started the mic',
+  HOST_STOP: 'Host stopped the mic',
+  claude: (call: string) => `Claude: ${call}`,
+} as const
+
 /**
  * A Judge for the host's key. The Claude code is fetched on first use, so the
  * host console loads without it.

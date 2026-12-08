@@ -168,6 +168,22 @@
   font-size: 1.4rem;
 }
 
+/* The mic log: small print, out of the way until opened. */
+.mic__log {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: #c9c2ee;
+}
+.mic__log ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.mic__log li {
+  font-variant-numeric: tabular-nums;
+}
+
 /* The host's script before a bonus turn (D33): set for reading aloud. */
 .host-bonus__script {
   max-width: 62ch;
