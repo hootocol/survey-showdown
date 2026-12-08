@@ -54,6 +54,12 @@ describe('bonus round on the host console', () => {
     expect(status()).toHaveTextContent(/send player 2 out/i)
     expect(button('Start the clock (40 seconds)')).toBeInTheDocument()
     expect(screen.getByText('Total 0 of 200')).toBeInTheDocument()
+    // The host's script to read first, with the clock's length (D33).
+    expect(
+      screen.getByRole('note', { name: 'Read this to the player' }),
+    ).toHaveTextContent(
+      /^I'm gonna ask you five questions\. You've got 40 seconds\./,
+    )
   })
 
   it('records each answer and moves on, coming back to a passed question', async () => {
@@ -121,9 +127,17 @@ describe('bonus round on the host console', () => {
       screen.queryByRole('button', { name: /start the clock/i }),
     ).toBeNull()
 
+    // Player 1's script is gone once their clock starts.
+    expect(screen.queryByRole('note')).toBeNull()
+
     await user.click(button("Hide player 1's answers"))
     expect(status()).toHaveTextContent(/bring player 2 back/i)
     expect(button('Start the clock (50 seconds)')).toBeInTheDocument()
+    expect(
+      screen.getByRole('note', { name: 'Read this to the player' }),
+    ).toHaveTextContent(
+      /^Your partner had a tough round: 38 points\. You need 162 to win\..*You've got 50 seconds\./,
+    )
   })
 
   it("asks player 2 to try again when they repeat player 1's answer", async () => {

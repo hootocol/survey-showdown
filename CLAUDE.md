@@ -11,7 +11,8 @@ decision change, and tick checklist items as they land.
 
 - **Original identity only.** Never use the TV show's name, logo, board look, theme
   music, sound recordings or catchphrases — in code, assets, sample data or docs.
-  Mechanics/rules are fine. (PLAN §9)
+  Mechanics/rules are fine. (PLAN §9) One exception, the user's own choice: the
+  host's bonus-turn script in `src/views/host/bonusIntro.ts` (D33). Don't reword it.
 - **Never commit an API key.** The Anthropic key is entered in Settings and stored in
   `localStorage` only. This repo is public. (PLAN §7.4)
 - AI model: `claude-haiku-5-5` via `@anthropic-ai/sdk`.

@@ -20,6 +20,7 @@ import {
   GameEventType,
 } from '../../engine/types'
 import { speechSupported } from '../../speech/useSpeech'
+import { bonusIntro } from './bonusIntro'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
 
@@ -31,6 +32,8 @@ interface HostBonusProps {
 }
 
 const NOT_ON_SURVEY = 'Not on the survey'
+/** The name of the host's script before each turn (D33). */
+const READ_ALOUD = 'Read this to the player'
 
 /** One sentence telling the host what to do now. */
 function describeBonus(
@@ -104,20 +107,35 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
       </p>
 
       {bonus.phase === BonusPhase.READY && (
-        <div className="actions">
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() =>
-              dispatch({
-                type: GameEventType.BONUS_START_CLOCK,
-                at: Date.now(),
-              })
-            }
+        <>
+          <blockquote
+            className="host-bonus__script"
+            role="note"
+            aria-label={READ_ALOUD}
           >
-            Start the clock ({seconds} seconds)
-          </button>
-        </div>
+            {bonusIntro({
+              player: bonus.player,
+              seconds,
+              target: state.config.bonusTarget,
+              // Before player 2's clock, only player 1 has points.
+              firstPlayerPoints: bonusTotal(bonus),
+            })}
+          </blockquote>
+          <div className="actions">
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() =>
+                dispatch({
+                  type: GameEventType.BONUS_START_CLOCK,
+                  at: Date.now(),
+                })
+              }
+            >
+              Start the clock ({seconds} seconds)
+            </button>
+          </div>
+        </>
       )}
 
       {bonus.phase === BonusPhase.ANSWERING && (

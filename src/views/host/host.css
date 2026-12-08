@@ -168,6 +168,17 @@
   font-size: 1.4rem;
 }
 
+/* The host's script before a bonus turn (D33): set for reading aloud. */
+.host-bonus__script {
+  max-width: 62ch;
+  margin: 1rem 0;
+  padding: 0.9rem 1.2rem;
+  border-left: 4px solid #ffd86b;
+  background: #ffd86b14;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
 .answers {
   list-style: none;
   margin: 0;
