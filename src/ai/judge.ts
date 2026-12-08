@@ -29,6 +29,7 @@ const SYSTEM = `You judge answers in Survey Showdown, a family party game. A pla
 - Count it when it means the same thing: a synonym, a word the survey would group with it ("puppy" for "Dog"), a brand name for the thing, or a likely mishearing of it.
 - Don't count it when it is only related, or changes the meaning.
 - If the player gave more than one listed answer, choose the first one they said.
+- You may also get the recognizer's other, less likely readings of the same words. If the transcript isn't a listed answer but one of those readings is, the player most likely said that answer: speech recognition often mishears short words.
 
 Reply with:
 - answerNumber: the listed answer's number, or 0 if none matches.
@@ -40,7 +41,7 @@ const BONUS_NOTE = `This is the quick-fire bonus round. The transcript may start
 /** Claude's call on what the player said: which answer (if any), and a summary. */
 export async function judgeAnswer(
   claude: Anthropic,
-  { question, said, bonus }: JudgeInput,
+  { question, said, alternatives, bonus }: JudgeInput,
 ): Promise<Heard> {
   const answers = question.answers
   // With the other wordings the survey accepts for each.
@@ -50,11 +51,14 @@ export async function judgeAnswer(
       return `${i + 1}. ${a.text}${also}`
     })
     .join('\n')
+  const others = alternatives.length
+    ? `\nOther things it may have been: ${alternatives.join('; ')}`
+    : ''
   const output = await ask(
     claude,
     bonus ? `${SYSTEM}\n\n${BONUS_NOTE}` : SYSTEM,
     MAX_TOKENS,
-    `Question: ${question.text}\n\nListed answers:\n${list}\n\nTranscript: ${said}`,
+    `Question: ${question.text}\n\nListed answers:\n${list}\n\nTranscript: ${said}${others}`,
     judgementSchema,
   ).catch((e: unknown) => {
     const message = aiErrorMessage(e)

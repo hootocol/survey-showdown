@@ -62,11 +62,16 @@ describe('the mic in the main rounds', () => {
     expect(button('Stop listening')).toBeInTheDocument()
     act(() => speech.last().say('a qui', false))
     expect(screen.getByText('Heard: “a qui”')).toBeInTheDocument()
-    act(() => speech.last().say('a quilt'))
+    act(() => speech.last().say('a quilt', true, ['a quote']))
     await act(async () => speech.last().end())
 
+    // With Chrome's other guesses at the words.
     expect(judge).toHaveBeenCalledWith(
-      expect.objectContaining({ said: 'a quilt', bonus: false }),
+      expect.objectContaining({
+        said: 'a quilt',
+        alternatives: ['a quote'],
+        bonus: false,
+      }),
     )
     expect(judge.mock.calls[0][0].question.id).toBe('q1')
     expect(

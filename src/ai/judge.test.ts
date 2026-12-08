@@ -15,9 +15,17 @@ const question: SurveyQuestion = {
     id: `a${i + 1}`,
   })),
 }
-const judge = (output: unknown, said = 'a grannie smith', bonus = false) => {
+const judge = (
+  output: unknown,
+  said = 'a grannie smith',
+  bonus = false,
+  alternatives: string[] = [],
+) => {
   const fake = fakeClaude(output)
-  return { fake, heard: judgeAnswer(fake.claude, { question, said, bonus }) }
+  return {
+    fake,
+    heard: judgeAnswer(fake.claude, { question, said, alternatives, bonus }),
+  }
 }
 
 describe('Claude judging an answer', () => {
@@ -39,6 +47,19 @@ describe('Claude judging an answer', () => {
     expect(fake.prompt()).toMatch(/^2. Banana$/m)
     expect(fake.prompt()).toContain('5. Pear')
     expect(fake.prompt()).toContain('a grannie smith')
+  })
+
+  it("gives Claude the recognizer's other guesses, when there are any", async () => {
+    const output = { answerNumber: 5, passed: false, summary: 'Pears' }
+    const withOthers = judge(output, 'bears', false, ['pears', 'pairs'])
+    await withOthers.heard
+    expect(withOthers.fake.prompt()).toContain('Transcript: bears')
+    expect(withOthers.fake.prompt()).toContain(
+      'Other things it may have been: pears; pairs',
+    )
+    const without = judge(output, 'pears')
+    await without.heard
+    expect(without.fake.prompt()).not.toContain('Other things')
   })
 
   it("uses the survey's words when the summary is blank", async () => {

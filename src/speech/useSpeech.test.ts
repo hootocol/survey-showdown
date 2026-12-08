@@ -29,7 +29,20 @@ describe('listening with the browser', () => {
     act(() => r.say('a pillow'))
     act(() => r.end())
     expect(result.current.listening).toBe(false)
-    expect(done).toHaveBeenCalledWith('a pillow')
+    expect(done).toHaveBeenCalledWith('a pillow', [])
+  })
+
+  it("hands over the recognizer's other guesses too", () => {
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done))
+    expect(speech.last().maxAlternatives).toBe(3)
+    // A short word is easy to mishear: "pens" comes second.
+    act(() => speech.last().say('pins', true, ['pens', 'Pins', ' pins ']))
+    act(() => speech.last().end())
+    expect(result.current.heard).toBe('pins')
+    expect(done).toHaveBeenCalledWith('pins', ['pens'])
   })
 
   it('uses what it has when the host stops it early', () => {
@@ -39,7 +52,7 @@ describe('listening with the browser', () => {
     act(() => result.current.listen(done))
     act(() => speech.last().say('teddy', false))
     act(() => result.current.stop())
-    expect(done).toHaveBeenCalledWith('teddy')
+    expect(done).toHaveBeenCalledWith('teddy', [])
   })
 
   it.each([

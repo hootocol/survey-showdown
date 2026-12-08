@@ -338,6 +338,8 @@ Storage:
    number or 0, whether the player passed (bonus round only), and a 1–4 word summary of
    what was said. Synonyms, things the survey would group together and likely
    mishearings count; things only related don't. — `src/ai/judge.ts`
+   Chrome's other guesses at the words go too (it's asked for 3): a short word is
+   easily misheard, and in play "pens" came back as "pins" with "pens" a lesser guess.
 2. No local word matching: without a key the mic isn't offered, and the host clicks.
 3. Claude's call is shown to the host as a suggestion with **Accept** / **Not it**, or
    applied by itself when **Accept Claude's call automatically** is on. An answer

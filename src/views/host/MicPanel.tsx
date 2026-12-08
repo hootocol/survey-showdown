@@ -114,7 +114,7 @@ export function MicPanel(props: MicPanelProps) {
     const at = moment
     setOutcome(null)
     setJudging(false)
-    speech.listen((said) => {
+    speech.listen((said, alternatives) => {
       if (ticket !== request.current) return
       if (latest.current.props.moment !== at) {
         setOutcome({ kind: 'note', text: MicMessage.MOVED_ON })
@@ -122,7 +122,7 @@ export function MicPanel(props: MicPanelProps) {
       }
       setJudging(true)
       const current = () => ticket === request.current
-      judge({ question, said, bonus }).then(
+      judge({ question, said, alternatives, bonus }).then(
         (heard) => {
           if (!current()) return
           setJudging(false)

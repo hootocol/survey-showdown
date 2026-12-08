@@ -32,6 +32,18 @@ export const SpeechMessage = {
   FAILED: 'The mic stopped. Try again.',
 } as const
 
+/**
+ * Guesses asked of the recognizer. A short word is easy to mishear ("pens" heard
+ * as "pins"); the other guesses often hold the right one, for Claude to weigh.
+ */
+const GUESSES = 3
+
+/** The words of every result, reading the `n`th guess of each (or the best). */
+const guessAt = (results: RecognitionEvent['results'], n: number): string =>
+  Array.from(results, (r) => (n < r.length ? r[n] : r[0]).transcript)
+    .join('')
+    .trim()
+
 /** Our own abort (a new listen, or leaving the page): not a failure. */
 const ABORTED = 'aborted'
 const ERRORS: Record<string, string> = {
@@ -44,7 +56,8 @@ const ERRORS: Record<string, string> = {
 
 /**
  * Listens for one thing said (until a pause), showing the words as they come.
- * `listen(onDone)` hands over the final words; nothing on an error or abort.
+ * `listen(onDone)` hands over the final words and the recognizer's other,
+ * different guesses at them; nothing on an error or abort.
  */
 export function useSpeech() {
   const [listening, setListening] = useState(false)
@@ -55,51 +68,61 @@ export function useSpeech() {
   // Leaving the page stops the mic, and hands over nothing.
   useEffect(() => () => current.current?.abort(), [])
 
-  const listen = useCallback((onDone: (said: string) => void) => {
-    const Recognizer = recognitionClass()
-    if (!Recognizer) return
-    current.current?.abort()
-    const recognition = new Recognizer()
-    recognition.lang = navigator.language || 'en-US'
-    recognition.continuous = false
-    recognition.interimResults = true
-    recognition.maxAlternatives = 1
-    let words = ''
-    let failed = false
-    recognition.onresult = (event) => {
-      words = Array.from(event.results, (r) => r[0].transcript)
-        .join('')
-        .trim()
-      setHeard(words)
-    }
-    recognition.onerror = (event) => {
-      failed = true
-      if (event.error !== ABORTED) {
-        setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
+  const listen = useCallback(
+    (onDone: (said: string, alternatives: string[]) => void) => {
+      const Recognizer = recognitionClass()
+      if (!Recognizer) return
+      current.current?.abort()
+      const recognition = new Recognizer()
+      recognition.lang = navigator.language || 'en-US'
+      recognition.continuous = false
+      recognition.interimResults = true
+      recognition.maxAlternatives = GUESSES
+      let words = ''
+      let alternatives: string[] = []
+      let failed = false
+      recognition.onresult = (event) => {
+        words = guessAt(event.results, 0)
+        const seen = new Set([words.toLowerCase()])
+        alternatives = []
+        for (let n = 1; n < GUESSES; n++) {
+          const guess = guessAt(event.results, n)
+          if (guess === '' || seen.has(guess.toLowerCase())) continue
+          seen.add(guess.toLowerCase())
+          alternatives.push(guess)
+        }
+        setHeard(words)
       }
-    }
-    recognition.onend = () => {
-      // An earlier recognizer ending late (Chrome ends an aborted one after a
-      // moment) mustn't touch the one listening now.
-      if (current.current !== recognition) return
-      current.current = null
-      setListening(false)
-      if (failed) return
-      // Stopped early by the host, the last words heard still count.
-      if (words) onDone(words)
-      else setError(SpeechMessage.NOTHING_HEARD)
-    }
-    setHeard('')
-    setError(null)
-    current.current = recognition
-    try {
-      recognition.start()
-      setListening(true)
-    } catch {
-      current.current = null
-      setError(SpeechMessage.FAILED)
-    }
-  }, [])
+      recognition.onerror = (event) => {
+        failed = true
+        if (event.error !== ABORTED) {
+          setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
+        }
+      }
+      recognition.onend = () => {
+        // An earlier recognizer ending late (Chrome ends an aborted one after a
+        // moment) mustn't touch the one listening now.
+        if (current.current !== recognition) return
+        current.current = null
+        setListening(false)
+        if (failed) return
+        // Stopped early by the host, the last words heard still count.
+        if (words) onDone(words, alternatives)
+        else setError(SpeechMessage.NOTHING_HEARD)
+      }
+      setHeard('')
+      setError(null)
+      current.current = recognition
+      try {
+        recognition.start()
+        setListening(true)
+      } catch {
+        current.current = null
+        setError(SpeechMessage.FAILED)
+      }
+    },
+    [],
+  )
 
   /** Stops listening now; what was heard so far is handed over. */
   const stop = useCallback(() => current.current?.stop(), [])

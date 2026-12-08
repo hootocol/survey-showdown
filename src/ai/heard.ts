@@ -29,6 +29,8 @@ export interface JudgeInput {
   question: SurveyQuestion
   /** The speech-to-text transcript. */
   said: string
+  /** The recognizer's other, less likely guesses at the same words. */
+  alternatives: string[]
   /** Bonus round: the host may be heard reading the question, and players can pass. */
   bonus: boolean
 }

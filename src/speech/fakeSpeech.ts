@@ -5,9 +5,11 @@ export interface FakeRecognition {
   lang: string
   continuous: boolean
   interimResults: boolean
+  maxAlternatives: number
   started: boolean
   /** Speech so far: interim (still changing) or final. */
-  say(text: string, isFinal?: boolean): void
+  /** `others`: the recognizer's less likely guesses at the same words. */
+  say(text: string, isFinal?: boolean, others?: string[]): void
   /** The recognizer stops on its own (after a pause). */
   end(): void
   fail(error: string): void
@@ -38,10 +40,12 @@ export function installFakeSpeech() {
       this.onerror?.({ error: 'aborted' })
       this.end()
     }
-    say(text: string, isFinal = true) {
-      const result = Object.assign([{ transcript: text, confidence: 0.9 }], {
-        isFinal,
-      })
+    say(text: string, isFinal = true, others: string[] = []) {
+      const guesses = [text, ...others].map((transcript) => ({
+        transcript,
+        confidence: 0.9,
+      }))
+      const result = Object.assign(guesses, { isFinal })
       this.onresult?.({ results: Object.assign([result], { length: 1 }) })
     }
     end() {
