@@ -23,6 +23,9 @@ function recognitionClass(): RecognitionClass | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+/** Whether this browser can listen at all. */
+export const speechSupported = () => recognitionClass() !== null
+
 export const SpeechMessage = {
   BLOCKED:
     "The browser isn't allowed to use the microphone. Allow it from the address bar, then try again.",
@@ -46,18 +49,21 @@ const guessAt = (results: RecognitionEvent['results'], n: number): string =>
 
 /** Our own abort (a new listen, or leaving the page): not a failure. */
 const ABORTED = 'aborted'
+/** Chrome's timeout when nobody speaks: silence, not a fault. */
+const NO_SPEECH = 'no-speech'
 const ERRORS: Record<string, string> = {
   'not-allowed': SpeechMessage.BLOCKED,
   'service-not-allowed': SpeechMessage.BLOCKED,
   'audio-capture': SpeechMessage.NO_MIC,
-  'no-speech': SpeechMessage.NOTHING_HEARD,
+  [NO_SPEECH]: SpeechMessage.NOTHING_HEARD,
   network: SpeechMessage.OFFLINE,
 }
 
 /**
  * Listens for one thing said (until a pause), showing the words as they come.
- * `listen(onDone)` hands over the final words and the recognizer's other,
- * different guesses at them; nothing on an error or abort.
+ * `listen(onDone, onSilence)` hands over the final words and the recognizer's
+ * other, different guesses at them; nothing on an error or abort. `onSilence`
+ * hears when nothing at all was said.
  */
 export function useSpeech() {
   const [listening, setListening] = useState(false)
@@ -69,7 +75,10 @@ export function useSpeech() {
   useEffect(() => () => current.current?.abort(), [])
 
   const listen = useCallback(
-    (onDone: (said: string, alternatives: string[]) => void) => {
+    (
+      onDone: (said: string, alternatives: string[]) => void,
+      onSilence?: () => void,
+    ) => {
       const Recognizer = recognitionClass()
       if (!Recognizer) return
       current.current?.abort()
@@ -81,6 +90,7 @@ export function useSpeech() {
       let words = ''
       let alternatives: string[] = []
       let failed = false
+      let silent = false
       recognition.onresult = (event) => {
         words = guessAt(event.results, 0)
         const seen = new Set([words.toLowerCase()])
@@ -95,6 +105,7 @@ export function useSpeech() {
       }
       recognition.onerror = (event) => {
         failed = true
+        silent = event.error === NO_SPEECH
         if (event.error !== ABORTED) {
           setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
         }
@@ -105,10 +116,17 @@ export function useSpeech() {
         if (current.current !== recognition) return
         current.current = null
         setListening(false)
-        if (failed) return
+        if (failed) {
+          if (silent) onSilence?.()
+          return
+        }
         // Stopped early by the host, the last words heard still count.
-        if (words) onDone(words, alternatives)
-        else setError(SpeechMessage.NOTHING_HEARD)
+        if (words) {
+          onDone(words, alternatives)
+        } else {
+          setError(SpeechMessage.NOTHING_HEARD)
+          onSilence?.()
+        }
       }
       setHeard('')
       setError(null)
@@ -118,6 +136,9 @@ export function useSpeech() {
         setListening(true)
       } catch {
         current.current = null
+        // The recognizer aborted above may not have ended yet, and never will
+        // for this hook: it isn't the current one any more.
+        setListening(false)
         setError(SpeechMessage.FAILED)
       }
     },
@@ -128,7 +149,7 @@ export function useSpeech() {
   const stop = useCallback(() => current.current?.stop(), [])
 
   return {
-    supported: recognitionClass() !== null,
+    supported: speechSupported(),
     listening,
     heard,
     error,

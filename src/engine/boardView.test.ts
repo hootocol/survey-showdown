@@ -100,6 +100,17 @@ describe('bonus round on the board', () => {
     expect(bonusView([...p1Answering, ...p1Answers]).clockEndsAt).toBeNull()
   })
 
+  it('shows the question being answered while the clock runs (D31)', () => {
+    expect(bonusView(p1Answering).question).toBe('Picnic question 1')
+    expect(
+      bonusView([...p1Answering, bonusAnswer('b1-sandwiches')]).question,
+    ).toBe('Picnic question 2')
+    expect(bonusView(p2Answering).question).toBe('Picnic question 1')
+    // Not before the clock starts, nor once the answering is over.
+    expect(bonusView(p1Answering.slice(0, -1)).question).toBeNull()
+    expect(bonusView([...p1Answering, endTurn]).question).toBeNull()
+  })
+
   it('shows answers as they are given, and points only once turned over', () => {
     const twoGiven = bonusView([
       ...p1Answering,

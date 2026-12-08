@@ -75,6 +75,8 @@ export interface BonusView {
   clockEndsAt: number | null
   /** Seconds this player gets on the clock. */
   seconds: number
+  /** The question being answered, shown to the player while the clock runs (D31). */
+  question: string | null
   /** Cells per player, per question: `columns[player][question]`. */
   columns: BonusCell[][]
   /** Player 1's answers are hidden while player 2 is out answering. */
@@ -101,6 +103,10 @@ function toBonusView(bonus: BonusState, config: GameConfig): BonusView {
     player: bonus.player,
     clockEndsAt: bonusClockEndsAt(bonus, config),
     seconds: config.bonusSeconds[bonus.player],
+    question:
+      bonus.phase === BonusPhase.ANSWERING
+        ? bonus.questions[bonus.current].text
+        : null,
     columns,
     firstPlayerCovered,
     total: bonusTotal(bonus),

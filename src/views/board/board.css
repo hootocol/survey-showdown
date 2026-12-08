@@ -753,6 +753,7 @@
   .family--stealing,
   .strike,
   .bonus-board__clock--urgent,
+  .bonus-board__question,
   .bonus-cell--revealed .bonus-cell__text,
   .bonus-cell__points:not(:empty) {
     animation: none;
@@ -801,6 +802,24 @@
   justify-self: end;
   font-size: 2.2cqw;
   color: #ffffffcc;
+}
+/* While the clock runs, the question sits between the header and the answers. */
+.bonus-board--asking {
+  grid-template-rows: auto auto 1fr auto;
+}
+.bonus-board__question {
+  margin: 0;
+  text-align: center;
+  font-size: 3.2cqw;
+  line-height: 1.15;
+  color: #fff;
+  overflow-wrap: anywhere;
+  animation: bonus-question-in 0.3s ease-out;
+}
+@keyframes bonus-question-in {
+  from {
+    opacity: 0;
+  }
 }
 /* Player 1 down the left, player 2 down the right. */
 .bonus-board__cells {

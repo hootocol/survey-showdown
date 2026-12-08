@@ -21,7 +21,7 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
 
   return (
     <section
-      className={`board bonus-board ${reached ? 'bonus-board--won' : ''}`}
+      className={`board bonus-board ${reached ? 'bonus-board--won' : ''} ${bonus.question ? 'bonus-board--asking' : ''}`}
     >
       <header className="board__header">
         <span className="board__multiplier">Player {bonus.player + 1}</span>
@@ -38,6 +38,13 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
         )}
         <span className="bonus-board__goal">Goal {bonus.target}</span>
       </header>
+      {/* The player reads it for themselves, and the mic listens (D31). */}
+      {bonus.question && (
+        // Keyed, so each new question arrives with its own fade-in.
+        <h2 key={bonus.question} className="bonus-board__question">
+          {bonus.question}
+        </h2>
+      )}
       <ol className="bonus-board__cells">
         {bonus.columns.flatMap((cells, player) =>
           cells.map((c, question) => (

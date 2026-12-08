@@ -1,22 +1,28 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AiError, AiMessage } from '../../ai/errors'
 import type { Heard, Judge } from '../../ai/heard'
 import { HeardKind } from '../../ai/heard'
+import { applyEvent, canApply } from '../../engine/engine'
 import {
-  bonusP1Answering,
-  bonusP2Answering,
+  bonusP2Ready,
+  gameWonByA,
   reveal,
   run,
+  startBonus,
+  startClock,
   startGame,
   startRound,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
-import { GameEventType } from '../../engine/types'
+import { DEFAULT_CONFIG, GameEventType } from '../../engine/types'
 import { installFakeSpeech } from '../../speech/fakeSpeech'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
+import { MicMessage } from './mic'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
@@ -241,80 +247,245 @@ describe('the mic in the main rounds', () => {
   })
 })
 
-describe('the mic in the bonus round', () => {
-  function answering(heard: Heard, events = bonusP1Answering()) {
+describe('the mic in the bonus round (D31)', () => {
+  /**
+   * The host console with a real game behind it, the clock started `ago` ms
+   * before now; every event the console sends is logged.
+   */
+  function live(
+    judge: Judge,
+    { player2 = false, ago = 0 }: { player2?: boolean; ago?: number } = {},
+  ) {
     const speech = installFakeSpeech()
-    const judge = judging(heard)
-    const dispatch = vi.fn((_event: GameEvent) => true)
-    render(<HostBonus state={run(events)} dispatch={dispatch} judge={judge} />)
-    return { speech, judge, dispatch, user: userEvent.setup() }
+    const sent: GameEvent[] = []
+    const clock = startClock(Date.now() - ago)
+    const start = player2
+      ? [...bonusP2Ready(), clock]
+      : [...gameWonByA(), startBonus(), clock]
+    function LiveBonus() {
+      const game = useRef(run(start))
+      const [state, setState] = useState(game.current)
+      const dispatch = (event: GameEvent) => {
+        sent.push(event)
+        if (!canApply(game.current, event)) return false
+        game.current = applyEvent(game.current, event)
+        setState(game.current)
+        return true
+      }
+      return <HostBonus state={state} dispatch={dispatch} judge={judge} />
+    }
+    render(<LiveBonus />)
+    /** Waits until the mic is on, `n` listens in. */
+    const listening = (n: number) =>
+      waitFor(() => {
+        expect(speech.instances).toHaveLength(n)
+        expect(speech.last().started).toBe(true)
+      })
+    /** The player says `words`, then pauses. */
+    const says = async (words: string) => {
+      act(() => speech.last().say(words))
+      await act(async () => speech.last().end())
+    }
+    return { speech, sent, listening, says, user: userEvent.setup() }
+  }
+  const question = (n: number) =>
+    screen.findByRole('heading', {
+      name: new RegExp(`question ${n} of 5`, 'i'),
+    })
+  const heard = (...calls: Heard[]) => {
+    const judge = vi.fn<Judge>()
+    calls.forEach((h) => judge.mockResolvedValueOnce(h))
+    return judge
   }
 
-  it("records Claude's summary of what was said, for the board", async () => {
-    const { speech, judge, dispatch, user } = answering({
-      kind: HeardKind.ANSWER,
-      answerId: 'b1-drinks',
-      summary: 'Lemonade',
-    })
-    await hear(user, speech, 'name something people bring to a picnic lemonade')
-    expect(judge).toHaveBeenCalledWith(expect.objectContaining({ bonus: true }))
-    await screen.findByText("Claude's call: “Lemonade”, counted as Drinks.")
-    await user.click(button('Accept'))
-    expect(dispatch).toHaveBeenCalledWith({
+  it('listens by itself, records what Claude heard, and moves to the next question', async () => {
+    const judge = heard(
+      { kind: HeardKind.ANSWER, answerId: 'b1-drinks', summary: 'Lemonade' },
+      { kind: HeardKind.NONE, summary: 'Frisbee' },
+    )
+    const { sent, listening, says } = live(judge)
+    await listening(1)
+    expect(
+      screen.getByText(/player 1 is answering question 1/i),
+    ).toBeInTheDocument()
+    // Nothing to accept: every call is recorded as it comes.
+    expect(screen.queryByRole('checkbox', { name: AUTO })).toBeNull()
+    // Nor anything to stop: the mic runs the turn.
+    expect(screen.queryByRole('button', { name: /listen/i })).toBeNull()
+
+    await says('lemonade')
+    expect(judge).toHaveBeenCalledWith(
+      expect.objectContaining({ said: 'lemonade', bonus: true }),
+    )
+    expect(judge.mock.calls[0][0].question.id).toBe('b1')
+    await question(2)
+    expect(sent).toContainEqual({
       type: GameEventType.BONUS_ANSWER,
       answerId: 'b1-drinks',
       text: 'Lemonade',
     })
-  })
+    expect(
+      screen.getByText('Accepted: “Lemonade”, counted as Drinks.'),
+    ).toBeInTheDocument()
 
-  it('records an answer not on the survey, in their words', async () => {
-    const { speech, dispatch, user } = answering({
-      kind: HeardKind.NONE,
-      summary: 'Frisbee',
-    })
-    await hear(user, speech, 'a frisbee')
-    await screen.findByText("Claude's call: “Frisbee”, not on the survey.")
-    await user.click(button('Accept'))
-    expect(dispatch).toHaveBeenCalledWith({
+    // And straight on to question 2; an answer not on the survey, in their words.
+    await listening(2)
+    await says('a frisbee')
+    expect(judge.mock.calls[1][0].question.id).toBe('b2')
+    await question(3)
+    expect(sent).toContainEqual({
       type: GameEventType.BONUS_ANSWER,
       answerId: null,
       text: 'Frisbee',
     })
+    await listening(3)
   })
 
-  it('records the call by itself when the host turns that on', async () => {
-    const { speech, dispatch, user } = answering({
+  it('hears a pass, and moves on', async () => {
+    const { sent, listening, says } = live(heard({ kind: HeardKind.PASS }))
+    await listening(1)
+    await says('pass')
+    await question(2)
+    expect(sent).toContainEqual({ type: GameEventType.BONUS_PASS })
+    await listening(2)
+  })
+
+  it("asks player 2 to try again on player 1's answer, and listens again", async () => {
+    // Player 1 said sandwiches to question 1.
+    const { listening, says } = live(
+      heard({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-sandwiches',
+        summary: 'Subs',
+      }),
+      { player2: true },
+    )
+    await listening(1)
+    await says('subs')
+    expect(
+      await screen.findByText('Same as player 1: ask them to try again.'),
+    ).toBeInTheDocument()
+    await listening(2)
+    expect(
+      screen.getByRole('heading', { name: /question 1 of 5/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('listens again after silence, or when Claude caught no answer', async () => {
+    const judge = heard({ kind: HeardKind.NOTHING })
+    const { speech, listening, says } = live(judge)
+    await listening(1)
+    await act(async () => speech.last().end())
+    await listening(2)
+    await says('um')
+    await listening(3)
+    expect(screen.queryByText(MicMessage.NOTHING)).toBeNull()
+  })
+
+  it('starts afresh on the new question when the host clicks an answer', async () => {
+    const judge = heard({
+      kind: HeardKind.ANSWER,
+      answerId: 'b2-chips',
+      summary: 'Chips',
+    })
+    const { speech, user, listening, says } = live(judge)
+    await listening(1)
+    const first = speech.last()
+    act(() => first.say('sandw', false))
+    await user.click(button('Not on the survey'))
+    await question(2)
+    await listening(2)
+    expect(first.started).toBe(false)
+    await says('chips')
+    expect(judge).toHaveBeenCalledOnce()
+    expect(judge.mock.calls[0][0].question.id).toBe('b2')
+  })
+
+  it('stops listening when Claude fails, until the game moves on', async () => {
+    const judge = vi
+      .fn<Judge>()
+      .mockRejectedValueOnce(new AiError(AiMessage.BAD_KEY))
+      .mockResolvedValue({ kind: HeardKind.PASS })
+    const { speech, user, listening, says } = live(judge)
+    await listening(1)
+    await says('blanket')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AiMessage.BAD_KEY,
+    )
+    // Give a wrongly restarted mic the chance to show itself.
+    await act(() => new Promise((r) => setTimeout(r, 150)))
+    expect(speech.instances).toHaveLength(1)
+    await user.click(button(/^Blanket/))
+    await question(2)
+    await listening(2)
+  })
+
+  it('lets the host start the mic again after it stops on an error', async () => {
+    const { speech, user, listening } = live(heard())
+    await listening(1)
+    act(() => speech.last().fail('network'))
+    await user.click(await screen.findByRole('button', { name: 'Listen' }))
+    await listening(2)
+  })
+
+  it('gives up on a mic that keeps stopping the moment it starts', async () => {
+    const { speech, listening } = live(heard())
+    for (let n = 1; n <= 3; n++) {
+      await listening(n)
+      await act(async () => speech.last().end())
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      MicMessage.FAILED,
+    )
+    await act(() => new Promise((r) => setTimeout(r, 150)))
+    expect(speech.instances).toHaveLength(3)
+  })
+
+  it("when time's up, records the words said before the buzzer, then ends the turn", async () => {
+    const judge = heard({
       kind: HeardKind.ANSWER,
       answerId: 'b1-chips',
-      summary: 'Crisps',
+      summary: 'Chips',
     })
-    await user.click(screen.getByRole('checkbox', { name: AUTO }))
-    await hear(user, speech, 'crisps')
-    await screen.findByText('Accepted: “Crisps”, counted as Chips.')
-    expect(dispatch).toHaveBeenCalledWith({
-      type: GameEventType.BONUS_ANSWER,
-      answerId: 'b1-chips',
-      text: 'Crisps',
-    })
+    // 0.3 s left on player 1's clock.
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 - 300
+    const { speech, sent, listening } = live(judge, { ago })
+    await listening(1)
+    // Still talking at the buzzer: what was said so far counts.
+    act(() => speech.last().say('chips', false))
+    await waitFor(() =>
+      expect(sent.at(-1)).toEqual({ type: GameEventType.BONUS_END_TURN }),
+    )
+    expect(sent).toEqual([
+      {
+        type: GameEventType.BONUS_ANSWER,
+        answerId: 'b1-chips',
+        text: 'Chips',
+      },
+      { type: GameEventType.BONUS_END_TURN },
+    ])
   })
 
-  it("says when player 2 repeats player 1's answer", async () => {
-    // Player 1 said sandwiches to question 1.
-    const { speech, user } = answering(
-      { kind: HeardKind.ANSWER, answerId: 'b1-sandwiches', summary: 'Subs' },
-      bonusP2Answering(),
-    )
-    await hear(user, speech, 'subs')
-    await screen.findByText(
-      "Claude's call: “Subs”, counted as Sandwiches: the same as player 1, so they try again.",
-    )
+  it("doesn't end a turn whose clock ran out before it was shown (an undo)", async () => {
+    // Undoing the turn's end brings back a turn with no time left.
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 + 5_000
+    const { speech, sent } = live(heard(), { ago })
+    expect(
+      await screen.findByText(/time's up/i, { selector: '[role=status]' }),
+    ).toBeInTheDocument()
+    await act(() => new Promise((r) => setTimeout(r, 150)))
+    expect(sent).toEqual([])
+    expect(speech.instances).toHaveLength(0)
   })
 
-  it('hears a pass', async () => {
-    const { speech, dispatch, user } = answering({ kind: HeardKind.PASS })
-    await hear(user, speech, 'pass')
-    await screen.findByText("Claude's call: a pass.")
-    await user.click(button('Accept'))
-    expect(dispatch).toHaveBeenCalledWith({ type: GameEventType.BONUS_PASS })
+  it("ends the turn when time's up and nothing is being said", async () => {
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 - 300
+    const { speech, sent, listening } = live(heard(), { ago })
+    await listening(1)
+    await waitFor(() =>
+      expect(sent).toEqual([{ type: GameEventType.BONUS_END_TURN }]),
+    )
+    // Silence at the buzzer doesn't start the mic again.
+    expect(speech.instances).toHaveLength(1)
   })
 })

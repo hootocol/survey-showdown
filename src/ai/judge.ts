@@ -36,7 +36,7 @@ Reply with:
 - passed: true only if the player passed or skipped instead of answering.
 - summary: what the player answered, in 1 to 4 words as it would be written on the game board, with obvious mishearings fixed. Empty if no answer was given.`
 
-const BONUS_NOTE = `This is the quick-fire bonus round. The transcript may start with the host reading the question aloud: that is not the player's answer, so ignore it.`
+const BONUS_NOTE = `This is the quick-fire bonus round. The transcript may start with the question read aloud, by the host or the player: that is not the player's answer, so ignore it.`
 
 /** Claude's call on what the player said: which answer (if any), and a summary. */
 export async function judgeAnswer(

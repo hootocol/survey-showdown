@@ -19,6 +19,7 @@ import {
   BonusPhase,
   GameEventType,
 } from '../../engine/types'
+import { speechSupported } from '../../speech/useSpeech'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
 
@@ -36,16 +37,26 @@ function describeBonus(
   state: GameState,
   bonus: BonusState,
   secondsLeft: number | null,
+  /** The mic runs the turn by itself (D31). */
+  handsFree: boolean,
 ): string {
   const player = bonus.player + 1
   const total = bonusTotal(bonus)
   const { bonusTarget } = state.config
+  const start = handsFree
+    ? 'Start the clock: each question shows on the board, and the mic records each answer.'
+    : 'Start the clock as you read the first question.'
   switch (bonus.phase) {
     case BonusPhase.READY:
       return bonus.player === 0
-        ? `${state.config.teamNames[bonus.team]}: pick two players and send player 2 out of earshot. Start player 1's clock as you read the first question.`
-        : "Bring player 2 back: player 1's answers are hidden on the board. Start the clock as you read the first question."
+        ? `${state.config.teamNames[bonus.team]}: pick two players and send player 2 out of earshot. ${start}`
+        : `Bring player 2 back: player 1's answers are hidden on the board. ${start}`
     case BonusPhase.ANSWERING:
+      if (handsFree) {
+        return secondsLeft === 0
+          ? "Time's up! The turn ends once the last answer is in, or click End turn."
+          : `Player ${player} is answering question ${bonus.current + 1}. Click an answer yourself if the mic misses one.`
+      }
       return secondsLeft === 0
         ? "Time's up! Record an answer given before the buzzer, then end the turn."
         : `Read question ${bonus.current + 1} and click what player ${player} says.`
@@ -66,6 +77,8 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
   const seconds = state.config.bonusSeconds[bonus.player]
   const secondsLeft = useCountdown(bonusClockEndsAt(bonus, state.config))
   const next = nextReveal(bonus)
+  // With Claude and a browser that listens, the mic runs each turn (D31).
+  const handsFree = judge !== null && speechSupported()
 
   return (
     <section className="host-game host-bonus">
@@ -87,7 +100,7 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
       </div>
 
       <p className="host__status" role="status">
-        {describeBonus(state, bonus, secondsLeft)}
+        {describeBonus(state, bonus, secondsLeft, handsFree)}
       </p>
 
       {bonus.phase === BonusPhase.READY && (
@@ -113,6 +126,8 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
           bonus={bonus}
           dispatch={dispatch}
           judge={judge}
+          secondsLeft={secondsLeft}
+          handsFree={handsFree}
         />
       )}
 
@@ -186,11 +201,16 @@ function AnswerControls({
   bonus,
   dispatch,
   judge,
+  secondsLeft,
+  handsFree,
 }: {
   state: GameState
   bonus: BonusState
   dispatch: HostBonusProps['dispatch']
   judge: Judge | null
+  /** Null until the clock is first read. */
+  secondsLeft: number | null
+  handsFree: boolean
 }) {
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
@@ -210,6 +230,16 @@ function AnswerControls({
         moment={state}
         suggest={(heard) => suggestBonus(heard, firstPlayersAnswer)}
         dispatch={dispatch}
+        hands={
+          handsFree
+            ? {
+                running: secondsLeft !== null && secondsLeft > 0,
+                timeUp: secondsLeft === 0,
+                onTimeUp: () =>
+                  dispatch({ type: GameEventType.BONUS_END_TURN }),
+              }
+            : undefined
+        }
       />
       {bonus.tryAgain && (
         <p className="host__error" role="alert">

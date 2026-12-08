@@ -99,7 +99,10 @@ describe('Claude judging an answer', () => {
     const system = (
       fake.create.mock.calls[0] as unknown as [{ system: string }]
     )[0].system
-    expect(system).toContain('host reading the question')
+    // The player reads it off the board, and may read it out (D31).
+    expect(system).toContain(
+      'the question read aloud, by the host or the player',
+    )
   })
 
   it('fails in words for the host', async () => {

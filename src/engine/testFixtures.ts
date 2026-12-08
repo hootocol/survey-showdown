@@ -68,7 +68,10 @@ export const startBonus = (
 ): GameEvent => ({ type: GameEventType.START_BONUS, questions })
 /** Five bonus questions b1–b5, each with makeQuestion's picnic answers. */
 export const bonusQuestions = (): SurveyQuestion[] =>
-  [1, 2, 3, 4, 5].map((n) => makeQuestion(`b${n}`))
+  [1, 2, 3, 4, 5].map((n) => ({
+    ...makeQuestion(`b${n}`),
+    text: `Picnic question ${n}`,
+  }))
 export const startClock = (at = 1_000_000): GameEvent => ({
   type: GameEventType.BONUS_START_CLOCK,
   at,

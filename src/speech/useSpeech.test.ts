@@ -80,6 +80,48 @@ describe('listening with the browser', () => {
     expect(result.current.error).toBe(SpeechMessage.NOTHING_HEARD)
   })
 
+  it('says so to the caller when nothing was said, so it can listen again', () => {
+    const speech = installFakeSpeech()
+    const silence = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn(), silence))
+    act(() => speech.last().end())
+    expect(silence).toHaveBeenCalledOnce()
+    // Chrome's own "no speech" timeout is silence too.
+    act(() => result.current.listen(vi.fn(), silence))
+    act(() => speech.last().fail('no-speech'))
+    expect(silence).toHaveBeenCalledTimes(2)
+  })
+
+  it("doesn't call a failure or an abort silence", () => {
+    const speech = installFakeSpeech()
+    const silence = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn(), silence))
+    act(() => speech.last().fail('network'))
+    act(() => result.current.listen(vi.fn(), silence))
+    // A new listen aborts the one before.
+    act(() => result.current.listen(vi.fn(), silence))
+    act(() => speech.last().say('pillow'))
+    act(() => speech.last().end())
+    expect(silence).not.toHaveBeenCalled()
+  })
+
+  it("isn't left listening when the mic won't start", () => {
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn()))
+    const proto = Object.getPrototypeOf(speech.last())
+    // Chrome ends an aborted recognizer later, and may refuse a new one meanwhile.
+    proto.abort = () => {}
+    proto.start = () => {
+      throw new Error('busy')
+    }
+    act(() => result.current.listen(vi.fn()))
+    expect(result.current.listening).toBe(false)
+    expect(result.current.error).toBe(SpeechMessage.FAILED)
+  })
+
   it('stops listening when the page goes away', () => {
     const speech = installFakeSpeech()
     const done = vi.fn()

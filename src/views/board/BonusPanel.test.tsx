@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
 import {
@@ -38,6 +38,16 @@ describe('bonus round board', () => {
     expect(screen.getByText(/goal 200/i)).toBeInTheDocument()
     // The main round's board is gone.
     expect(screen.queryByLabelText('Round bank')).toBeNull()
+  })
+
+  it('shows the player the question to answer', () => {
+    showBoard(bonusP1Answering(), 17)
+    expect(
+      screen.getByRole('heading', { name: 'Picnic question 1' }),
+    ).toBeInTheDocument()
+    cleanup()
+    showBoard([...bonusP1Answering(), endTurn])
+    expect(screen.queryByRole('heading')).toBeNull()
   })
 
   it('shows the words as given, then the points as the host reveals them', () => {
