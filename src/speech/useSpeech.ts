@@ -56,8 +56,13 @@ const guessAt = (results: RecognitionEvent['results'], n: number): string =>
     .replace(LONE_STAR, STAR)
     .trim()
 
-/** Our own abort (a new listen, or leaving the page): not a failure. */
+/**
+ * Chrome stopping the mic by itself: not a failure, but an end like a pause.
+ * Seen in play, we think, as a mic gone quiet partway through a turn. (Our own
+ * aborts are never heard: see `drop`.)
+ */
 const ABORTED = 'aborted'
+const ABORTED_NOTE = 'Speech: Chrome stopped the mic by itself.'
 /** Chrome's timeout when nobody speaks: silence, not a fault. */
 const NO_SPEECH = 'no-speech'
 const ERRORS: Record<string, string> = {
@@ -71,8 +76,8 @@ const ERRORS: Record<string, string> = {
 /**
  * Listens for one thing said (until a pause), showing the words as they come.
  * `listen(onDone, onSilence)` hands over the final words and the recognizer's
- * other, different guesses at them; nothing on an error or abort. `onSilence`
- * hears when nothing at all was said.
+ * other, different guesses at them; nothing on an error. `onSilence` hears when
+ * nothing at all was said. A dropped recognizer is never heard from again.
  */
 export function useSpeech() {
   const [listening, setListening] = useState(false)
@@ -80,8 +85,15 @@ export function useSpeech() {
   const [error, setError] = useState<string | null>(null)
   const current = useRef<Recognition | null>(null)
 
+  /** Stops the mic, unheard: its ending no longer touches this hook. */
+  const drop = useCallback(() => {
+    const recognition = current.current
+    current.current = null
+    recognition?.abort()
+  }, [])
+
   // Leaving the page stops the mic, and hands over nothing.
-  useEffect(() => () => current.current?.abort(), [])
+  useEffect(() => drop, [drop])
 
   const listen = useCallback(
     (
@@ -90,7 +102,7 @@ export function useSpeech() {
     ) => {
       const Recognizer = recognitionClass()
       if (!Recognizer) return
-      current.current?.abort()
+      drop()
       const recognition = new Recognizer()
       recognition.lang = navigator.language || 'en-US'
       recognition.continuous = false
@@ -101,6 +113,7 @@ export function useSpeech() {
       let failed = false
       let silent = false
       recognition.onresult = (event) => {
+        if (current.current !== recognition) return
         words = guessAt(event.results, 0)
         const seen = new Set([words.toLowerCase()])
         alternatives = []
@@ -113,15 +126,19 @@ export function useSpeech() {
         setHeard(words)
       }
       recognition.onerror = (event) => {
+        if (current.current !== recognition) return
+        if (event.error === ABORTED) {
+          // A trace, to confirm the cause if the mic goes quiet again.
+          console.warn(ABORTED_NOTE)
+          return
+        }
         failed = true
         silent = event.error === NO_SPEECH
-        if (event.error !== ABORTED) {
-          setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
-        }
+        setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
       }
       recognition.onend = () => {
-        // An earlier recognizer ending late (Chrome ends an aborted one after a
-        // moment) mustn't touch the one listening now.
+        // A dropped recognizer ending, at once or (in Chrome) a moment later,
+        // mustn't touch the one listening now.
         if (current.current !== recognition) return
         current.current = null
         setListening(false)
@@ -129,7 +146,7 @@ export function useSpeech() {
           if (silent) onSilence?.()
           return
         }
-        // Stopped early by the host, the last words heard still count.
+        // Stopped early (by the host, or by Chrome), the last words heard count.
         if (words) {
           onDone(words, alternatives)
         } else {
@@ -151,7 +168,7 @@ export function useSpeech() {
         setError(SpeechMessage.FAILED)
       }
     },
-    [],
+    [drop],
   )
 
   /** Stops listening now; what was heard so far is handed over. */

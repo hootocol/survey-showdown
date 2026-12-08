@@ -114,7 +114,42 @@ describe('listening with the browser', () => {
     expect(silence).toHaveBeenCalledTimes(2)
   })
 
-  it("doesn't call a failure or an abort silence", () => {
+  it('takes Chrome stopping the mic by itself as a pause, and notes it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const speech = installFakeSpeech()
+    const done = vi.fn()
+    const silence = vi.fn()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(done, silence))
+    act(() => speech.last().fail('aborted'))
+    expect(silence).toHaveBeenCalledOnce()
+    expect(result.current.error).toBe(SpeechMessage.NOTHING_HEARD)
+    expect(result.current.listening).toBe(false)
+    expect(warn).toHaveBeenCalledOnce()
+    // Words already heard still count.
+    act(() => result.current.listen(done, silence))
+    act(() => speech.last().say('a sled', false))
+    act(() => speech.last().fail('aborted'))
+    expect(done).toHaveBeenCalledWith('a sled', [])
+    expect(silence).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('is never heard from a dropped recognizer again', () => {
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn()))
+    const dropped = speech.last()
+    act(() => result.current.listen(vi.fn()))
+    // Chrome may still deliver its words, or an error, a moment later.
+    act(() => dropped.say('old words', false))
+    act(() => dropped.fail('network'))
+    expect(result.current.heard).toBe('')
+    expect(result.current.error).toBeNull()
+    expect(result.current.listening).toBe(true)
+  })
+
+  it("doesn't call a failure, or its own abort, silence", () => {
     const speech = installFakeSpeech()
     const silence = vi.fn()
     const { result } = renderHook(() => useSpeech())

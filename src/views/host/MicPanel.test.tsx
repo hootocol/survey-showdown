@@ -25,7 +25,10 @@ import { HostGame } from './HostGame'
 import { MicMessage } from './mic'
 
 beforeEach(() => localStorage.clear())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const AUTO = "Accept Claude's call automatically"
 const judging = (heard: Heard) => vi.fn<Judge>(async () => heard)
@@ -234,6 +237,8 @@ describe('the mic in the main rounds', () => {
     expect(speech.instances).toHaveLength(0)
     await user.keyboard(' ')
     expect(speech.last().started).toBe(true)
+    // Stop listening says the mic is on: no line for it here.
+    expect(screen.queryByText(MicMessage.LISTENING)).toBeNull()
     act(() => speech.last().say('a toothbrush', false))
     await user.keyboard(' ')
     expect(judge).toHaveBeenCalledWith(
@@ -354,11 +359,16 @@ describe('the mic in the bonus round (D31)', () => {
     // Nothing to accept: every call is recorded as it comes.
     expect(screen.queryByRole('checkbox', { name: AUTO })).toBeNull()
     // Nor anything to stop: the mic runs the turn, and space is left alone.
-    expect(screen.queryByRole('button', { name: /listen/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /stop listening/i })).toBeNull()
+    expect(button('Restart mic')).toBeInTheDocument()
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))
     })
     expect(speech.instances).toHaveLength(1)
+    // The host can see the mic is on, until words come.
+    expect(screen.getByText(MicMessage.LISTENING)).toBeInTheDocument()
+    act(() => speech.last().say('lemon', false))
+    expect(screen.queryByText(MicMessage.LISTENING)).toBeNull()
 
     await says('lemonade')
     expect(judge).toHaveBeenCalledWith(
@@ -467,10 +477,57 @@ describe('the mic in the bonus round (D31)', () => {
     await listening(2)
   })
 
+  it('listens again when Chrome stops the mic by itself', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { speech, listening } = live(heard())
+    await listening(1)
+    // Seen in play: the mic went quiet, with nothing on screen to say so.
+    await act(async () => speech.last().fail('aborted'))
+    await listening(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  const micButton = () =>
+    screen.queryByRole('button', { name: /^(restart mic|listen)$/i })
+
+  it("hides the mic button while Claude judges, so an answer isn't dropped", async () => {
+    const judge = vi.fn<Judge>(() => new Promise(() => {}))
+    const { listening, says } = live(judge)
+    await listening(1)
+    expect(micButton()).not.toBeNull()
+    await says('chips')
+    expect(screen.getByText(MicMessage.JUDGING)).toBeInTheDocument()
+    expect(micButton()).toBeNull()
+  })
+
+  it('hides the mic button at the buzzer, while the turn ends itself', async () => {
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 - 300
+    const { speech, listening } = live(heard(), { ago })
+    await listening(1)
+    // Chrome ends a stopped mic a moment later, not at once.
+    Object.getPrototypeOf(speech.last()).stop = () => {}
+    expect(
+      await screen.findByText(/time's up/i, { selector: '[role=status]' }),
+    ).toBeInTheDocument()
+    expect(speech.last().started).toBe(true)
+    expect(micButton()).toBeNull()
+  })
+
+  it('lets the host restart the mic while it runs', async () => {
+    const { speech, user, listening } = live(heard())
+    await listening(1)
+    const first = speech.last()
+    await user.click(button('Restart mic'))
+    await listening(2)
+    expect(first.started).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('lets the host start the mic again after it stops on an error', async () => {
     const { speech, user, listening } = live(heard())
     await listening(1)
     act(() => speech.last().fail('network'))
+    expect(screen.queryByText(MicMessage.LISTENING)).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Listen' }))
     await listening(2)
   })
@@ -516,13 +573,31 @@ describe('the mic in the bonus round (D31)', () => {
   it("doesn't end a turn whose clock ran out before it was shown (an undo)", async () => {
     // Undoing the turn's end brings back a turn with no time left.
     const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 + 5_000
-    const { speech, sent } = live(heard(), { ago })
+    const judge = heard({
+      kind: HeardKind.ANSWER,
+      answerId: 'b1-chips',
+      summary: 'Chips',
+    })
+    const { speech, sent, user, listening, says } = live(judge, { ago })
     expect(
       await screen.findByText(/time's up/i, { selector: '[role=status]' }),
     ).toBeInTheDocument()
     await act(() => new Promise((r) => setTimeout(r, 150)))
     expect(sent).toEqual([])
     expect(speech.instances).toHaveLength(0)
+
+    // The host can still listen for an answer given before the buzzer.
+    await user.click(button('Listen'))
+    await listening(1)
+    await says('chips')
+    await question(2)
+    expect(sent).toEqual([
+      { type: GameEventType.BONUS_ANSWER, answerId: 'b1-chips', text: 'Chips' },
+    ])
+    // With no time left, the next one waits for the host too.
+    await act(() => new Promise((r) => setTimeout(r, 150)))
+    expect(speech.instances).toHaveLength(1)
+    expect(button('Listen')).toBeInTheDocument()
   })
 
   it("ends the turn when time's up and nothing is being said", async () => {

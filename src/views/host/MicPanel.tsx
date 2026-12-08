@@ -39,6 +39,8 @@ interface MicPanelProps {
   hands?: HandsFree
 }
 
+const MicButton = { LISTEN: 'Listen', RESTART: 'Restart mic' } as const
+
 /** The key that presses Listen (or Stop listening) for the host. */
 const LISTEN_KEY = ' '
 const LISTEN_KEY_NAME = 'Space'
@@ -101,17 +103,18 @@ export function MicPanel(props: MicPanelProps) {
   const [again, setAgain] = useState(0)
   // Back-to-back silences that came too soon to be anyone thinking.
   const quickEnds = useRef(0)
-  // Whether this panel saw the clock running: only then does it end the turn.
-  const armed = useRef(false)
   const running = hands?.running ?? false
   const timeUp = hands?.timeUp ?? false
+  // Whether this panel saw the clock running: only then does it end the turn.
+  // (Set as it renders, the way React adjusts state to new props.)
+  const [armed, setArmed] = useState(false)
+  if (running && !armed) setArmed(true)
 
   // Hands-free: listen while the clock runs, afresh for each new moment (the
   // next question, or a try-again), and again after silence. An error stops it
   // until the game moves on, so a failing mic or key doesn't spin.
   useEffect(() => {
     if (!running) return
-    armed.current = true
     latest.current.listen()
   }, [running, moment, again])
   // At the buzzer, the words being said are handed over to be judged…
@@ -121,16 +124,19 @@ export function MicPanel(props: MicPanelProps) {
   // …and once nothing is being heard or judged, the turn is over.
   const idle = !speech.listening && !judging
   useEffect(() => {
-    if (timeUp && idle && armed.current) latest.current.props.hands?.onTimeUp()
-  }, [timeUp, idle])
+    if (timeUp && idle && armed) latest.current.props.hands?.onTimeUp()
+  }, [timeUp, idle, armed])
 
-  // Hands-free, the host's buttons appear only once an error has stopped the
-  // mic (silence just means listening again).
+  // Hands-free, Listen (with the space bar) appears only once an error has
+  // stopped the mic (silence just means listening again); until then, the mic
+  // button. It's hidden while an answer is judged (a new listen would drop it),
+  // and at the buzzer of a turn the clock ran (the turn is ending itself).
   const stopped =
     idle &&
     (outcome?.kind === 'error' ||
       (speech.error !== null && speech.error !== SpeechMessage.NOTHING_HEARD))
   const showButtons = !hands || stopped
+  const canRestart = !judging && (running || !armed)
   // Space presses whichever of Listen / Stop listening is showing. It also
   // keeps space from pressing again the button last clicked (a second strike).
   const keyWorks = judge !== null && speech.supported && showButtons
@@ -247,7 +253,7 @@ export function MicPanel(props: MicPanelProps) {
     }, onSilence)
   }
 
-  /** The host's own Listen: hands-free, it starts the mic running again. */
+  /** The host's own Listen: hands-free, it starts the mic afresh. */
   function listenNow() {
     quickEnds.current = 0
     listen()
@@ -297,7 +303,15 @@ export function MicPanel(props: MicPanelProps) {
             onClick={listenNow}
             aria-keyshortcuts={LISTEN_KEY_NAME}
           >
-            Listen <ListenKey />
+            {MicButton.LISTEN} <ListenKey />
+          </button>
+        )}
+        {/* Hands-free: for a mic that seems stuck, or is off (a turn brought
+            back by an undo, with no time left). No space bar: a stray tap
+            mustn't cut off an answer. */}
+        {!showButtons && canRestart && (
+          <button type="button" className="button" onClick={listenNow}>
+            {speech.listening ? MicButton.RESTART : MicButton.LISTEN}
           </button>
         )}
         {/* Hands-free, every call is recorded as it comes. */}
@@ -315,6 +329,10 @@ export function MicPanel(props: MicPanelProps) {
         )}
       </div>
       <div className="mic__result" role="status">
+        {/* Hands-free there's no Stop listening to show it: the mic is on. */}
+        {hands && speech.listening && !speech.heard && (
+          <p>{MicMessage.LISTENING}</p>
+        )}
         {speech.heard && <p className="mic__heard">Heard: “{speech.heard}”</p>}
         {judging && <p>{MicMessage.JUDGING}</p>}
         {outcome?.kind === 'note' && <p>{outcome.text}</p>}

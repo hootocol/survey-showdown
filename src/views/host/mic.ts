@@ -7,6 +7,7 @@ export const isAutoAccept = (value: unknown): value is AutoAccept =>
   value === AutoAccept.ON || value === AutoAccept.OFF
 
 export const MicMessage = {
+  LISTENING: 'Listening…',
   JUDGING: 'Claude is judging…',
   MOVED_ON: 'The game moved on, so that answer was left out.',
   NOTHING: "Claude didn't catch an answer. Listen again.",
