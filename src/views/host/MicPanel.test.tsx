@@ -241,6 +241,8 @@ describe('the mic in the main rounds', () => {
     )
   })
 
+  // Key down and key up are both cancelled, since browsers differ on which one
+  // presses a button; this test's browser stops the press if either is.
   it("doesn't press the button last clicked when space starts the mic", async () => {
     const { speech, dispatch, user } = mainRound(judging(nothingHeard))
     await user.click(button(/wrong answer/i))
