@@ -1,4 +1,4 @@
-import type { SurveyQuestion } from '../surveys/types'
+import type { SurveyAnswer, SurveyQuestion } from '../surveys/types'
 import { assertPlayableQuestion } from './questionRules'
 import type { BonusEntry, BonusState, GameConfig, GameState } from './types'
 import {
@@ -102,6 +102,7 @@ export function startBonus(
       duplicates: 0,
       tryAgain: false,
       step: 0,
+      topShown: 0,
     },
   }
 }
@@ -209,6 +210,26 @@ export function revealNext(state: GameState): GameState {
     phase: lastPlayer ? BonusPhase.COMPLETE : BonusPhase.SHOWING,
   })
 }
+
+/**
+ * After the bonus round, the next question's top answer goes up beside the
+ * players' answers (which stay).
+ */
+export function showTop(state: GameState): GameState {
+  const bonus = requireBonus(
+    state,
+    BonusPhase.COMPLETE,
+    'The top answers are shown once both players are done',
+  )
+  if (bonus.topShown >= bonus.questions.length) {
+    throw new GameRuleError('Every top answer is already showing')
+  }
+  return withBonus(state, { ...bonus, topShown: bonus.topShown + 1 })
+}
+
+/** The answer most people gave to `question`. */
+export const topAnswer = (question: SurveyQuestion): SurveyAnswer =>
+  question.answers.reduce((top, a) => (a.points > top.points ? a : top))
 
 /** Hides player 1's answers on the board and gets player 2's clock ready. */
 export function nextPlayer(state: GameState): GameState {

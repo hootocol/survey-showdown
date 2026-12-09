@@ -185,6 +185,20 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
         </div>
       )}
 
+      {/* After the round: the top answers go up beside the players' (D39). */}
+      {bonus.phase === BonusPhase.COMPLETE &&
+        bonus.topShown < bonus.questions.length && (
+          <div className="actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => dispatch({ type: GameEventType.BONUS_SHOW_TOP })}
+            >
+              Show the top answer to question {bonus.topShown + 1}
+            </button>
+          </div>
+        )}
+
       <AnswerTable bonus={bonus} />
     </section>
   )

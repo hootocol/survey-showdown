@@ -119,6 +119,8 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       return bonusRules.endTurn(state)
     case GameEventType.BONUS_REVEAL:
       return bonusRules.revealNext(state)
+    case GameEventType.BONUS_SHOW_TOP:
+      return bonusRules.showTop(state)
     case GameEventType.BONUS_NEXT_PLAYER:
       return bonusRules.nextPlayer(state)
     default:

@@ -95,6 +95,7 @@ export const bonusAnswer = (
 export const bonusPass: GameEvent = { type: GameEventType.BONUS_PASS }
 export const endTurn: GameEvent = { type: GameEventType.BONUS_END_TURN }
 export const bonusReveal: GameEvent = { type: GameEventType.BONUS_REVEAL }
+export const bonusShowTop: GameEvent = { type: GameEventType.BONUS_SHOW_TOP }
 export const nextPlayer: GameEvent = { type: GameEventType.BONUS_NEXT_PLAYER }
 
 /** A game Family A has just won (one cleared round, target 90). */

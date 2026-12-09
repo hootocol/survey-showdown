@@ -9,6 +9,7 @@ import {
   bonusP2Answers,
   bonusReveal,
   bonusRevealAll,
+  bonusShowTop,
   endTurn,
   run,
 } from '../../engine/testFixtures'
@@ -87,6 +88,27 @@ describe('bonus round board', () => {
     expect(
       within(total.closest('.bonus-board')!).getByText('Goal reached!'),
     ).toBeInTheDocument()
+  })
+
+  it("shows each question's top answer beside the players' answers", () => {
+    const done = [
+      ...bonusP2Answering(),
+      ...bonusP2Answers(),
+      ...bonusRevealAll(),
+    ]
+    showBoard(done)
+    expect(screen.queryByLabelText(/^Top answer/)).toBeNull()
+    cleanup()
+    showBoard([...done, bonusShowTop])
+    expect(
+      screen.getByLabelText('Top answer 1: Sandwiches, 40 points'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Top answer 2 hidden')).toBeInTheDocument()
+    // The players' answers and total stay up.
+    expect(cell(2, 1)).toHaveAccessibleName(
+      'Player 2, answer 1: Blanket, 25 points',
+    )
+    expect(screen.getByLabelText('Total')).toHaveTextContent('220')
   })
 
   it('says how far short a missed goal was', () => {

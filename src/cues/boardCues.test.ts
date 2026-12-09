@@ -10,6 +10,7 @@ import {
   bonusP2Answers,
   bonusReveal,
   bonusRevealAll,
+  bonusShowTop,
   nextPlayer,
   endTurn,
   gameWonByA,
@@ -268,6 +269,14 @@ describe('bonus round cues', () => {
       { type: Cue.SHOW },
       { type: Cue.NO_POINTS },
       { type: Cue.BONUS_MISS },
+    ])
+  })
+
+  it('flips each top answer up as the host shows it', () => {
+    const short = [...bonusP2Answering(), endTurn, ...bonusRevealAll()]
+    expect(cuesFor([...short, bonusShowTop])).toEqual([{ type: Cue.SHOW }])
+    expect(cuesFor([...short, bonusShowTop, bonusShowTop])).toEqual([
+      { type: Cue.SHOW },
     ])
   })
 

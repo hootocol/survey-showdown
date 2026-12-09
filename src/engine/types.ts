@@ -156,6 +156,8 @@ export interface BonusState {
   tryAgain: boolean
   /** Bonus events applied so far; lets the board tell forward play from undo. */
   step: number
+  /** How many questions' top answers are on the board, once both are done. */
+  topShown: number
 }
 
 export interface RoundResult {
@@ -197,6 +199,7 @@ export const GameEventType = {
   BONUS_PASS: 'bonusPass',
   BONUS_END_TURN: 'bonusEndTurn',
   BONUS_REVEAL: 'bonusReveal',
+  BONUS_SHOW_TOP: 'bonusShowTop',
   BONUS_NEXT_PLAYER: 'bonusNextPlayer',
 } as const
 
@@ -233,6 +236,8 @@ export type GameEvent =
   | { type: typeof GameEventType.BONUS_PASS }
   | { type: typeof GameEventType.BONUS_END_TURN }
   | { type: typeof GameEventType.BONUS_REVEAL }
+  /** After the bonus round: the next question's top answer, on the board. */
+  | { type: typeof GameEventType.BONUS_SHOW_TOP }
   | { type: typeof GameEventType.BONUS_NEXT_PLAYER }
 
 /** Thrown when an event is not allowed in the current state. The event is not recorded. */

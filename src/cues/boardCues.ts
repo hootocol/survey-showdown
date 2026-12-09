@@ -158,6 +158,13 @@ function bonusCues(prev: BonusView, next: BonusView): BoardCue[] {
     })
   })
 
+  // A top answer going up, after the round (D39).
+  next.top?.forEach((cell, question) => {
+    if (prev.top?.[question].text == null && cell.text !== null) {
+      cues.push({ type: Cue.SHOW })
+    }
+  })
+
   if (prev.total < next.target && next.total >= next.target) {
     cues.push({ type: Cue.GAME_WIN })
   } else if (

@@ -176,6 +176,13 @@ describe('bonus round on the host console', () => {
       if (seconds === 40) await user.click(button("Hide player 1's answers"))
     }
     expect(status()).toHaveTextContent('0 points: 200 short of 200.')
+    // Then the top answers, one question at a time.
+    for (let n = 1; n <= 5; n++) {
+      await user.click(button(`Show the top answer to question ${n}`))
+    }
+    expect(
+      screen.queryByRole('button', { name: /show the top answer/i }),
+    ).toBeNull()
   })
 
   it('has the family pick its two players by name, and calls them that (D34)', async () => {

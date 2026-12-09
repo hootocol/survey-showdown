@@ -11,6 +11,7 @@ import {
   bonusPass,
   bonusQuestions,
   bonusReveal,
+  bonusShowTop,
   endTurn,
   gameWonByA,
   makeQuestion,
@@ -346,6 +347,26 @@ describe("player 2's turn", () => {
     expect(() =>
       run([...p2Answering, ...p2, ...revealAll, bonusReveal]),
     ).toThrow(GameRuleError)
+  })
+})
+
+describe('the top answers, after the bonus round', () => {
+  const done = () => [...p2Answering, ...bonusP2Answers(), ...revealAll]
+
+  it("shows each question's top answer in turn, keeping the players' answers", () => {
+    expect(bonusOf(done()).topShown).toBe(0)
+    const bonus = bonusOf([...done(), bonusShowTop, bonusShowTop])
+    expect(bonus.topShown).toBe(2)
+    expect(bonus.phase).toBe(BonusPhase.COMPLETE)
+    expect(bonus.entries.flat().every((e) => e.textRevealed)).toBe(true)
+    expect(bonusTotal(bonus)).toBe(220)
+  })
+
+  it('shows them only once both players are done, and only five', () => {
+    expect(() => run([...p2Answering, bonusShowTop])).toThrow(GameRuleError)
+    const all = Array.from({ length: 5 }, () => bonusShowTop)
+    expect(bonusOf([...done(), ...all]).topShown).toBe(5)
+    expect(() => run([...done(), ...all, bonusShowTop])).toThrow(GameRuleError)
   })
 })
 

@@ -1,5 +1,5 @@
 import { upNow } from './lineup'
-import { bonusClockEndsAt, bonusTotal } from './bonus'
+import { bonusClockEndsAt, bonusTotal, topAnswer } from './bonus'
 import { BonusPhase } from './types'
 import type {
   BonusState,
@@ -92,6 +92,8 @@ export interface BonusView {
   target: number
   duplicates: number
   step: number
+  /** Each question's top answer, once the host starts showing them; else null. */
+  top: BonusCell[] | null
 }
 
 function toBonusView(bonus: BonusState, config: GameConfig): BonusView {
@@ -121,6 +123,14 @@ function toBonusView(bonus: BonusState, config: GameConfig): BonusView {
     target: config.bonusTarget,
     duplicates: bonus.duplicates,
     step: bonus.step,
+    top:
+      bonus.topShown === 0
+        ? null
+        : bonus.questions.map((q, i) => {
+            if (i >= bonus.topShown) return { text: null, points: null }
+            const { text, points } = topAnswer(q)
+            return { text, points }
+          }),
   }
 }
 

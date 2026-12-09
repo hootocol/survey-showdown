@@ -829,7 +829,8 @@
     opacity: 0;
   }
 }
-/* Player 1 down the left, player 2 down the right. */
+/* Player 1 down the left, player 2 down the right; after the round, the top
+   answers in a third column (D39). */
 .bonus-board__cells {
   list-style: none;
   margin: 0;
@@ -867,6 +868,26 @@
   color: #26153f;
   box-shadow: none;
   animation: bonus-words-in 0.45s ease-out;
+}
+/* Three columns are narrower: the text steps down so long answers still fit. */
+.bonus-board--top .bonus-cell__text {
+  font-size: 1.9cqw;
+}
+.bonus-board--top .bonus-cell__text.tile__text--long {
+  font-size: 1.5cqw;
+}
+.bonus-board--top .bonus-cell__text.tile__text--longest {
+  font-size: 1.2cqw;
+}
+/* A question's top answer, after the round (D39): gold, apart from the
+   players' answers beside it. */
+.bonus-cell--top.bonus-cell--revealed .bonus-cell__text {
+  background: #ffd86b;
+  color: #26153f;
+  font-weight: 700;
+}
+.bonus-cell--top .bonus-cell__points {
+  box-shadow: inset 0 0 0 0.25cqw #ffd86b;
 }
 @keyframes bonus-words-in {
   from {

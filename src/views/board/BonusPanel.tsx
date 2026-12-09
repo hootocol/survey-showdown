@@ -22,7 +22,7 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
 
   return (
     <section
-      className={`board bonus-board ${reached ? 'bonus-board--won' : ''} ${bonus.question ? 'bonus-board--asking' : ''}`}
+      className={`board bonus-board ${reached ? 'bonus-board--won' : ''} ${bonus.question ? 'bonus-board--asking' : ''} ${bonus.top ? 'bonus-board--top' : ''}`}
     >
       <header className="board__header">
         <span className="board__multiplier">
@@ -58,6 +58,15 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
             />
           )),
         )}
+        {/* After the round, a third column: each question's top answer (D39). */}
+        {bonus.top?.map((c, question) => (
+          <Cell
+            key={`top-${question}`}
+            cell={c}
+            label={`Top answer ${question + 1}`}
+            top
+          />
+        ))}
       </ol>
       <footer className="bonus-board__footer">
         <span className="bonus-board__total-label">Total</span>
@@ -76,7 +85,16 @@ export function BonusPanel({ bonus, clockSeconds }: BonusPanelProps) {
   )
 }
 
-function Cell({ cell, label }: { cell: BonusCell; label: string }) {
+function Cell({
+  cell,
+  label,
+  top = false,
+}: {
+  cell: BonusCell
+  label: string
+  /** A question's top answer, shown after the round. */
+  top?: boolean
+}) {
   const words = cell.text === null ? null : cell.text || NO_WORDS
   const name =
     words === null
@@ -84,7 +102,7 @@ function Cell({ cell, label }: { cell: BonusCell; label: string }) {
       : `${label}: ${cell.text || 'no answer'}${cell.points === null ? '' : `, ${cell.points} points`}`
   return (
     <li
-      className={`bonus-cell ${words === null ? '' : 'bonus-cell--revealed'}`}
+      className={`bonus-cell ${words === null ? '' : 'bonus-cell--revealed'} ${top ? 'bonus-cell--top' : ''}`}
       aria-label={name}
     >
       <span

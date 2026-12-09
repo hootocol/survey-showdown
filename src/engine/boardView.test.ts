@@ -11,6 +11,8 @@ import {
   bonusPass,
   bonusReveal,
   bonusRevealAll,
+  bonusShowTop,
+  bonusP2Answers,
   nextPlayer,
   endTurn,
   gameWonByA,
@@ -108,6 +110,21 @@ describe('bonus round on the board', () => {
 
   it('has no bonus view before the bonus round', () => {
     expect(toBoardView(run(gameWonByA())).bonus).toBeNull()
+  })
+
+  it("shows each question's top answer once the host puts it up", () => {
+    const done = [...p2Answering, ...bonusP2Answers(), ...bonusRevealAll()]
+    expect(bonusView(done).top).toBeNull()
+    const top = bonusView([...done, bonusShowTop, bonusShowTop]).top!
+    // Every question's top answer is Sandwiches, 40.
+    expect(top).toHaveLength(5)
+    expect(top.slice(0, 2)).toEqual([
+      { text: 'Sandwiches', points: 40 },
+      { text: 'Sandwiches', points: 40 },
+    ])
+    expect(top.slice(2)).toEqual(
+      Array.from({ length: 3 }, () => ({ text: null, points: null })),
+    )
   })
 
   it('runs the clock for the player answering', () => {
