@@ -84,10 +84,26 @@ describe('sound player', () => {
     Cue.TIME_UP,
     Cue.BONUS_MISS,
     Cue.GAME_START,
+    Cue.ROUND_START,
   ] as const)('gives %s a bass layer for punch', (type) => {
     const { started } = played([{ type, marks: 1 } as BoardCue])
     const bass = started.filter((s) => s.freq !== undefined && s.freq < 130)
     expect(bass.length).toBeGreaterThan(0)
+  })
+
+  it('opens a round with a rising sting that lands on a chord', () => {
+    const { log, started } = played([{ type: Cue.ROUND_START }])
+    expect(log.map((s) => s.name)).toEqual([SoundName.STING])
+    const end = Math.max(...started.map((s) => s.at))
+    // Short: the question follows it.
+    expect(end - log[0].at).toBeGreaterThan(0.3)
+    expect(end - log[0].at).toBeLessThan(1.5)
+    // A riser (noise under a saw) first, then a chord lands all at once.
+    const begin = started.filter((s) => s.at === log[0].at)
+    expect(begin.map((s) => s.kind).sort()).toEqual(['noise', 'oscillator'])
+    const landing = started.filter((s) => s.at > log[0].at + 0.3)
+    expect(new Set(landing.map((s) => s.at)).size).toBe(1)
+    expect(new Set(landing.map((s) => s.freq)).size).toBeGreaterThanOrEqual(5)
   })
 
   it('opens the game with an intro tune: bars of music with a big finish', () => {

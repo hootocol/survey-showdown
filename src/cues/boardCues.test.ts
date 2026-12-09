@@ -52,8 +52,10 @@ describe('board cues', () => {
 
   it('plays the intro when a game starts', () => {
     expect(cuesFor([startGame()])).toEqual([{ type: Cue.GAME_START }])
-    // Only then: not for the first round, nor for undoing the start.
-    expect(cuesFor([startGame(), startRound()])).toEqual([])
+    // Only then: not for undoing the start. The first round gets its own card.
+    expect(cuesFor([startGame(), startRound()])).toEqual([
+      { type: Cue.ROUND_START },
+    ])
     const started = toBoardView(run([startGame()]))
     const setup = toBoardView(run([]))
     expect(boardCues(started, setup)).toEqual([])
@@ -198,10 +200,10 @@ describe('board cues', () => {
     expect(wentBackwards(nextRound, roundOver)).toBe(true)
   })
 
-  it('stays quiet when a new round starts', () => {
+  it('opens each new round with its title card', () => {
     const roundOver = [...opening, strike(), strike(), strike(), strike()]
     const next = [...roundOver, startRound(makeQuestion('q2'))]
-    expect(cuesFor(next)).toEqual([])
+    expect(cuesFor(next)).toEqual([{ type: Cue.ROUND_START }])
   })
 })
 

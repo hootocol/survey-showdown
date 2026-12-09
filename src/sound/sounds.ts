@@ -34,6 +34,7 @@ export const SoundName = {
   TIME_UP: 'timeUp',
   FALL: 'fall',
   INTRO: 'intro',
+  STING: 'sting',
 } as const
 export type SoundNameId = (typeof SoundName)[keyof typeof SoundName]
 
@@ -327,6 +328,40 @@ export function createSoundPlayer(
     return 1.6
   }
 
+  /** A round opening: a noise-and-saw riser that lands on a stabbed chord. */
+  const sting = (at: number) => {
+    const rise = 0.45
+    const band = filter('bandpass', 400, 1.2)
+    band.frequency.setValueAtTime(400, at)
+    band.frequency.exponentialRampToValueAtTime(4000, at + rise)
+    noise(at, rise)
+      .connect(band)
+      .connect(envelope(at, rise, 0.4, rise * 0.8))
+      .connect(master)
+    tone({
+      wave: 'sawtooth',
+      freq: 146.8,
+      slideTo: 587.3,
+      at,
+      duration: rise,
+      volume: 0.12,
+      attack: rise * 0.7,
+    })
+    const hit = at + rise
+    thump(hit, 140, 0.55)
+    tone({ wave: 'square', freq: 73.4, at: hit, duration: 0.5, volume: 0.2 })
+    const brass = filter('lowpass', 2600)
+    brass.connect(master)
+    // D major, stabbed.
+    for (const freq of [293.7, 370, 440, 587.3]) {
+      tone(
+        { wave: 'sawtooth', freq, at: hit, duration: 0.45, volume: 0.1 },
+        brass,
+      )
+    }
+    return rise + 0.5
+  }
+
   /** A short brassy pickup into a held major chord. */
   const fanfare = (at: number) => {
     const brass = filter('lowpass', 2400)
@@ -582,6 +617,7 @@ export function createSoundPlayer(
 
   const sounds: Record<SoundNameId, (at: number) => number> = {
     [SoundName.INTRO]: intro,
+    [SoundName.STING]: sting,
     [SoundName.FLIP]: flip,
     [SoundName.CHIME]: chime,
     [SoundName.BUZZ]: buzz,
@@ -597,6 +633,7 @@ export function createSoundPlayer(
 
   const SEQUENCES: Record<BoardCue['type'], SoundNameId[]> = {
     [Cue.GAME_START]: [SoundName.INTRO],
+    [Cue.ROUND_START]: [SoundName.STING],
     [Cue.CORRECT]: [SoundName.FLIP, SoundName.CHIME],
     [Cue.SHOW]: [SoundName.FLIP],
     [Cue.STRIKE]: [SoundName.BUZZ, SoundName.GROAN],

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
@@ -69,6 +69,30 @@ describe('board window', () => {
     await hostSends(playing, [...playing, strike(), strike()])
     const flash = await screen.findByTestId('strike-flash')
     expect(flash.querySelectorAll('.strike-flash__mark')).toHaveLength(2)
+  })
+
+  it('opens a round with a title card, which clears itself', async () => {
+    render(<BoardWindow />)
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    host.publish(snapshotOf([startGame()]))
+    await screen.findByRole('heading', { level: 1 })
+    host.publish(snapshotOf([startGame(), startRound()]))
+    const card = await screen.findByTestId('round-card')
+    expect(card).toHaveTextContent('Round 1')
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
+    fireEvent(card, new Event('webkitAnimationEnd', { bubbles: true }))
+    expect(screen.queryByTestId('round-card')).toBeNull()
+  })
+
+  it('takes the title card away when the round start is undone', async () => {
+    render(<BoardWindow />)
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    host.publish(snapshotOf([startGame()]))
+    await screen.findByRole('heading', { level: 1 })
+    host.publish(snapshotOf([startGame(), startRound()]))
+    await screen.findByTestId('round-card')
+    host.publish(snapshotOf([startGame()]))
+    await waitFor(() => expect(screen.queryByTestId('round-card')).toBeNull())
   })
 
   it('stays silent and still when a failed steal is undone', async () => {

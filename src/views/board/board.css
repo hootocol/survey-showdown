@@ -724,6 +724,93 @@
   }
 }
 
+/* A round's title card (D41): a band across the stage as the round opens. */
+.round-card {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 30% at 50% 50%, #000d, #0008 70%);
+  animation: round-card 2.4s ease-out forwards;
+}
+.round-card p {
+  margin: 0;
+}
+.round-card__title {
+  font-family: var(--font-display);
+  font-size: 9cqw;
+  line-height: 1;
+  color: #ffd86b;
+  text-shadow:
+    0 0 2cqw #ffd86b88,
+    0 0.6cqh 0 #ff3fa4;
+}
+.round-card__detail {
+  padding: 0.6cqh 2.4cqw;
+  border-radius: 99cqw;
+  font-family: var(--font-display);
+  font-size: 3.4cqw;
+  color: #fff;
+  background: #ff3fa4;
+  box-shadow: 0 0 2cqw #ff3fa499;
+}
+.stage--holiday .round-card__title {
+  text-shadow:
+    0 0 2cqw #ffd86b88,
+    0 0.6cqh 0 #c8102e;
+}
+.stage--holiday .round-card__detail {
+  background: #c8102e;
+  box-shadow: 0 0 2cqw #ff2d4b99;
+}
+.stage--thanksgiving .round-card__title {
+  color: #fff1d0;
+  text-shadow:
+    0 0 2cqw #ffb34788,
+    0 0.6cqh 0 #b3263f;
+}
+.stage--thanksgiving .round-card__detail {
+  background: #b3263f;
+  box-shadow: 0 0 2cqw #e0662a99;
+}
+@keyframes round-card {
+  0% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .round-card {
+    animation-name: round-card-fade;
+  }
+}
+@keyframes round-card-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* ───────────── Window controls (hidden in full screen) ───────────── */
 
 .board-controls {

@@ -11,6 +11,7 @@ import { BonusPanel } from './BonusPanel'
 import { HarvestDecor, HarvestIcons } from './HarvestDecor'
 import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
+import type { RoundTitle } from './roundTitle'
 import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/bungee/400.css'
@@ -24,10 +25,18 @@ export interface StrikeFlash {
   id: number
 }
 
+/** A round's title card, shown over the board as the round opens. */
+export interface RoundCard extends RoundTitle {
+  /** Changes with every card, so a repeat plays its animation again. */
+  id: number
+}
+
 interface BoardScreenProps {
   snapshot: BoardSnapshot | null
   strikeFlash?: StrikeFlash | null
   onStrikeFlashEnd?: () => void
+  roundCard?: RoundCard | null
+  onRoundCardEnd?: () => void
   /** Seconds left on the bonus round's running clock; null when stopped. */
   clockSeconds?: number | null
 }
@@ -37,6 +46,8 @@ export function BoardScreen({
   snapshot,
   strikeFlash = null,
   onStrikeFlashEnd,
+  roundCard = null,
+  onRoundCardEnd,
   clockSeconds = null,
 }: BoardScreenProps) {
   const theme = snapshot?.theme ?? DEFAULT_THEME
@@ -82,6 +93,22 @@ export function BoardScreen({
           {view && <FamilyPanel view={view} team={Team.B} />}
         </aside>
         <div className="stage__floor" aria-hidden="true" />
+        {roundCard && (
+          <div
+            key={roundCard.id}
+            className="round-card"
+            data-testid="round-card"
+            role="status"
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) onRoundCardEnd?.()
+            }}
+          >
+            <p className="round-card__title">{roundCard.title}</p>
+            {roundCard.detail && (
+              <p className="round-card__detail">{roundCard.detail}</p>
+            )}
+          </div>
+        )}
         {strikeFlash && (
           <div
             key={strikeFlash.id}

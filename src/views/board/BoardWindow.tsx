@@ -3,8 +3,9 @@ import { clockCue, useCountdown } from '../../clock/countdown'
 import { boardCues, Cue, wentBackwards } from '../../cues/boardCues'
 import { useSound } from '../../sound/useSound'
 import { useBoardSync } from '../../sync/useSync'
-import type { StrikeFlash } from './BoardScreen'
+import type { RoundCard, StrikeFlash } from './BoardScreen'
 import { BoardScreen } from './BoardScreen'
+import { roundTitle } from './roundTitle'
 
 const FULLSCREEN_KEY = 'f'
 
@@ -24,14 +25,22 @@ export function BoardWindow() {
   const sound = useSound()
   const { turnOnUnlessChosen, play } = sound
   const [flash, setFlash] = useState<StrikeFlash | null>(null)
+  const [roundCard, setRoundCard] = useState<RoundCard | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
 
   const snapshot = useBoardSync((prev, next) => {
     // An undo cuts off whatever the undone action was still playing.
-    if (prev && wentBackwards(prev.view, next.view)) sound.stop()
+    if (prev && wentBackwards(prev.view, next.view)) {
+      sound.stop()
+      setRoundCard(null)
+    }
     const cues = boardCues(prev?.view ?? null, next.view)
     if (cues.length === 0) return
     sound.play(cues)
+    const title = cues.some((cue) => cue.type === Cue.ROUND_START)
+      ? roundTitle(next.view)
+      : null
+    if (title) setRoundCard({ ...title, id: Date.now() })
     const strike = cues.find((cue) => cue.type === Cue.STRIKE)
     if (strike) setFlash({ marks: strike.marks, id: Date.now() })
   })
@@ -77,6 +86,8 @@ export function BoardWindow() {
         snapshot={snapshot}
         strikeFlash={flash}
         onStrikeFlashEnd={() => setFlash(null)}
+        roundCard={roundCard}
+        onRoundCardEnd={() => setRoundCard(null)}
         clockSeconds={clockSeconds}
       />
       {!fullscreen && (
