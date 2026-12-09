@@ -473,7 +473,8 @@ export function MicPanel(props: MicPanelProps) {
         ) : (
           <button
             type="button"
-            className="button button--primary"
+            // With Claude's call up, accepting it is the next step.
+            className={`button ${call ? '' : 'button--primary'}`}
             onClick={listenNow}
             aria-keyshortcuts={LISTEN_KEY_NAME}
           >

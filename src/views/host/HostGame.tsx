@@ -386,7 +386,8 @@ export function HostGame({
               <button
                 key={choice}
                 type="button"
-                className="button button--primary"
+                // One main next step: Play, the usual choice.
+                className={`button ${choice === PlayChoice.PLAY ? 'button--primary' : ''}`}
                 disabled={!can(event)}
                 onClick={act(event)}
               >
@@ -407,14 +408,19 @@ export function HostGame({
 
         {/* The answers nobody gave, on the board for everyone to see. */}
         {can(revealRest) && (
-          <button type="button" className="button" onClick={act(revealRest)}>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={act(revealRest)}
+          >
             Reveal the rest
           </button>
         )}
         {roundOver && !gameOver && (
           <button
             type="button"
-            className="button button--primary"
+            // The rest of the answers come first, when there are any.
+            className={`button ${can(revealRest) ? '' : 'button--primary'}`}
             disabled={!nextRound || !can(nextRound)}
             onClick={() => nextRound && dispatch(nextRound)}
           >

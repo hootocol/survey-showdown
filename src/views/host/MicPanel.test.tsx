@@ -164,6 +164,12 @@ describe('the mic in the main rounds', () => {
       await screen.findByText("Claude's call: Blanket, 25 points."),
     ).toBeInTheDocument()
     expect(dispatch).not.toHaveBeenCalled()
+    // Accepting is the next step, not listening again.
+    expect(
+      [...document.querySelectorAll('.button--primary')].map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(['Accept'])
     await user.click(button('Accept'))
     expect(dispatch).toHaveBeenCalledWith({
       type: GameEventType.REVEAL,

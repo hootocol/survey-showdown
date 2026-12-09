@@ -225,6 +225,24 @@ describe('after a round', () => {
     expect(screen.queryByRole('button', { name: 'Reveal the rest' })).toBeNull()
   })
 
+  /** The buttons drawn as the main next step: there should be one. */
+  const mainButtons = () =>
+    [...document.querySelectorAll('.button--primary')].map((b) =>
+      b.textContent?.trim(),
+    )
+
+  it('singles out one next step: the rest of the answers, then the next round', async () => {
+    const user = played(stealMissed())
+    expect(mainButtons()).toEqual(['Reveal the rest'])
+    await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))
+    expect(mainButtons()).toEqual(['Next round'])
+  })
+
+  it('singles out Play once the face-off is won', () => {
+    played(stealMissed().slice(0, 4))
+    expect(mainButtons()).toEqual(['Play'])
+  })
+
   it('offers no Reveal the rest while the round is being played', () => {
     played(stealMissed().slice(0, -1))
     expect(screen.queryByRole('button', { name: 'Reveal the rest' })).toBeNull()
