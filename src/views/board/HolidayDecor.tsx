@@ -82,7 +82,18 @@ export function PanelIcons() {
   )
 }
 
-export function Star() {
+/** The topper over the title marquee: a star and bow on a garland. */
+export function HolidayTopper() {
+  return (
+    <div className="marquee__topper" aria-hidden="true">
+      <div className="marquee__garland" />
+      <Bow />
+      <Star />
+    </div>
+  )
+}
+
+function Star() {
   return (
     <svg viewBox="0 0 100 100" className="topper-star">
       <polygon points="50,4 61,37 96,37 68,58 78,92 50,72 22,92 32,58 4,37 39,37" />
@@ -90,7 +101,7 @@ export function Star() {
   )
 }
 
-export function Bow() {
+function Bow() {
   return (
     <svg viewBox="0 0 120 70" className="topper-bow">
       <path d="M60 30 C40 0 5 5 10 30 C15 50 45 40 60 30 Z" />

@@ -15,6 +15,7 @@ import {
 } from '../../engine/testFixtures'
 import { DEFAULT_CONFIG, Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
+import { GAME_TITLE } from '../../app/brand'
 import { BoardScreen } from './BoardScreen'
 
 const config = {
@@ -58,6 +59,25 @@ describe('board screen', () => {
     expect(screen.getByText('Joneses')).toBeInTheDocument()
     expect(screen.getByLabelText('Round bank')).toHaveTextContent('40')
     expect(screen.getByLabelText('2 strikes')).toBeInTheDocument()
+  })
+
+  it.each([
+    [Theme.CLASSIC, null],
+    [Theme.HOLIDAY, '.holiday'],
+    [Theme.THANKSGIVING, '.harvest'],
+  ])('dresses the %s stage in its own decorations (D40)', (theme, decor) => {
+    const { container } = render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(run([startGame(config)])), theme }}
+      />,
+    )
+    expect(container.querySelector(`.stage--${theme}`)).not.toBeNull()
+    for (const other of ['.holiday', '.harvest']) {
+      expect(container.querySelector(other) !== null).toBe(other === decor)
+    }
+    expect(
+      screen.getByRole('heading', { name: GAME_TITLE }),
+    ).toBeInTheDocument()
   })
 
   it("names who's up under each family, when they gave names (D34)", () => {

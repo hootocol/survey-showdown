@@ -8,6 +8,7 @@ import { DEFAULT_THEME, Theme } from '../../settings/theme'
 import type { BoardSnapshot } from '../../sync/boardSync'
 import { BoardPanel } from './BoardPanel'
 import { BonusPanel } from './BonusPanel'
+import { HarvestDecor, HarvestIcons } from './HarvestDecor'
 import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
 import '@fontsource/barlow-condensed/600.css'
@@ -41,19 +42,24 @@ export function BoardScreen({
   const theme = snapshot?.theme ?? DEFAULT_THEME
   const view = snapshot?.view
   const holiday = theme === Theme.HOLIDAY
+  const harvest = theme === Theme.THANKSGIVING
+  // The dressed stages fill the top of the screen; Classic puts the title there.
+  const dressed = holiday || harvest
+  const sideIcons = holiday ? <PanelIcons /> : harvest ? <HarvestIcons /> : null
   const inRound = view !== undefined && view.roundNumber !== null
 
   return (
     <div className={`stage stage--${theme}`}>
       <div className="stage__frame">
         {holiday && <HolidayDecor />}
-        {!holiday && inRound && (
+        {harvest && <HarvestDecor />}
+        {!dressed && inRound && (
           <p className="stage__wordmark" aria-hidden="true">
             {GAME_TITLE}
           </p>
         )}
         <aside className="stage__side stage__side--left">
-          {holiday && <PanelIcons />}
+          {sideIcons}
           {view && <FamilyPanel view={view} team={Team.A} />}
         </aside>
         <main className="stage__center">
@@ -62,7 +68,7 @@ export function BoardScreen({
           ) : inRound ? (
             <BoardPanel view={view} />
           ) : (
-            <Marquee holiday={holiday}>
+            <Marquee theme={theme}>
               {!snapshot && (
                 <p className="marquee__note">
                   Waiting for the host… open this window from the host console.
@@ -72,7 +78,7 @@ export function BoardScreen({
           )}
         </main>
         <aside className="stage__side stage__side--right">
-          {holiday && <PanelIcons />}
+          {sideIcons}
           {view && <FamilyPanel view={view} team={Team.B} />}
         </aside>
         <div className="stage__floor" aria-hidden="true" />

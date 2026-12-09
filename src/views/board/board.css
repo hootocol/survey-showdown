@@ -940,3 +940,214 @@
     0 0 0 0.3cqw #ffd86b,
     0 0 3cqw #ffd86b;
 }
+
+/* ───────────── Thanksgiving (D40): a harvest table at dusk ─────────────
+   Plum-walnut night, amber string lights, a vine of autumn leaves, sage
+   tiles and cranberry ranks. Original artwork, drawn in SVG/CSS. */
+
+.stage--thanksgiving .stage__frame {
+  background:
+    radial-gradient(ellipse 45% 60% at 50% 45%, #ffb34724, transparent 70%),
+    linear-gradient(#1b0c18, #2a130e);
+}
+.stage--thanksgiving .stage__side {
+  background: radial-gradient(circle at 50% 45%, #4a1a2a, #2a0d18 80%);
+  box-shadow:
+    0 0 0 0.3cqw #ffb347,
+    0 0 1.6cqw #ffb34788,
+    inset 0 0 1.6cqw #e0662a44;
+}
+/* The harvest table: walnut planks, lit warm from above. */
+.stage--thanksgiving .stage__floor {
+  background:
+    radial-gradient(ellipse 50% 60% at 50% 0%, #ffb34733, transparent 70%),
+    repeating-linear-gradient(
+      90deg,
+      #5b3420 0 11cqw,
+      #3e2315 11cqw 11.25cqw,
+      #6a3d26 11.25cqw 22cqw,
+      #3e2315 22cqw 22.25cqw
+    );
+  box-shadow: inset 0 0.5cqh 0 #8a5634;
+}
+
+.stage--thanksgiving .marquee__oval {
+  background: radial-gradient(ellipse at 50% 40%, #5a2e1a, #2a130b 70%);
+  box-shadow:
+    0 0 0 0.5cqw #e0662a,
+    0 0 3cqw #e0662aaa,
+    inset 0 0 3cqw #000a;
+}
+.stage--thanksgiving .marquee__bulb,
+.bulb--amber {
+  background: radial-gradient(circle at 40% 35%, #fff 0 18%, #ffc46b 55%);
+  box-shadow: 0 0 1cqw #ffb347;
+}
+.stage--thanksgiving .marquee__title {
+  color: #fff1d0;
+  text-shadow:
+    0 0 1.4cqw #ffb347,
+    0 0.5cqh 0 #b3263f;
+}
+.stage--thanksgiving .marquee__garland {
+  background:
+    radial-gradient(circle, #b3263f 0 16%, transparent 18%) 0 0 / 2.2cqw 100%,
+    radial-gradient(circle, #f2b13c 0 14%, transparent 16%) 1.1cqw 50% / 2.2cqw
+      100%,
+    repeating-linear-gradient(100deg, #6b3a1a 0 0.5cqw, #8a4b1f 0.5cqw 1cqw);
+  filter: drop-shadow(0 0 0.5cqw #ffb34766);
+}
+.topper-pumpkin {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  width: 8cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 1cqw #e0662a99);
+}
+
+.stage--thanksgiving .board {
+  background: linear-gradient(#3a1e12, #1f0f09);
+  box-shadow:
+    0 0 0 0.35cqw #e0662a,
+    0 0 2.5cqw #e0662a77,
+    inset 0 0 2cqw #000c;
+}
+.stage--thanksgiving .board__multiplier {
+  background: #b3263f;
+  box-shadow: 0 0 1.4cqw #b3263f99;
+}
+.stage--thanksgiving .tile__face--front {
+  background: linear-gradient(#6b8a3e, #3a5220);
+  box-shadow: inset 0 0 0 0.2cqw #c9e09a55;
+}
+.stage--thanksgiving .tile__rank {
+  background: #b3263f;
+  box-shadow: 0 0 1cqw #e0662a88;
+}
+.stage--thanksgiving .tile__points {
+  color: #8a2a12;
+}
+
+.harvest {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.harvest__garland,
+.harvest__lights {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 20%;
+}
+/* The vine the leaves hang from. */
+.harvest__vine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.harvest__vine path {
+  fill: none;
+  stroke: #6b3a1a;
+  stroke-width: 0.35cqw;
+  vector-effect: non-scaling-stroke;
+}
+.harvest__leaf {
+  position: absolute;
+  width: 3.4cqw;
+  translate: -50% -40%;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 0.3cqh 0.4cqh #0009);
+  animation: leaf-sway 4.5s ease-in-out infinite alternate;
+}
+.harvest__vein {
+  fill: none;
+  stroke: #0004;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+@keyframes leaf-sway {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+.harvest__lights .bulb {
+  position: absolute;
+  translate: -50% 0;
+}
+
+.harvest__table {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 17%;
+}
+.harvest__crop {
+  position: absolute;
+  bottom: 30%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4cqw;
+}
+.harvest__crop--left {
+  left: 1.5%;
+}
+.harvest__crop--right {
+  right: 1.5%;
+}
+.pumpkin {
+  width: 6.5cqw;
+  filter: drop-shadow(0 0.6cqh 0.6cqh #000a);
+}
+.pumpkin--small {
+  width: 4.4cqw;
+}
+.gourd {
+  width: 2.8cqw;
+  filter: drop-shadow(0 0.6cqh 0.6cqh #000a);
+}
+.wheat {
+  width: 3.6cqw;
+}
+.harvest__rib {
+  fill: none;
+  stroke: #0003;
+  stroke-width: 2.5;
+}
+.harvest__tendril {
+  fill: none;
+  stroke: #6f8f3a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.wheat__stalk {
+  stroke: #c99a3c;
+  stroke-width: 2;
+}
+.wheat__grain {
+  fill: #e8b94e;
+}
+
+.neon--amber {
+  stroke: #ffb347;
+  filter: drop-shadow(0 0 0.5cqw #ffb347);
+}
+.neon--orange {
+  stroke: #ff7a3d;
+  filter: drop-shadow(0 0 0.5cqw #ff7a3d);
+}
+.neon--gold {
+  stroke: #f2d27a;
+  filter: drop-shadow(0 0 0.5cqw #f2c14e);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .harvest__leaf {
+    animation: none;
+  }
+}

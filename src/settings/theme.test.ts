@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { STORAGE_KEYS } from '../storage'
-import { DEFAULT_THEME, isTheme, Theme } from './theme'
+import { DEFAULT_THEME, isTheme, Theme, THEME_LABELS } from './theme'
 import { usePersistentChoice } from './usePersistentChoice'
 
 const useTheme = () =>
@@ -18,6 +18,8 @@ describe('theme setting', () => {
 
   it('remembers the chosen theme across reloads', () => {
     const first = renderHook(useTheme)
+    expect(THEME_LABELS[Theme.THANKSGIVING]).toBe('Thanksgiving')
+    expect(isTheme(Theme.THANKSGIVING)).toBe(true)
     act(() => first.result.current[1](Theme.HOLIDAY))
     expect(first.result.current[0]).toBe(Theme.HOLIDAY)
     first.unmount()

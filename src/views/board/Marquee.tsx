@@ -1,26 +1,27 @@
 import { GAME_TITLE } from '../../app/brand'
 import type { ReactNode } from 'react'
-import { Bow, Star } from './HolidayDecor'
+import type { ThemeId } from '../../settings/theme'
+import { Theme } from '../../settings/theme'
+import { HarvestTopper } from './HarvestDecor'
+import { HolidayTopper } from './HolidayDecor'
 
 const MARQUEE_BULBS = 40
 
-/** Oval title marquee ringed with bulbs. The holiday theme adds a star, bow and garland. */
+/**
+ * Oval title marquee ringed with bulbs. The holiday theme tops it with a star,
+ * bow and garland; Thanksgiving, with a pumpkin on a garland.
+ */
 export function Marquee({
-  holiday,
+  theme,
   children,
 }: {
-  holiday: boolean
+  theme: ThemeId
   children?: ReactNode
 }) {
   return (
     <div className="marquee">
-      {holiday && (
-        <div className="marquee__topper" aria-hidden="true">
-          <div className="marquee__garland" />
-          <Bow />
-          <Star />
-        </div>
-      )}
+      {theme === Theme.HOLIDAY && <HolidayTopper />}
+      {theme === Theme.THANKSGIVING && <HarvestTopper />}
       <div className="marquee__oval">
         {Array.from({ length: MARQUEE_BULBS }, (_, i) => {
           const angle = (i / MARQUEE_BULBS) * 2 * Math.PI
