@@ -103,6 +103,8 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       return faceoffWon(state, event.team)
     case GameEventType.FACEOFF_BUZZ:
       return faceoffBuzz(state, event.team)
+    case GameEventType.REVEAL_REST:
+      return revealRest(state)
     case GameEventType.CHOOSE_PLAY_OR_PASS:
       return choosePlayOrPass(state, event.choice)
     case GameEventType.START_BONUS:
@@ -448,6 +450,24 @@ function isBoardCleared(round: RoundState): boolean {
     round.revealedIds.length + round.shownIds.length ===
     round.question.answers.length
   )
+}
+
+/** After a round is won: shows every answer still hidden, for no points. */
+function revealRest(state: GameState): GameState {
+  const round = requireRound(state)
+  if (round.phase !== RoundPhase.REVEAL_REMAINING) {
+    throw new GameRuleError('The rest is shown once the round is won')
+  }
+  const hidden = round.question.answers
+    .map((a) => a.id)
+    .filter(
+      (id) => !round.revealedIds.includes(id) && !round.shownIds.includes(id),
+    )
+  return withRound(state, {
+    ...round,
+    shownIds: [...round.shownIds, ...hidden],
+    phase: RoundPhase.COMPLETE,
+  })
 }
 
 function requireRound(state: GameState): RoundState {

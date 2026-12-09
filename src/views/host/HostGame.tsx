@@ -88,7 +88,7 @@ function describePhase(state: GameState): string {
         : `${names[stealers]} can steal: reveal their answer if it's on the board, or mark it wrong.`
     }
     case RoundPhase.REVEAL_REMAINING:
-      return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Reveal the rest for fun, or start the next round.`
+      return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Reveal the rest, or click the answers nobody gave one by one, or start the next round.`
     case RoundPhase.COMPLETE:
       return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Start the next round when ready.`
   }
@@ -213,6 +213,7 @@ export function HostGame({
   const roundOver = !round || round.awardedTo !== null
   const gameOver = state.phase === GamePhase.GAME_OVER
   const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
+  const revealRest: GameEvent = { type: GameEventType.REVEAL_REST }
   // Claude's call on a heard answer, as a reveal or a wrong answer.
   const suggest = (heard: HeardAnswer): Suggestion => {
     if (heard.kind !== HeardKind.ANSWER) {
@@ -404,6 +405,12 @@ export function HostGame({
           </button>
         )}
 
+        {/* The answers nobody gave, on the board for everyone to see. */}
+        {can(revealRest) && (
+          <button type="button" className="button" onClick={act(revealRest)}>
+            Reveal the rest
+          </button>
+        )}
         {roundOver && !gameOver && (
           <button
             type="button"

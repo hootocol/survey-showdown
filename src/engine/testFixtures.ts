@@ -50,6 +50,7 @@ export const reveal = (answerId: string): GameEvent => ({
   answerId,
 })
 export const strike = (): GameEvent => ({ type: GameEventType.STRIKE })
+export const revealRest: GameEvent = { type: GameEventType.REVEAL_REST }
 export const faceoffWon = (team: TeamId): GameEvent => ({
   type: GameEventType.FACEOFF_WON,
   team,

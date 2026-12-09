@@ -14,6 +14,7 @@ import {
   pass,
   play,
   reveal,
+  revealRest,
   run,
   startGame,
   startRound,
@@ -447,6 +448,24 @@ describe('revealing the rest of the board', () => {
     expect(state.scores).toEqual({ A: 40, B: 0 })
     expect(state.round!.shownIds).toEqual(['q1-chips'])
     expect(state.round!.phase).toBe(RoundPhase.REVEAL_REMAINING)
+  })
+
+  it('shows all the rest at once, in their board order, without scoring them', () => {
+    const state = run([...afterFailedSteal, reveal('q1-chips'), revealRest])
+    expect(state.scores).toEqual({ A: 40, B: 0 })
+    expect(state.round!.shownIds).toEqual([
+      'q1-chips',
+      'q1-blanket',
+      'q1-drinks',
+    ])
+    expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
+  })
+
+  it('shows the rest only once the round is won and something is left', () => {
+    expect(() => run([...playingAsA, revealRest])).toThrow(GameRuleError)
+    expect(() => run([...afterFailedSteal, revealRest, revealRest])).toThrow(
+      GameRuleError,
+    )
   })
 
   it('completes the round once every answer is visible', () => {

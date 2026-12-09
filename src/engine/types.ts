@@ -189,6 +189,7 @@ export const GameEventType = {
   FACEOFF_WON: 'faceoffWon',
   /** A face-off player buzzed in first: by mic, or the host says (D35). */
   FACEOFF_BUZZ: 'faceoffBuzz',
+  REVEAL_REST: 'revealRest',
   CHOOSE_PLAY_OR_PASS: 'choosePlayOrPass',
   START_BONUS: 'startBonus',
   BONUS_START_CLOCK: 'bonusStartClock',
@@ -211,6 +212,8 @@ export type GameEvent =
   | { type: typeof GameEventType.STRIKE }
   | { type: typeof GameEventType.FACEOFF_WON; team: TeamId }
   | { type: typeof GameEventType.FACEOFF_BUZZ; team: TeamId }
+  /** After a round is won: every answer still hidden, shown for no points. */
+  | { type: typeof GameEventType.REVEAL_REST }
   | { type: typeof GameEventType.CHOOSE_PLAY_OR_PASS; choice: PlayChoice }
   | {
       type: typeof GameEventType.START_BONUS

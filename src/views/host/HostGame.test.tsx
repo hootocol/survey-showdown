@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyEvent, canApply } from '../../engine/engine'
+import { DEFAULT_CONFIG } from '../../engine/types'
 import {
   buzz,
+  faceoffWon,
   gameWonByA,
+  play,
+  reveal,
   run,
   startGame,
   startRound,
@@ -154,5 +161,72 @@ describe('host game screen', () => {
     }
     faceoff(audio)
     expect(await screen.findByText(BuzzMessage.CANT_OPEN)).toBeInTheDocument()
+  })
+})
+
+describe('after a round', () => {
+  /** A's round, won when B's steal misses: Blanket, Chips and Drinks unsaid. */
+  const stealMissed = (targetScore = DEFAULT_CONFIG.targetScore) => [
+    startGame({ ...DEFAULT_CONFIG, targetScore }),
+    startRound(),
+    reveal('q1-sandwiches'),
+    faceoffWon(Team.A),
+    play,
+    strike(),
+    strike(),
+    strike(),
+    strike(),
+  ]
+
+  function played(events: GameEvent[]) {
+    function Live() {
+      const [state, setState] = useState(() => run(events))
+      const dispatch = (event: GameEvent) => {
+        if (!canApply(state, event)) return false
+        setState(applyEvent(state, event))
+        return true
+      }
+      return (
+        <HostGame
+          state={state}
+          dispatch={dispatch}
+          upcoming={null}
+          bonusQuestions={null}
+        />
+      )
+    }
+    render(<Live />)
+    return userEvent.setup()
+  }
+  const answer = (name: RegExp) => screen.getByRole('button', { name })
+
+  it.each([
+    ['a round', DEFAULT_CONFIG.targetScore],
+    ['the round that wins the game', 30],
+  ])(
+    'lets the host show the answers nobody gave after %s',
+    async (_, target) => {
+      const user = played(stealMissed(target))
+      await user.click(answer(/answer 2: blanket/i))
+      expect(answer(/answer 2: blanket, 25 points — shown/i)).toBeDisabled()
+      await user.click(answer(/answer 3: drinks/i))
+      await user.click(answer(/answer 4: chips/i))
+      expect(answer(/answer 4: chips, 10 points — shown/i)).toBeInTheDocument()
+    },
+  )
+
+  it('reveals all the rest at once, and only once the round is won', async () => {
+    const user = played(stealMissed())
+    await user.click(answer(/answer 3: drinks/i))
+    await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))
+    for (const name of [/answer 2: blanket/i, /answer 4: chips/i]) {
+      expect(answer(name)).toHaveAccessibleName(/shown$/)
+    }
+    expect(screen.queryByRole('button', { name: 'Reveal the rest' })).toBeNull()
+  })
+
+  it('offers no Reveal the rest while the round is being played', () => {
+    played(stealMissed().slice(0, -1))
+    expect(screen.queryByRole('button', { name: 'Reveal the rest' })).toBeNull()
   })
 })
