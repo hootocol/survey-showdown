@@ -21,13 +21,13 @@ export function useCountUp(target: number): {
   const [shown, setShown] = useState(target)
   const [settled, setSettled] = useState(target)
   const current = useRef(target)
-  const show = (value: number) => {
-    current.current = value
-    setShown(value)
-    if (value === target) setSettled(value)
-  }
 
   useEffect(() => {
+    const show = (value: number) => {
+      current.current = value
+      setShown(value)
+      if (value === target) setSettled(value)
+    }
     const from = current.current
     if (target <= from || reducedMotion()) {
       show(target)
