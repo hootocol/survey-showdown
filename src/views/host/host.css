@@ -58,6 +58,53 @@
   color: #c9c2ee;
 }
 
+/* Getting the TV ready (D43): before the first round, a checklist with the fix
+   for each thing not ready; during play, a warning line per thing gone wrong. */
+.ready {
+  margin: 0 0 1.25rem;
+  padding: 0.8rem 1.1rem;
+  border-radius: 0.6rem;
+  background: #150f33;
+  border: 1px solid #2f2566;
+}
+.ready__title {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+}
+.ready__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+.ready__item {
+  display: grid;
+  grid-template-columns: 1.4rem 10rem 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.ready__mark {
+  font-weight: 700;
+  color: #ff2d4b;
+}
+.ready__item--ok .ready__mark {
+  color: #57ff8a;
+}
+.ready__item--optional:not(.ready__item--ok) .ready__mark {
+  color: #c9c2ee;
+}
+.ready__fix {
+  color: #c9c2ee;
+}
+.host__warning {
+  margin: 0 0 0.6rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: #3d2a05;
+  border: 1px solid #ffb347;
+}
+
 /* Setup: three sections (families, main game, bonus round), read top to bottom. */
 .setup {
   max-width: 48rem;

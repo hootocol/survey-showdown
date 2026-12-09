@@ -50,16 +50,20 @@ async function hostSends(...steps: GameEvent[][]) {
     host.publish(snapshotOf(events))
     // Wait until the board shows this step: its bank and both scores.
     const state = run(events)
-    await waitFor(() => {
-      expect(screen.getByLabelText('Round bank')).toHaveTextContent(
-        String(state.round!.bank),
-      )
-      expect(
-        [...document.querySelectorAll('.family__score')].map(
-          (s) => s.textContent,
-        ),
-      ).toEqual([String(state.scores.A), String(state.scores.B)])
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByLabelText('Round bank')).toHaveTextContent(
+          String(state.round!.bank),
+        )
+        expect(
+          [...document.querySelectorAll('.family__score')].map(
+            (s) => s.textContent,
+          ),
+        ).toEqual([String(state.scores.A), String(state.scores.B)])
+        // Room for a slow machine; a step normally shows within milliseconds.
+      },
+      { timeout: 3000 },
+    )
   }
 }
 
@@ -93,6 +97,43 @@ describe('board window', () => {
     await screen.findByTestId('round-card')
     host.publish(snapshotOf([startGame()]))
     await waitFor(() => expect(screen.queryByTestId('round-card')).toBeNull())
+  })
+
+  it('tells the host when sound goes on (D43)', async () => {
+    vi.stubGlobal('AudioContext', fakeAudioContext().AudioContextClass)
+    const onStatus = vi.fn()
+    host = createHostSync(
+      new BroadcastChannel(SYNC_CHANNEL_NAME),
+      () => null,
+      onStatus,
+    )
+    render(<BoardWindow />)
+    await waitFor(() =>
+      expect(onStatus).toHaveBeenLastCalledWith({
+        fullscreen: false,
+        soundOn: false,
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    await waitFor(() =>
+      expect(onStatus).toHaveBeenLastCalledWith({
+        fullscreen: false,
+        soundOn: true,
+      }),
+    )
+  })
+
+  it('tells the host straight away when the window closes (D43)', async () => {
+    const onStatus = vi.fn()
+    host = createHostSync(
+      new BroadcastChannel(SYNC_CHANNEL_NAME),
+      () => null,
+      onStatus,
+    )
+    render(<BoardWindow />)
+    await waitFor(() => expect(onStatus).toHaveBeenCalled())
+    window.dispatchEvent(new Event('pagehide'))
+    await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith(null))
   })
 
   it('stays silent and still when a failed steal is undone', async () => {

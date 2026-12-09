@@ -25,6 +25,10 @@ import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
 import { loadJudge } from './mic'
+import { speechSupported } from '../../speech/useSpeech'
+import { OPEN_BOARD } from '../board/controls'
+import { readyChecks } from './readiness'
+import { ReadyList, TvWarning } from './ReadyList'
 import { useUndoShortcuts } from './useUndoShortcuts'
 import './host.css'
 
@@ -77,7 +81,14 @@ export function HostConsole() {
     () => ({ view: toBoardView(state), theme }),
     [state, theme],
   )
-  useHostSync(snapshot)
+  const boardStatus = useHostSync(snapshot)
+  const checks = readyChecks({
+    board: boardStatus,
+    hasKey: Boolean(apiKey),
+    speech: speechSupported(),
+  })
+  // Until the first round starts, the whole list; after, only what's wrong.
+  const beforePlay = state.round === null && !state.bonus
   useUndoShortcuts(game.undo, game.redo)
 
   // The first question waits for the host's Start round, so the board can
@@ -122,7 +133,7 @@ export function HostConsole() {
           Settings
         </a>
         <button type="button" className="button" onClick={openBoard}>
-          Open board window
+          {OPEN_BOARD}
         </button>
         <button
           type="button"
@@ -182,6 +193,11 @@ export function HostConsole() {
       </header>
 
       <main className="host__main">
+        {beforePlay ? (
+          <ReadyList checks={checks} />
+        ) : (
+          <TvWarning checks={checks} />
+        )}
         {notStarted ? (
           <GameSetup
             ownPacks={library.packs}

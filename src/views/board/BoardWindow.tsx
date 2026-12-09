@@ -5,9 +5,8 @@ import { useSound } from '../../sound/useSound'
 import { useBoardSync } from '../../sync/useSync'
 import type { RoundCard, StrikeFlash } from './BoardScreen'
 import { BoardScreen } from './BoardScreen'
+import { BoardControl, FULL_SCREEN_KEY } from './controls'
 import { roundTitle } from './roundTitle'
-
-const FULLSCREEN_KEY = 'f'
 
 function toggleFullscreen() {
   // A refused request (browser policy, embedded frame) just stays windowed.
@@ -28,22 +27,26 @@ export function BoardWindow() {
   const [roundCard, setRoundCard] = useState<RoundCard | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
 
-  const snapshot = useBoardSync((prev, next) => {
-    // An undo cuts off whatever the undone action was still playing.
-    if (prev && wentBackwards(prev.view, next.view)) {
-      sound.stop()
-      setRoundCard(null)
-    }
-    const cues = boardCues(prev?.view ?? null, next.view)
-    if (cues.length === 0) return
-    sound.play(cues)
-    const title = cues.some((cue) => cue.type === Cue.ROUND_START)
-      ? roundTitle(next.view)
-      : null
-    if (title) setRoundCard({ ...title, id: Date.now() })
-    const strike = cues.find((cue) => cue.type === Cue.STRIKE)
-    if (strike) setFlash({ marks: strike.marks, id: Date.now() })
-  })
+  const snapshot = useBoardSync(
+    (prev, next) => {
+      // An undo cuts off whatever the undone action was still playing.
+      if (prev && wentBackwards(prev.view, next.view)) {
+        sound.stop()
+        setRoundCard(null)
+      }
+      const cues = boardCues(prev?.view ?? null, next.view)
+      if (cues.length === 0) return
+      sound.play(cues)
+      const title = cues.some((cue) => cue.type === Cue.ROUND_START)
+        ? roundTitle(next.view)
+        : null
+      if (title) setRoundCard({ ...title, id: Date.now() })
+      const strike = cues.find((cue) => cue.type === Cue.STRIKE)
+      if (strike) setFlash({ marks: strike.marks, id: Date.now() })
+    },
+    // The host is told when the TV goes full screen or sound goes on (D43).
+    { fullscreen, soundOn: sound.on },
+  )
 
   // The bonus round's clock: shown on the board, ticking through its last seconds.
   const clockEndsAt = snapshot?.view.bonus?.clockEndsAt ?? null
@@ -67,7 +70,7 @@ export function BoardWindow() {
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement !== null)
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== FULLSCREEN_KEY || event.repeat) return
+      if (event.key.toLowerCase() !== FULL_SCREEN_KEY || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       turnOnUnlessChosen()
       toggleFullscreen()
@@ -99,7 +102,7 @@ export function BoardWindow() {
               aria-pressed={sound.on}
               onClick={sound.on ? sound.turnOff : sound.turnOn}
             >
-              {sound.on ? 'Turn sound off' : 'Turn sound on'}
+              {sound.on ? BoardControl.SOUND_OFF : BoardControl.SOUND_ON}
             </button>
           )}
           <button
@@ -113,7 +116,7 @@ export function BoardWindow() {
               toggleFullscreen()
             }}
           >
-            Full screen
+            {BoardControl.FULL_SCREEN}
           </button>
         </div>
       )}

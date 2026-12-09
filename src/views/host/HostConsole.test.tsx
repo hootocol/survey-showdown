@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,9 +8,14 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { BoardSnapshot } from '../../sync/boardSync'
-import { createBoardSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BoardSnapshot, BoardStatus } from '../../sync/boardSync'
+import { BOARD_POLL_MS, BOARD_SILENT_MS } from '../../sync/useSync'
+import {
+  createBoardSync,
+  SYNC_CHANNEL_NAME,
+  SyncMessageType,
+} from '../../sync/boardSync'
 import { saveLibrary } from '../../surveys/library'
 import { blankPack } from '../../surveys/testPacks'
 import { buildQuestion } from '../../surveys/samples/build'
@@ -49,6 +55,110 @@ const score = (family: string) =>
 
 describe('host console', () => {
   beforeEach(() => localStorage.clear())
+
+  describe('getting the TV ready (D43)', () => {
+    const item = (name: RegExp) => screen.getByRole('listitem', { name })
+    const openBoard = (status: BoardStatus) => {
+      const board = createBoardSync(
+        new BroadcastChannel(SYNC_CHANNEL_NAME),
+        () => {},
+        () => status,
+      )
+      boards.push(board)
+      return board
+    }
+    const boards: { close(): void }[] = []
+    afterEach(async () => {
+      vi.useRealTimers()
+      boards.splice(0).forEach((b) => b.close())
+      // Let the goodbyes land now, not in the next test's console.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    it('lists what to fix before the first round, from what the board says', async () => {
+      render(<HostConsole />)
+      expect(item(/^Board window open: not ready/)).toHaveTextContent(
+        'Click Open board window',
+      )
+      openBoard({ fullscreen: true, soundOn: false })
+      await waitFor(() =>
+        expect(item(/^Board window open: ready/)).toBeInTheDocument(),
+      )
+      expect(item(/^Board full screen: ready/)).toBeInTheDocument()
+      expect(item(/^Sound on: not ready/)).toHaveTextContent(
+        'Click Turn sound on in the board window',
+      )
+    })
+
+    it('notices when the board window closes, or goes quiet', async () => {
+      // Testing Library's waitFor hangs on faked timeouts; vi.waitFor doesn't.
+      // The host's questions are faked too, or a slow run lets one through.
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      })
+      render(<HostConsole />)
+      const board = openBoard({ fullscreen: true, soundOn: true })
+      await vi.waitFor(() =>
+        expect(item(/^Board window open: ready/)).toBeInTheDocument(),
+      )
+      act(() => vi.advanceTimersByTime(BOARD_SILENT_MS - 100))
+      expect(item(/^Board window open: ready/)).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(100))
+      expect(item(/^Board window open: not ready/)).toBeInTheDocument()
+      board.sendStatus()
+      await vi.waitFor(() =>
+        expect(item(/^Board window open: ready/)).toBeInTheDocument(),
+      )
+      board.close()
+      await vi.waitFor(() =>
+        expect(item(/^Board window open: not ready/)).toBeInTheDocument(),
+      )
+    })
+
+    it('asks the board how it is every couple of seconds, until it closes', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      // A board window stand-in that only counts the host's questions.
+      const board = new BroadcastChannel(SYNC_CHANNEL_NAME)
+      let asked = 0
+      board.onmessage = (event: MessageEvent<{ type?: string }>) => {
+        if (event.data.type === SyncMessageType.STATUS_REQUEST) asked += 1
+      }
+      boards.push(board)
+      // Not vi.waitFor: with faked timers it moves the clock on as it checks.
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+      const { unmount } = render(<HostConsole />)
+      await settle()
+      expect(asked).toBe(1)
+      vi.advanceTimersByTime(BOARD_POLL_MS - 1)
+      await settle()
+      expect(asked).toBe(1)
+      vi.advanceTimersByTime(1)
+      await settle()
+      expect(asked).toBe(2)
+      unmount()
+      vi.advanceTimersByTime(BOARD_POLL_MS * 3)
+      await settle()
+      expect(asked).toBe(2)
+    })
+
+    it('during play, warns about the first thing wrong on the TV', async () => {
+      const board = openBoard({ fullscreen: false, soundOn: false })
+      await startSmithsVsJoneses()
+      expect(screen.queryByRole('listitem', { name: /ready/ })).toBeNull()
+      // Full screen and sound are both off: one line, for full screen.
+      await waitFor(() =>
+        expect(screen.getAllByText(/^TV: /).map((p) => p.textContent)).toEqual([
+          'TV: On the TV, click Full screen on the board, or press F.',
+        ]),
+      )
+      board.close()
+      await waitFor(() =>
+        expect(screen.getByText(/^TV: /)).toHaveTextContent(
+          'TV: Click Open board window, then drag it onto the TV.',
+        ),
+      )
+    })
+  })
 
   it('starts on the game setup screen', () => {
     render(<HostConsole />)
