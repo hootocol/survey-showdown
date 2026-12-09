@@ -80,6 +80,14 @@ export interface HandsFree {
   onTimeUp: () => void
 }
 
+/** Words heard, with the recognizer's other guesses at them. */
+interface Said {
+  said: string
+  alternatives: string[]
+  /** Where the game was when they were finished. */
+  at: unknown
+}
+
 type Outcome =
   /** `at`: the moment it was made for; once the game moves on, it's withdrawn. */
   | { kind: 'call'; suggestion: Suggestion; at: unknown }
@@ -103,7 +111,7 @@ export function MicPanel(props: MicPanelProps) {
     )
   }
   const speech = useSpeech(addLog)
-  const { stop } = speech
+  const { stop, cancel } = speech
   const hands = props.hands ?? null
   const [auto, setAuto] = usePersistentChoice<AutoAccept>(
     localStorage,
@@ -114,15 +122,37 @@ export function MicPanel(props: MicPanelProps) {
   const [judging, setJudging] = useState(false)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   // The latest props, switch and listen, for a call (or key) that arrives later.
-  const latest = useRef({ props, auto, listen, toggle })
+  const listening = speech.listening
+  const latest = useRef({ props, auto, listen, toggle, listening, judgeNext })
   useEffect(() => {
-    latest.current = { props, auto, listen, toggle }
+    latest.current = { props, auto, listen, toggle, listening, judgeNext }
   })
   // Each listen gets a number: only the newest one's call is used.
   const request = useRef(0)
   useEffect(() => () => void request.current++, [])
-  // Hands-free, bumped to listen again: after silence, or no answer caught.
+  // Hands-free, bumped to listen again: after silence, or words heard.
   const [again, setAgain] = useState(0)
+  // Hands-free, the mic stays on while Claude judges: what's said meanwhile
+  // waits here, to be judged in order against the question then up.
+  const waiting = useRef<Said[]>([])
+  const judgingNow = useRef(false)
+  // Bumped to drop the calls in flight: the host moved the game on.
+  const round = useRef(0)
+  useEffect(() => () => void round.current++, [])
+  // The mic itself moved the game on (it recorded an answer): it's already
+  // listening for the next one, so it isn't restarted (which would cut that
+  // answer off).
+  const movedByMic = useRef(false)
+  const seenMoment = useRef(moment)
+  // Claude failed: the mic stays off until the game moves on or the host
+  // starts it, even if it was already due to listen again.
+  const halted = useRef(false)
+  // Bumped when a call is done: the next waiting is judged once the game has
+  // caught up with that call (an answer recorded moves to the next question).
+  // This effect must come after the one that updates `latest`, so it reads
+  // the new question.
+  const [judged, setJudged] = useState(0)
+  useEffect(() => latest.current.judgeNext(), [judged])
   // Back-to-back silences that came too soon to be anyone thinking.
   const quickEnds = useRef(0)
   const running = hands?.running ?? false
@@ -132,13 +162,33 @@ export function MicPanel(props: MicPanelProps) {
   const [armed, setArmed] = useState(false)
   if (running && !armed) setArmed(true)
 
-  // Hands-free: listen while the clock runs, afresh for each new moment (the
-  // next question, or a try-again), and again after silence. An error stops it
-  // until the game moves on, so a failing mic or key doesn't spin.
+  // Hands-free: listen while the clock runs, and again after each thing heard
+  // or silence. When the host moves the game on, it starts afresh: what was
+  // said is for the last question. An error stops it until the game moves on,
+  // so a failing mic or key doesn't spin.
   useEffect(() => {
-    if (!running) return
+    const moved = seenMoment.current !== moment
+    seenMoment.current = moment
+    const byMic = moved && movedByMic.current
+    // Clicking (the main rounds), a move is handled where each call lands.
+    if (moved && latest.current.props.hands) {
+      halted.current = false
+      movedByMic.current = false
+      if (!byMic) {
+        // The host moved on: nothing heard or being judged counts any more,
+        // not even words Chrome is slow to hand over (at the buzzer, say).
+        waiting.current = []
+        judgingNow.current = false
+        round.current++
+        request.current++
+        setJudging(false)
+        cancel()
+      }
+    }
+    if (!running || halted.current) return
+    if (byMic && latest.current.listening) return
     latest.current.listen()
-  }, [running, moment, again])
+  }, [running, moment, again, cancel])
   // A new face-off question: listen for whoever answers first (D35).
   const { listenAt } = props
   const canListen = judge !== null && speech.supported
@@ -159,14 +209,15 @@ export function MicPanel(props: MicPanelProps) {
 
   // Hands-free, Listen (with the space bar) appears only once an error has
   // stopped the mic (silence just means listening again); until then, the mic
-  // button. It's hidden while an answer is judged (a new listen would drop it),
-  // and at the buzzer of a turn the clock ran (the turn is ending itself).
+  // button. Restarting it while Claude judges is safe: the words already heard
+  // wait their turn. It's hidden at the buzzer of a turn the clock ran (the
+  // turn is ending itself).
   const stopped =
     idle &&
     (outcome?.kind === 'error' ||
       (speech.error !== null && speech.error !== SpeechMessage.NOTHING_HEARD))
   const showButtons = !hands || stopped
-  const canRestart = !judging && (running || !armed)
+  const canRestart = running || !armed
   // Space presses whichever of Listen / Stop listening is showing. It also
   // keeps space from pressing again the button last clicked (a second strike).
   const keyWorks = judge !== null && speech.supported && showButtons
@@ -202,18 +253,18 @@ export function MicPanel(props: MicPanelProps) {
     setOutcome({ kind, text })
   }
 
-  /** Acts on Claude's call; true if nothing came of it, to listen again. */
-  const decide = (heard: Heard, at: unknown): boolean => {
+  /** Acts on Claude's call on `question`, made for the moment `at`. */
+  const decide = (heard: Heard, at: unknown, question: SurveyQuestion) => {
     const now = latest.current
     if (now.props.moment !== at) {
       tell('note', MicMessage.MOVED_ON)
-      return false
+      return
     }
     if (heard.kind === HeardKind.NOTHING) {
       addLog(MicLog.NOTHING)
-      // Hands-free, it listens again: nothing for the host to do.
+      // Hands-free, the mic is already listening: nothing for the host to do.
       if (!hands) setOutcome({ kind: 'note', text: MicMessage.NOTHING })
-      return true
+      return
     }
     let found: HeardAnswer
     if (heard.kind === HeardKind.ANSWER) {
@@ -229,26 +280,29 @@ export function MicPanel(props: MicPanelProps) {
     const { event } = suggestion
     const accept = hands !== null || now.auto === AutoAccept.ON
     if (accept && event) {
+      if (hands) movedByMic.current = true
       if (now.props.dispatch(event)) {
         addLog(MicLog.RECORDED)
         setOutcome({ kind: 'note', text: `Accepted: ${suggestion.text}` })
-        return false
+        return
       }
+      movedByMic.current = false
       addLog(MicLog.REFUSED)
     }
     setOutcome({ kind: 'call', suggestion, at })
-    return false
   }
 
   function listen() {
     if (!judge) return
     const ticket = ++request.current
-    // The call is for this moment and this question: if the game moves on
-    // while the player is still talking, it isn't judged at all.
+    // Clicking, the call is for this moment and this question: if the game
+    // moves on while the player is still talking, it isn't judged at all.
+    // (Hands-free, words wait in line: see judgeNext.)
     const at = moment
-    // Hands-free, the last answer recorded stays up until the next call.
-    setOutcome((o) => (hands && o?.kind === 'note' ? o : null))
-    setJudging(false)
+    // Hands-free, the last call stays up (an answer recorded, or one the game
+    // refused, for the host), and an answer may still be being judged.
+    setOutcome((o) => (hands && o?.kind !== 'error' ? o : null))
+    if (!hands) setJudging(false)
     const startedAt = Date.now()
     const listenAgain = () => {
       if (hands && ticket === request.current) setAgain((n) => n + 1)
@@ -266,6 +320,17 @@ export function MicPanel(props: MicPanelProps) {
     speech.listen((said, alternatives) => {
       if (ticket !== request.current) return
       quickEnds.current = 0
+      if (hands) {
+        // Back on at once, so the next answer isn't missed while Claude judges.
+        waiting.current.push({
+          said,
+          alternatives,
+          at: latest.current.props.moment,
+        })
+        listenAgain()
+        judgeNext()
+        return
+      }
       if (latest.current.props.moment !== at) {
         tell('note', MicMessage.MOVED_ON)
         return
@@ -277,7 +342,7 @@ export function MicPanel(props: MicPanelProps) {
           if (!current()) return addLog(MicLog.LATE)
           setJudging(false)
           try {
-            if (decide(heard, at)) listenAgain()
+            decide(heard, at, question)
           } catch {
             tell('error', MicMessage.FAILED)
           }
@@ -292,10 +357,72 @@ export function MicPanel(props: MicPanelProps) {
     }, onSilence)
   }
 
+  /**
+   * Hands-free: judges the oldest thing said, against the question up now,
+   * then the next. One at a time, so each is judged on the question it was
+   * said for: the one before may move the game on. Runs from calls made at
+   * earlier renders, so it reads only `latest`.
+   */
+  function judgeNext() {
+    if (judgingNow.current) return
+    const { judge, question, moment: at, bonus } = latest.current.props
+    // Said before the last answer was recorded, it was about that question
+    // (a repeat, or "no, coffee"): the next one hadn't been read out yet.
+    while (waiting.current.length > 0 && waiting.current[0].at !== at) {
+      waiting.current.shift()
+      addLog(MicLog.SAID_BEFORE)
+    }
+    const next = waiting.current.shift()
+    if (!next || !judge) {
+      setJudging(false)
+      return
+    }
+    judgingNow.current = true
+    setJudging(true)
+    const ours = round.current
+    // Still "judging" while words wait their turn: the buzzer mustn't end the
+    // turn on them.
+    const finish = () => {
+      judgingNow.current = false
+      if (waiting.current.length === 0) setJudging(false)
+    }
+    const { said, alternatives } = next
+    judge({ question, bonus, said, alternatives }).then(
+      (heard) => {
+        if (ours !== round.current) return addLog(MicLog.LATE)
+        finish()
+        try {
+          decide(heard, at, question)
+        } catch {
+          return fail(MicMessage.FAILED)
+        }
+        setJudged((n) => n + 1)
+      },
+      (e: unknown) => {
+        if (ours !== round.current) return addLog(MicLog.LATE)
+        finish()
+        // The judge's errors are written for the host (AiError, LOAD_FAILED).
+        fail(e instanceof Error ? e.message : MicMessage.FAILED)
+      },
+    )
+  }
+
+  /** Hands-free, Claude failing stops the mic until the game moves on. */
+  function fail(text: string) {
+    halted.current = true
+    waiting.current = []
+    setJudging(false)
+    round.current++
+    request.current++
+    cancel()
+    tell('error', text)
+  }
+
   /** The host's own Listen: hands-free, it starts the mic afresh. */
   function listenNow() {
     addLog(MicLog.HOST_START)
     quickEnds.current = 0
+    halted.current = false
     listen()
   }
 

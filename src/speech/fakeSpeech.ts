@@ -13,6 +13,10 @@ export interface FakeRecognition {
   /** The recognizer stops on its own (after a pause). */
   end(): void
   fail(error: string): void
+  /** Overridable per recognizer: Chrome may end a stopped one late, or never. */
+  stop(): void
+  abort(): void
+  onerror: ((event: { error: string }) => void) | null
 }
 
 /** Installs the stand-in on `window`; `last()` is the recognizer listening now. */

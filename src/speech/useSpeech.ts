@@ -75,6 +75,11 @@ const ERRORS: Record<string, string> = {
   network: SpeechMessage.OFFLINE,
 }
 
+/** How long a new mic waits for the one before it to end. */
+export const OLD_MIC_WAIT_MS = 1000
+/** How long Chrome gets to stop the mic when asked, before it's switched off. */
+export const STOP_WAIT_MS = 1500
+
 /** What the mic did, for the host's mic log: to see where it stopped. */
 export const SpeechLog = {
   ON: 'Mic on',
@@ -85,6 +90,8 @@ export const SpeechLog = {
   WONT_START: "Mic wouldn't start",
   /** A replaced mic finally ending: Chrome may not free the mic till then. */
   OLD_ENDED: 'Old mic ended',
+  WAITING: 'Waiting for the old mic to end',
+  FORCED_OFF: "Chrome didn't stop the mic, so it was switched off",
   heard: (words: string) => `Heard “${words}”`,
   error: (code: string) => `Chrome error: ${code}`,
 } as const
@@ -108,11 +115,35 @@ export function useSpeech(
     note.current = log
   })
 
+  // A dropped recognizer Chrome hasn't ended yet, and a start waiting for it:
+  // started meanwhile, a new one can lock up (heard sound, never speech, and
+  // deaf to Stop). Seen in play.
+  const ending = useRef<Recognition | null>(null)
+  const pending = useRef<(() => void) | null>(null)
+  const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const begun = useRef(new WeakSet<Recognition>())
+  // How the current recognizer ends: what was heard is handed over.
+  const finishCurrent = useRef<(() => void) | null>(null)
+
+  const startPending = useCallback(() => {
+    clearTimeout(waitTimer.current)
+    const start = pending.current
+    pending.current = null
+    start?.()
+  }, [])
+
   /** Stops the mic, unheard: its ending no longer touches this hook. */
   const drop = useCallback(() => {
+    clearTimeout(waitTimer.current)
+    clearTimeout(stopTimer.current)
+    pending.current = null
     const recognition = current.current
     current.current = null
-    recognition?.abort()
+    if (!recognition) return
+    // One never started won't end: nothing to wait for.
+    if (begun.current.has(recognition)) ending.current = recognition
+    recognition.abort()
   }, [])
 
   // Leaving the page stops the mic, and hands over nothing.
@@ -159,14 +190,9 @@ export function useSpeech(
         silent = event.error === NO_SPEECH
         setError(ERRORS[event.error] ?? SpeechMessage.FAILED)
       }
-      recognition.onend = () => {
-        // A dropped recognizer ending, at once or (in Chrome) a moment later,
-        // mustn't touch the one listening now.
-        if (current.current !== recognition) {
-          note.current?.(SpeechLog.OLD_ENDED)
-          return
-        }
+      const finish = () => {
         current.current = null
+        clearTimeout(stopTimer.current)
         setListening(false)
         if (failed) {
           if (silent) onSilence?.()
@@ -182,6 +208,19 @@ export function useSpeech(
           onSilence?.()
         }
       }
+      recognition.onend = () => {
+        // A dropped recognizer ending, at once or (in Chrome) a moment later,
+        // mustn't touch the one listening now; a new one may wait for it.
+        if (current.current !== recognition) {
+          note.current?.(SpeechLog.OLD_ENDED)
+          if (ending.current === recognition) {
+            ending.current = null
+            startPending()
+          }
+          return
+        }
+        finish()
+      }
       recognition.onaudiostart = () => {
         if (current.current === recognition) note.current?.(SpeechLog.SOUND)
       }
@@ -191,24 +230,66 @@ export function useSpeech(
       setHeard('')
       setError(null)
       current.current = recognition
-      try {
-        note.current?.(SpeechLog.ON)
-        recognition.start()
-        setListening(true)
-      } catch {
-        current.current = null
-        // The recognizer aborted above may not have ended yet, and never will
-        // for this hook: it isn't the current one any more.
-        setListening(false)
-        setError(SpeechMessage.FAILED)
-        note.current?.(SpeechLog.WONT_START)
+      finishCurrent.current = finish
+      setListening(true)
+      const begin = () => {
+        if (current.current !== recognition) return
+        try {
+          note.current?.(SpeechLog.ON)
+          recognition.start()
+          begun.current.add(recognition)
+        } catch {
+          current.current = null
+          setListening(false)
+          setError(SpeechMessage.FAILED)
+          note.current?.(SpeechLog.WONT_START)
+        }
       }
+      if (!ending.current) return begin()
+      note.current?.(SpeechLog.WAITING)
+      pending.current = begin
+      // Chrome may never end it: don't wait for ever.
+      waitTimer.current = setTimeout(() => {
+        ending.current = null
+        startPending()
+      }, OLD_MIC_WAIT_MS)
     },
-    [drop],
+    [drop, startPending],
   )
 
-  /** Stops listening now; what was heard so far is handed over. */
-  const stop = useCallback(() => current.current?.stop(), [])
+  /**
+   * Stops listening now; what was heard so far is handed over. If Chrome
+   * doesn't end the mic soon (seen in play: Stop pressed four times, the mic
+   * stayed on), it's switched off here.
+   */
+  const stop = useCallback(() => {
+    const recognition = current.current
+    const finish = finishCurrent.current
+    if (!recognition || !finish) return
+    if (!begun.current.has(recognition)) {
+      // Still waiting for the old mic: it never starts.
+      clearTimeout(waitTimer.current)
+      pending.current = null
+      return finish()
+    }
+    recognition.stop()
+    clearTimeout(stopTimer.current)
+    stopTimer.current = setTimeout(() => {
+      if (current.current !== recognition) return
+      note.current?.(SpeechLog.FORCED_OFF)
+      // Off first, so a listen from the words handed over waits for it.
+      ending.current = recognition
+      current.current = null
+      recognition.abort()
+      finish()
+    }, STOP_WAIT_MS)
+  }, [])
+
+  /** Stops listening now, handing over nothing. */
+  const cancel = useCallback(() => {
+    drop()
+    setListening(false)
+  }, [drop])
 
   return {
     supported: speechSupported(),
@@ -217,5 +298,6 @@ export function useSpeech(
     error,
     listen,
     stop,
+    cancel,
   }
 }

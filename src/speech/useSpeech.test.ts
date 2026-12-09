@@ -2,9 +2,18 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installFakeSpeech } from './fakeSpeech'
-import { SpeechLog, SpeechMessage, useSpeech } from './useSpeech'
+import {
+  OLD_MIC_WAIT_MS,
+  SpeechLog,
+  SpeechMessage,
+  STOP_WAIT_MS,
+  useSpeech,
+} from './useSpeech'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('listening with the browser', () => {
   it('says when the browser has no speech recognition', () => {
@@ -208,10 +217,119 @@ describe('listening with the browser', () => {
     proto.start = () => {
       throw new Error('busy')
     }
+    vi.useFakeTimers()
     act(() => result.current.listen(vi.fn()))
+    act(() => vi.advanceTimersByTime(OLD_MIC_WAIT_MS))
+    vi.useRealTimers()
     expect(result.current.listening).toBe(false)
     expect(result.current.error).toBe(SpeechMessage.FAILED)
     expect(log).toHaveBeenLastCalledWith(SpeechLog.WONT_START)
+  })
+
+  it('waits for the old mic to end before starting a new one: Chrome can lock up otherwise', () => {
+    const speech = installFakeSpeech()
+    const log = vi.fn()
+    const { result } = renderHook(() => useSpeech(log))
+    act(() => result.current.listen(vi.fn()))
+    const old = speech.last()
+    // Seen in play: Chrome ends an aborted mic most of a second later.
+    old.abort = () => old.onerror?.({ error: 'aborted' })
+    const done = vi.fn()
+    act(() => result.current.listen(done))
+    const next = speech.last()
+    expect(next).not.toBe(old)
+    expect(next.started).toBe(false)
+    // Listening, as far as the host can tell: it starts the moment it can.
+    expect(result.current.listening).toBe(true)
+    expect(log).toHaveBeenLastCalledWith(SpeechLog.WAITING)
+    act(() => old.end())
+    expect(next.started).toBe(true)
+    act(() => next.say('pillow'))
+    act(() => next.end())
+    expect(done).toHaveBeenCalledWith('pillow', [])
+  })
+
+  it("starts anyway if the old mic doesn't end in time", () => {
+    vi.useFakeTimers()
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn()))
+    const old = speech.last()
+    old.abort = () => {}
+    act(() => result.current.listen(vi.fn()))
+    const starts = vi.spyOn(speech.last(), 'start' as never)
+    act(() => vi.advanceTimersByTime(OLD_MIC_WAIT_MS - 1))
+    expect(speech.last().started).toBe(false)
+    act(() => vi.advanceTimersByTime(1))
+    expect(speech.last().started).toBe(true)
+    // Its late end doesn't start anything twice.
+    act(() => old.end())
+    expect(starts).toHaveBeenCalledOnce()
+    vi.useRealTimers()
+  })
+
+  it("can be stopped while it waits for the old mic, and doesn't start", () => {
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    act(() => result.current.listen(vi.fn()))
+    const old = speech.last()
+    old.abort = () => {}
+    const silence = vi.fn()
+    act(() => result.current.listen(vi.fn(), silence))
+    act(() => result.current.stop())
+    expect(result.current.listening).toBe(false)
+    expect(silence).toHaveBeenCalled()
+    act(() => old.end())
+    expect(speech.last().started).toBe(false)
+  })
+
+  it("stops when the host says, even when Chrome doesn't", () => {
+    vi.useFakeTimers()
+    const speech = installFakeSpeech()
+    const log = vi.fn()
+    const done = vi.fn()
+    const { result } = renderHook(() => useSpeech(log))
+    act(() => result.current.listen(done))
+    const stuck = speech.last()
+    // Seen in play: Stop listening pressed four times, and the mic stayed on.
+    stuck.stop = () => {}
+    stuck.abort = () => {}
+    act(() => stuck.say('pas', false))
+    act(() => result.current.stop())
+    act(() => vi.advanceTimersByTime(STOP_WAIT_MS - 1))
+    expect(result.current.listening).toBe(true)
+    act(() => vi.advanceTimersByTime(1))
+    expect(result.current.listening).toBe(false)
+    expect(done).toHaveBeenCalledWith('pas', [])
+    expect(log).toHaveBeenCalledWith(SpeechLog.FORCED_OFF)
+    // Its words handed over, a new listen waits for the stuck mic to end.
+    act(() => result.current.listen(vi.fn()))
+    expect(speech.last().started).toBe(false)
+    expect(log).toHaveBeenLastCalledWith(SpeechLog.WAITING)
+    // Chrome catching up later changes nothing.
+    act(() => stuck.say('pastry'))
+    act(() => stuck.end())
+    expect(done).toHaveBeenCalledOnce()
+    vi.useRealTimers()
+  })
+
+  it('makes a listen started from the forced stop wait for the stuck mic', () => {
+    vi.useFakeTimers()
+    const speech = installFakeSpeech()
+    const { result } = renderHook(() => useSpeech())
+    // Hands straight to a new listen, as a caller may.
+    const done = vi.fn(() => result.current.listen(vi.fn()))
+    act(() => result.current.listen(done))
+    const stuck = speech.last()
+    stuck.stop = () => {}
+    stuck.abort = () => {}
+    act(() => stuck.say('pastry'))
+    act(() => result.current.stop())
+    act(() => vi.advanceTimersByTime(STOP_WAIT_MS))
+    expect(done).toHaveBeenCalledOnce()
+    expect(speech.last()).not.toBe(stuck)
+    expect(speech.last().started).toBe(false)
+    vi.useRealTimers()
   })
 
   it('stops listening when the page goes away', () => {

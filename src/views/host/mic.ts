@@ -25,6 +25,7 @@ export const MicLog = {
   RECORDED: 'Recorded',
   REFUSED: "The game didn't take it",
   LATE: 'Claude answered after the mic restarted: dropped',
+  SAID_BEFORE: 'Said before the last answer was recorded: left out',
   HOST_START: 'Host started the mic',
   HOST_STOP: 'Host stopped the mic',
   claude: (call: string) => `Claude: ${call}`,

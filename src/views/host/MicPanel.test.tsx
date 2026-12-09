@@ -11,6 +11,7 @@ import {
   bonusP2Ready,
   buzz,
   gameWonByA,
+  makeQuestion,
   reveal,
   run,
   startBonus,
@@ -22,8 +23,10 @@ import {
 import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, GameEventType } from '../../engine/types'
 import { installFakeSpeech } from '../../speech/fakeSpeech'
+import { STOP_WAIT_MS } from '../../speech/useSpeech'
 import { HostBonus } from './HostBonus'
 import { Team } from '../../engine/types'
+import { MicPanel } from './MicPanel'
 import { HostGame } from './HostGame'
 import { MicLog, MicMessage } from './mic'
 
@@ -506,6 +509,109 @@ describe('the mic in the bonus round (D31)', () => {
     await listening(3)
   })
 
+  it("keeps listening while Claude judges, and doesn't cut off the next answer", async () => {
+    let answer1: (heard: Heard) => void = () => {}
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise((r) => (answer1 = r)))
+      .mockResolvedValueOnce({ kind: HeardKind.NONE, summary: 'Frisbee' })
+    const { speech, sent, listening, says } = live(judge)
+    await listening(1)
+    await says('lemonade')
+    // Claude is still judging question 1, and the mic is already back on.
+    expect(screen.getByText(MicMessage.JUDGING)).toBeInTheDocument()
+    await listening(2)
+    const second = speech.last()
+    act(() => second.say('a fris', false))
+    await act(async () =>
+      answer1({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-drinks',
+        summary: 'Lemonade',
+      }),
+    )
+    await question(2)
+    // Recording question 1's answer leaves the player's next answer alone.
+    expect(second.started).toBe(true)
+    expect(speech.instances).toHaveLength(2)
+    await says('a frisbee')
+    await waitFor(() => expect(judge).toHaveBeenCalledTimes(2))
+    expect(judge.mock.calls[1][0]).toMatchObject({
+      said: 'a frisbee',
+      question: expect.objectContaining({ id: 'b2' }),
+    })
+    await question(3)
+    expect(sent).toContainEqual({
+      type: GameEventType.BONUS_ANSWER,
+      answerId: null,
+      text: 'Frisbee',
+    })
+  })
+
+  it('leaves out what was said before the last answer was recorded', async () => {
+    let answer1: (heard: Heard) => void = () => {}
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise((r) => (answer1 = r)))
+      .mockResolvedValueOnce({ kind: HeardKind.PASS })
+    const { listening, says } = live(judge)
+    await listening(1)
+    await says('lemonade')
+    await listening(2)
+    // Said while Claude judged question 1, before question 2 was read out:
+    // about question 1, so it isn't judged on question 2.
+    await says('no, coffee')
+    expect(judge).toHaveBeenCalledTimes(1)
+    await act(async () =>
+      answer1({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-drinks',
+        summary: 'Lemonade',
+      }),
+    )
+    await question(2)
+    expect(logLines()).toContain(MicLog.SAID_BEFORE)
+    expect(judge).toHaveBeenCalledTimes(1)
+    await listening(3)
+    await says('pass')
+    await waitFor(() => expect(judge).toHaveBeenCalledTimes(2))
+    expect(judge.mock.calls[1][0]).toMatchObject({
+      said: 'pass',
+      question: expect.objectContaining({ id: 'b2' }),
+    })
+    await question(3)
+  })
+
+  it('judges what was said while Claude was busy, if the game is still there', async () => {
+    let answer1: (heard: Heard) => void = () => {}
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise((r) => (answer1 = r)))
+      .mockResolvedValueOnce({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-chips',
+        summary: 'Chips',
+      })
+    const { sent, listening, says } = live(judge)
+    await listening(1)
+    await says('um')
+    await listening(2)
+    await says('chips')
+    expect(judge).toHaveBeenCalledTimes(1)
+    await act(async () => answer1({ kind: HeardKind.NOTHING }))
+    await waitFor(() => expect(judge).toHaveBeenCalledTimes(2))
+    expect(judge.mock.calls[1][0]).toMatchObject({
+      said: 'chips',
+      question: expect.objectContaining({ id: 'b1' }),
+    })
+    await question(2)
+    expect(sent).toContainEqual({
+      type: GameEventType.BONUS_ANSWER,
+      answerId: 'b1-chips',
+      text: 'Chips',
+    })
+  })
+
   it('keeps a log of what the mic and Claude did, to see where it stopped', async () => {
     const judge = heard({
       kind: HeardKind.ANSWER,
@@ -609,12 +715,32 @@ describe('the mic in the bonus round (D31)', () => {
       AiMessage.BAD_KEY,
     )
     expect(logLines()).toContain(AiMessage.BAD_KEY)
-    // Give a wrongly restarted mic the chance to show itself.
+    // The mic is off (whether or not it was back on while Claude judged);
+    // give a wrongly restarted one the chance to show itself.
+    const mics = speech.instances.length
     await act(() => new Promise((r) => setTimeout(r, 150)))
-    expect(speech.instances).toHaveLength(1)
+    expect(speech.instances).toHaveLength(mics)
+    expect(speech.last().started).toBe(false)
     await user.click(button(/^Blanket/))
     await question(2)
+    await listening(mics + 1)
+  })
+
+  it('switches the mic off when Claude fails after it was back on', async () => {
+    let fail: (e: Error) => void = () => {}
+    const judge = vi.fn<Judge>(
+      () => new Promise((_, reject) => (fail = reject)),
+    )
+    const { speech, listening, says } = live(judge)
+    await listening(1)
+    await says('blanket')
     await listening(2)
+    await act(async () => fail(new AiError(AiMessage.BAD_KEY)))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AiMessage.BAD_KEY,
+    )
+    expect(speech.last().started).toBe(false)
+    expect(screen.queryByText(MicMessage.LISTENING)).toBeNull()
   })
 
   it('listens again when Chrome stops the mic by itself', async () => {
@@ -630,14 +756,141 @@ describe('the mic in the bonus round (D31)', () => {
   const micButton = () =>
     screen.queryByRole('button', { name: /^(restart mic|listen)$/i })
 
-  it("hides the mic button while Claude judges, so an answer isn't dropped", async () => {
-    const judge = vi.fn<Judge>(() => new Promise(() => {}))
-    const { listening, says } = live(judge)
+  it('lets the host restart the mic while Claude judges, keeping the answer heard', async () => {
+    let answer1: (heard: Heard) => void = () => {}
+    const judge = vi.fn<Judge>(() => new Promise((r) => (answer1 = r)))
+    const { sent, user, listening, says } = live(judge)
     await listening(1)
-    expect(micButton()).not.toBeNull()
     await says('chips')
     expect(screen.getByText(MicMessage.JUDGING)).toBeInTheDocument()
-    expect(micButton()).toBeNull()
+    await listening(2)
+    await user.click(button('Restart mic'))
+    await listening(3)
+    await act(async () =>
+      answer1({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-chips',
+        summary: 'Chips',
+      }),
+    )
+    await question(2)
+    expect(sent).toContainEqual({
+      type: GameEventType.BONUS_ANSWER,
+      answerId: 'b1-chips',
+      text: 'Chips',
+    })
+  })
+
+  it("doesn't end the turn at the buzzer while words still wait for Claude", async () => {
+    let answer1: (heard: Heard) => void = () => {}
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise((r) => (answer1 = r)))
+      .mockResolvedValueOnce({
+        kind: HeardKind.ANSWER,
+        answerId: 'b1-chips',
+        summary: 'Chips',
+      })
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 - 2500
+    const { speech, sent, listening, says } = live(judge, { ago })
+    await listening(1)
+    await says('um')
+    await listening(2)
+    // Still talking at the buzzer, with Claude still on the first.
+    act(() => speech.last().say('chips', false))
+    expect(
+      await screen.findByText(
+        /time's up/i,
+        { selector: '[role=status]' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+    await act(async () => answer1({ kind: HeardKind.NOTHING }))
+    await waitFor(() =>
+      expect(sent).toContainEqual({ type: GameEventType.BONUS_END_TURN }),
+    )
+    const answered = sent.findIndex(
+      (e) => e.type === GameEventType.BONUS_ANSWER,
+    )
+    expect(answered).toBeGreaterThanOrEqual(0)
+    expect(answered).toBeLessThan(
+      sent.findIndex((e) => e.type === GameEventType.BONUS_END_TURN),
+    )
+  })
+
+  it('drops words Chrome hands over late, once the host has clicked the answer', async () => {
+    const judge = heard({ kind: HeardKind.NONE, summary: 'Chips' })
+    const ago = DEFAULT_CONFIG.bonusSeconds[0] * 1000 - 1500
+    const { speech, sent, user, listening } = live(judge, { ago })
+    await listening(1)
+    // Seen in play: Chrome slow to stop the mic at the buzzer.
+    const slow = speech.last()
+    slow.stop = () => {}
+    act(() => slow.say('chips', false))
+    expect(
+      await screen.findByText(
+        /time's up/i,
+        { selector: '[role=status]' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+    await user.click(button(/^Chips/))
+    // Time's up and nothing left to hear: the turn ends.
+    await waitFor(() =>
+      expect(sent).toContainEqual({ type: GameEventType.BONUS_END_TURN }),
+    )
+    // Long past when the stop would have been forced.
+    await act(() => new Promise((r) => setTimeout(r, STOP_WAIT_MS + 200)))
+    expect(judge).not.toHaveBeenCalled()
+    expect(
+      sent.filter((e) => e.type === GameEventType.BONUS_ANSWER),
+    ).toHaveLength(1)
+  })
+
+  it('judges again after the host moves on while Claude was still judging', async () => {
+    const judge = vi
+      .fn<Judge>()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce({ kind: HeardKind.PASS })
+    const { user, listening, says } = live(judge)
+    await listening(1)
+    await says('sandwiches')
+    await user.click(button(/^Sandwiches/))
+    await question(2)
+    await listening(3)
+    await says('pass')
+    await waitFor(() => expect(judge).toHaveBeenCalledTimes(2))
+    expect(judge.mock.calls[1][0].question.id).toBe('b2')
+  })
+
+  it('leaves a call the game refused up for the host, as the mic listens on', async () => {
+    const speech = installFakeSpeech()
+    const judge = judging({
+      kind: HeardKind.ANSWER,
+      answerId: 'q1-chips',
+      summary: 'Chips',
+    })
+    render(
+      <MicPanel
+        judge={judge}
+        question={makeQuestion()}
+        bonus
+        moment={1}
+        suggest={() => ({
+          text: 'Chips',
+          event: { type: GameEventType.BONUS_PASS },
+        })}
+        dispatch={() => false}
+        hands={{ running: true, timeUp: false, onTimeUp: vi.fn() }}
+      />,
+    )
+    act(() => speech.last().say('chips'))
+    await act(async () => speech.last().end())
+    expect(await screen.findByText("Claude's call: Chips")).toBeInTheDocument()
+    // The mic, back on, hears silence and listens again: the call stays.
+    await act(async () => speech.last().end())
+    await waitFor(() => expect(speech.instances.length).toBeGreaterThan(2))
+    expect(screen.getByText("Claude's call: Chips")).toBeInTheDocument()
   })
 
   it('hides the mic button at the buzzer, while the turn ends itself', async () => {
