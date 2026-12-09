@@ -37,6 +37,7 @@ async function startSmithsVsJonesesWithUnmount() {
   await user.type(screen.getByLabelText('Family 2 name'), 'Joneses')
   await user.selectOptions(screen.getByLabelText('Question set'), 'General Fun')
   await user.click(screen.getByRole('button', { name: 'Start game' }))
+  await user.click(screen.getByRole('button', { name: 'Start round' }))
   return { user, unmount }
 }
 
@@ -52,6 +53,19 @@ describe('host console', () => {
   it('starts on the game setup screen', () => {
     render(<HostConsole />)
     expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+
+  it('waits to show the first question until the board is on the TV (D36)', async () => {
+    const user = userEvent.setup()
+    render(<HostConsole />)
+    await user.click(screen.getByRole('button', { name: 'Start game' }))
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    expect(screen.queryByRole('button', { name: /answer 1/i })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Open the board window and put it on the TV, then start the round.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Start round' }))
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
   })
 
   it('starts a game on the first question of the chosen pack', async () => {
@@ -246,6 +260,7 @@ describe('host console', () => {
     await user.clear(screen.getByLabelText('Round multipliers'))
     await user.type(screen.getByLabelText('Round multipliers'), '1')
     await user.click(screen.getByRole('button', { name: 'Start game' }))
+    await user.click(screen.getByRole('button', { name: 'Start round' }))
     expect(
       screen.getByRole('heading', { name: 'Name a red fruit' }),
     ).toBeInTheDocument()
@@ -341,6 +356,7 @@ describe('host console', () => {
       'General Fun',
     )
     await user.click(screen.getByRole('button', { name: 'Start game' }))
+    await user.click(screen.getByRole('button', { name: 'Start round' }))
     const status = () => screen.getByRole('status')
     const card = (family: string) =>
       screen.getByRole('group', { name: `${family} score` })

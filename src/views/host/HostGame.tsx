@@ -50,7 +50,9 @@ function describePhase(state: GameState): string {
     return `${names[state.winner]} win the game!`
   }
   const round = state.round
-  if (!round) return 'Start the round when everyone is ready.'
+  if (!round) {
+    return 'Open the board window and put it on the TV, then start the round.'
+  }
   const playing = round.controllingTeam && names[round.controllingTeam]
   // Who's up, by name, when the families gave names (D34).
   const up = upNow(state.config, round)

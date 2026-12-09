@@ -80,18 +80,14 @@ export function HostConsole() {
   useHostSync(snapshot)
   useUndoShortcuts(game.undo, game.redo)
 
-  const startGame = (config: GameConfig) => {
-    const gamePack = playablePack(chosen)
-    const started = game.dispatch({
+  // The first question waits for the host's Start round, so the board can
+  // be put on the TV first: the face-off is fair from its first word (D36).
+  const startGame = (config: GameConfig) =>
+    game.dispatch({
       type: GameEventType.START_GAME,
       config,
-      pack: gamePack,
+      pack: playablePack(chosen),
     })
-    if (!started) return
-    const first = nextQuestion(gamePack, state)
-    if (first)
-      game.dispatch({ type: GameEventType.START_ROUND, question: first })
-  }
 
   const openBoard = () =>
     window.open(
