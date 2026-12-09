@@ -6,6 +6,10 @@ export type AutoAccept = (typeof AutoAccept)[keyof typeof AutoAccept]
 export const isAutoAccept = (value: unknown): value is AutoAccept =>
   value === AutoAccept.ON || value === AutoAccept.OFF
 
+/** When Claude's code, fetched on first use, can't be fetched. */
+export const CLAUDE_LOAD_FAILED =
+  "Claude couldn't be reached. Check the internet connection, then reload the page."
+
 export const MicMessage = {
   LISTENING: 'Listening…',
   JUDGING: 'Claude is judging…',
@@ -14,8 +18,7 @@ export const MicMessage = {
   // A failed load stays failed until the page is reloaded.
   /** Anything else that goes wrong showing Claude's call. */
   FAILED: 'Something went wrong with the mic. Click the answer instead.',
-  LOAD_FAILED:
-    "Claude couldn't be reached. Check the internet connection, then reload the page.",
+  LOAD_FAILED: CLAUDE_LOAD_FAILED,
 } as const
 
 /** Lines of the mic log (with the speech hook's own: SpeechLog). */

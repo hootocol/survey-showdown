@@ -449,3 +449,31 @@
   font-style: italic;
   opacity: 0.85;
 }
+
+/* Play again (D44): under the finished game, the next set and a way to make one. */
+.play-again {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.6rem;
+  background: #150f33;
+  border: 1px solid #2f2566;
+}
+.play-again h2 {
+  margin: 0 0 0.4rem;
+}
+.play-again__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 0.9rem 0;
+}
+.play-again__row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.play-again .library__generate {
+  margin: 0.9rem 0 0;
+}

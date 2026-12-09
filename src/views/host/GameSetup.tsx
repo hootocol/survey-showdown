@@ -3,13 +3,9 @@ import { isMemberList } from '../../engine/engine'
 import type { FormEvent } from 'react'
 import type { GameConfig } from '../../engine/types'
 import { DEFAULT_CONFIG, MAX_TEAM_MEMBERS } from '../../engine/types'
-import { SAMPLE_PACKS } from '../../surveys/samples'
 import type { SurveyPack } from '../../surveys/types'
-import {
-  MIN_PLAYABLE_QUESTIONS,
-  packTitle,
-  playablePack,
-} from '../../surveys/validation'
+import { packFitProblem } from './packFit'
+import { PackPicker } from './PackPicker'
 
 interface GameSetupProps {
   /** Your own sets (made by Claude, or copied), listed after the samples. */
@@ -19,18 +15,6 @@ interface GameSetupProps {
   onPackChange: (packId: string) => void
   onStart: (config: GameConfig) => void
   error: string | null
-}
-
-const playableCount = (pack: SurveyPack) => playablePack(pack).questions.length
-
-function PackOption({ pack }: { pack: SurveyPack }) {
-  const ready = playableCount(pack) >= MIN_PLAYABLE_QUESTIONS
-  return (
-    <option value={pack.id}>
-      {packTitle(pack)}
-      {ready ? '' : ' (not ready)'}
-    </option>
-  )
 }
 
 const TARGET_HELP = 'Points to win must be a number above zero'
@@ -114,8 +98,6 @@ export function GameSetup({
   onStart,
   error,
 }: GameSetupProps) {
-  // The rounds plus one sudden-death round must fit in the set's complete questions.
-  const questionCount = playableCount(pack)
   const [familyA, setFamilyA] = useState(DEFAULT_CONFIG.teamNames.A)
   const [familyB, setFamilyB] = useState(DEFAULT_CONFIG.teamNames.B)
   const [membersA, setMembersA] = useState('')
@@ -163,16 +145,9 @@ export function GameSetup({
       setFormError(BONUS_HELP)
       return
     }
-    if (questionCount < MIN_PLAYABLE_QUESTIONS) {
-      setFormError(
-        `"${packTitle(pack)}" needs at least ${MIN_PLAYABLE_QUESTIONS} complete questions. Finish it under Question sets.`,
-      )
-      return
-    }
-    if (parsed.length >= questionCount) {
-      setFormError(
-        `This question set has ${questionCount} complete questions, so use at most ${questionCount - 1} rounds (one is kept for a sudden-death tie-break).`,
-      )
+    const misfit = packFitProblem(pack, parsed.length)
+    if (misfit) {
+      setFormError(misfit)
       return
     }
     setFormError(null)
@@ -225,26 +200,11 @@ export function GameSetup({
       <fieldset className="setup__section">
         <legend>Main game</legend>
         <div className="setup__grid">
-          <label>
-            Question set
-            <select
-              value={pack.id}
-              onChange={(e) => onPackChange(e.target.value)}
-            >
-              <optgroup label="Samples">
-                {SAMPLE_PACKS.map((p) => (
-                  <PackOption key={p.id} pack={p} />
-                ))}
-              </optgroup>
-              {ownPacks.length > 0 && (
-                <optgroup label="Your sets">
-                  {ownPacks.map((p) => (
-                    <PackOption key={p.id} pack={p} />
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
+          <PackPicker
+            ownPacks={ownPacks}
+            pack={pack}
+            onPackChange={onPackChange}
+          />
           <label>
             Points to win
             <input

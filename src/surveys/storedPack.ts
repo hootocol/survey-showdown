@@ -9,6 +9,9 @@ import { SurveySource } from './types'
 /** A fresh id for a set, question or answer. */
 export const createId = (): string => crypto.randomUUID()
 
+/** A set's timestamps: now, as an ISO string. */
+export const now = (): string => new Date().toISOString()
+
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 const isString = (v: unknown): v is string => typeof v === 'string'

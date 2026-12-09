@@ -17,6 +17,24 @@ import {
   SyncMessageType,
 } from '../../sync/boardSync'
 import { saveLibrary } from '../../surveys/library'
+import { loadHistory, saveHistory } from '../../engine/persistence'
+import {
+  bonusP1Answering,
+  bonusP2Answering,
+  bonusP2Answers,
+  bonusRevealAll,
+  faceoffWon,
+  gameWonByA,
+  play,
+  reveal,
+  startGame,
+  startRound,
+  strike,
+} from '../../engine/testFixtures'
+import type { GameEvent } from '../../engine/types'
+import { DEFAULT_CONFIG, GameEventType, Team } from '../../engine/types'
+import { holidayPack } from '../../surveys/samples/holidayPack'
+import type { SurveyPack, SurveyQuestion } from '../../surveys/types'
 import { blankPack } from '../../surveys/testPacks'
 import { buildQuestion } from '../../surveys/samples/build'
 import { MEMBERS_HELP } from './GameSetup'
@@ -518,5 +536,131 @@ describe('host console', () => {
     await user.click(screen.getByRole('button', { name: 'Start game' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/multipliers/i)
     expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+  })
+
+  describe('playing again (D44)', () => {
+    /** A finished game between the Smiths and the Joneses, saved as if played. */
+    const saveGame = (events: GameEvent[], pack?: SurveyPack) => {
+      const [start, ...rest] = events
+      if (start.type !== GameEventType.START_GAME) throw new Error('no start')
+      const config = {
+        ...start.config,
+        teamNames: { A: 'Smiths', B: 'Joneses' },
+        teamMembers: { A: ['Ann', 'Al'], B: [] },
+      }
+      saveHistory(localStorage, {
+        events: [{ ...start, config, ...(pack && { pack }) }, ...rest],
+        redoStack: [],
+      })
+      return config
+    }
+    const bonusDone = () => [
+      ...bonusP2Answering(),
+      ...bonusP2Answers(),
+      ...bonusRevealAll(),
+    ]
+    const playAgain = () => screen.queryByRole('region', { name: 'Play again' })
+
+    it('starts the next game with the same families, on the set picked', async () => {
+      const config = saveGame(bonusDone())
+      const user = userEvent.setup()
+      render(<HostConsole />)
+      await user.selectOptions(
+        within(playAgain()!).getByLabelText('Question set'),
+        'Holiday Party',
+      )
+      await user.click(screen.getByRole('button', { name: 'Play again' }))
+
+      const [start, ...rest] = loadHistory(localStorage)!.events
+      expect(rest).toEqual([])
+      expect(start).toMatchObject({ config, pack: { title: 'Holiday Party' } })
+      expect(playAgain()).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Start round' }))
+      expect(
+        screen.getByRole('heading', { name: holidayPack.questions[0].text }),
+      ).toBeInTheDocument()
+      expect(score('Smiths')).toHaveTextContent('0')
+      // Undo goes back as far as the setup screen, not into the old game.
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    })
+
+    it('is the next step once the bonus round is over', () => {
+      saveGame(bonusDone())
+      render(<HostConsole />)
+      expect(
+        [...document.querySelectorAll('.button--primary')].map(
+          (b) => b.textContent,
+        ),
+      ).toEqual(['Play again'])
+    })
+
+    it('is offered, but not pushed, before the bonus round is played', () => {
+      saveGame(gameWonByA())
+      render(<HostConsole />)
+      expect(
+        within(playAgain()!).getByRole('button', { name: 'Play again' }),
+      ).not.toHaveClass('button--primary')
+    })
+
+    /**
+     * The Smiths win on a failed steal, so Cherry, Strawberry and Plum are
+     * still hidden. `bonusQuestions` decides whether a bonus round can follow.
+     */
+    const wonWithAnswersHidden = (bonusQuestions: SurveyQuestion[]) => {
+      const fruit = {
+        ...blankPack('2026-12-09T00:00:00Z'),
+        title: 'Fruit',
+        questions: [
+          fruitQuestion('f1', 'Name a red fruit'),
+          fruitQuestion('f2', 'Name a green fruit'),
+        ],
+        bonusQuestions,
+      }
+      saveGame(
+        [
+          startGame({ ...DEFAULT_CONFIG, targetScore: 40 }),
+          startRound(fruit.questions[0]),
+          reveal('f1-a1'),
+          faceoffWon(Team.A),
+          play,
+          strike(),
+          strike(),
+          strike(),
+          strike(),
+        ],
+        fruit,
+      )
+    }
+    const primary = () =>
+      [...document.querySelectorAll('.button--primary')].map(
+        (b) => b.textContent,
+      )
+
+    it('with no bonus round to play, waits for the last answers to go up', async () => {
+      wonWithAnswersHidden([])
+      const user = userEvent.setup()
+      render(<HostConsole />)
+      expect(primary()).toEqual(['Reveal the rest'])
+      await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))
+      expect(primary()).toEqual(['Play again'])
+    })
+
+    it('with a bonus round to play, it too waits for the last answers', async () => {
+      wonWithAnswersHidden(holidayPack.bonusQuestions!)
+      const user = userEvent.setup()
+      render(<HostConsole />)
+      expect(primary()).toEqual(['Reveal the rest'])
+      await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))
+      expect(primary()).toEqual(['Play the bonus round'])
+    })
+
+    it('stays out of the way while the bonus round is being played', () => {
+      saveGame(bonusP1Answering())
+      render(<HostConsole />)
+      expect(playAgain()).toBeNull()
+    })
   })
 })

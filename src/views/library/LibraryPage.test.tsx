@@ -246,6 +246,27 @@ describe('generating with Claude', () => {
     expect(saved()[0].questions).toHaveLength(8)
   })
 
+  it('keeps the topic for another try when writing fails meanwhile', async () => {
+    saveLibrary(localStorage, [mine()])
+    const held = heldReply(
+      Anthropic.APIError.generate(429, undefined, 'x', new Headers()),
+    )
+    const { claude } = fakeClaude(held.reply)
+    const user = userEvent.setup()
+    render(<LibraryPage claude={claude} />)
+    await user.type(screen.getByLabelText('Topic'), 'snacks')
+    await user.click(button('Generate a question set'))
+    await user.click(
+      within(entry('Mine')).getByRole('button', { name: 'Edit' }),
+    )
+    held.release()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AiMessage.RATE_LIMITED,
+    )
+    await user.click(button('Done'))
+    expect(screen.getByLabelText('Topic')).toHaveValue('snacks')
+  })
+
   it('keeps the set open until its new questions are in', async () => {
     const held = heldReply({ questions: questions('Name a planet', 3) })
     const { claude } = fakeClaude(held.reply)

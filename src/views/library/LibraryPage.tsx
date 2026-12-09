@@ -1,23 +1,20 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { routeHref, Route } from '../../app/useHashRoute'
-import { countProblem, generateSet, GENERATE_LIMITS } from '../../ai/generate'
 import { useClaude } from '../../ai/useClaude'
 import { duplicatePack } from '../../surveys/library'
+import { now } from '../../surveys/storedPack'
 import { SAMPLE_PACKS } from '../../surveys/samples'
 import type { SurveyPack } from '../../surveys/types'
 import { useLibrary } from '../../surveys/useLibrary'
 import { packProblems, packTitle } from '../../surveys/validation'
+import { GenerateSetForm } from './GenerateSetForm'
+import { useGenerateDraft } from './useGenerateDraft'
 import { PackEditor } from './PackEditor'
-import { plural, useClaudeTask, WRITING } from './claudeTask'
-import { CountInput, TaskStatus } from './TaskControls'
+import { plural, useClaudeTask } from './claudeTask'
+import { TaskStatus } from './TaskControls'
 import '../host/host.css'
 import './library.css'
-
-const now = () => new Date().toISOString()
-
-const SET = GENERATE_LIMITS.SET
 
 /**
  * The question set library: the samples, your own sets, and the set editor. Sets
@@ -33,8 +30,7 @@ export function LibraryPage({
   const claude = given === undefined ? stored : given
   const library = useLibrary(localStorage)
   const generating = useClaudeTask()
-  const [topic, setTopic] = useState('')
-  const [count, setCount] = useState<number>(SET.start)
+  const draft = useGenerateDraft()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const editing = library.packs.find((p) => p.id === editingId) ?? null
@@ -42,24 +38,6 @@ export function LibraryPage({
   const open = (pack: SurveyPack) => {
     library.savePack(pack)
     setEditingId(pack.id)
-  }
-
-  const generate = (event: FormEvent) => {
-    event.preventDefault()
-    if (!claude) return
-    const problem = countProblem(count, SET, 'questions')
-    if (problem) {
-      generating.refuse(problem)
-      return
-    }
-    void generating.run(async () => {
-      const pack = await generateSet(claude, { topic, count }, now())
-      library.savePack(pack)
-      // Opened, unless the host went on to edit another set meanwhile.
-      setEditingId((current) => current ?? pack.id)
-      setTopic('')
-      return `Claude wrote ${plural(pack.questions.length, 'question')} and ${plural(pack.bonusQuestions?.length ?? 0, 'bonus question')}.`
-    })
   }
 
   const entry = (pack: SurveyPack, own: boolean) => {
@@ -160,41 +138,16 @@ export function LibraryPage({
           />
         ) : (
           <>
-            <form className="library__generate" onSubmit={generate} noValidate>
-              <h2>Generate a question set</h2>
-              {!claude && (
-                <p className="host__note">
-                  Claude writes the question sets. Add your Anthropic API key in{' '}
-                  <a href={routeHref(Route.SETTINGS)}>Settings</a> first.
-                </p>
-              )}
-              <div className="library__generate-fields">
-                <label>
-                  Topic
-                  <input
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder="optional, e.g. a summer camping trip"
-                    disabled={generating.busy}
-                  />
-                </label>
-                <CountInput
-                  label="Questions"
-                  value={count}
-                  onChange={setCount}
-                  min={SET.min}
-                  max={SET.max}
-                  disabled={generating.busy}
-                />
-                <button
-                  type="submit"
-                  className="button button--primary"
-                  disabled={!claude || generating.busy}
-                >
-                  {generating.busy ? WRITING : 'Generate a question set'}
-                </button>
-              </div>
-            </form>
+            <GenerateSetForm
+              claude={claude}
+              task={generating}
+              draft={draft}
+              onGenerated={(pack) => {
+                library.savePack(pack)
+                // Opened, unless the host went on to edit another set meanwhile.
+                setEditingId((current) => current ?? pack.id)
+              }}
+            />
 
             <section className="library__section">
               <h2>Your sets</h2>

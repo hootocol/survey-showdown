@@ -3,9 +3,10 @@ import { GAME_TITLE } from '../../app/brand'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { routeHref, Route } from '../../app/useHashRoute'
 import { toBoardView } from '../../engine/boardView'
+import { canApply } from '../../engine/engine'
 import type { GameHistory } from '../../engine/history'
 import type { GameConfig } from '../../engine/types'
-import { GameEventType, GamePhase } from '../../engine/types'
+import { BonusPhase, GameEventType, GamePhase } from '../../engine/types'
 import { bonusQuestionsFor, nextQuestion } from '../../game/questions'
 import { useGame } from '../../game/useGame'
 import type { ThemeId } from '../../settings/theme'
@@ -25,6 +26,7 @@ import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
 import { loadJudge } from './mic'
+import { PlayAgain } from './PlayAgain'
 import { speechSupported } from '../../speech/useSpeech'
 import { OPEN_BOARD } from '../board/controls'
 import { readyChecks } from './readiness'
@@ -108,6 +110,16 @@ export function HostConsole() {
     )
 
   const notStarted = state.phase === GamePhase.NOT_STARTED
+  const bonusQuestions = bonusQuestionsFor(pack, state)
+  // Play again once the game is won, unless the bonus round is under way (D44).
+  const bonusDone = state.bonus?.phase === BonusPhase.COMPLETE
+  const canPlayAgain =
+    state.phase === GamePhase.GAME_OVER && (state.bonus === null || bonusDone)
+  const playAgain = () => {
+    const { config } = state
+    game.newGame()
+    startGame(config)
+  }
 
   return (
     <div className="host">
@@ -219,9 +231,28 @@ export function HostConsole() {
               <HostGame
                 state={state}
                 upcoming={nextQuestion(pack, state)}
-                bonusQuestions={bonusQuestionsFor(pack, state)}
+                bonusQuestions={bonusQuestions}
                 dispatch={game.dispatch}
                 judge={judge}
+              />
+            )}
+            {canPlayAgain && (
+              <PlayAgain
+                ownPacks={library.packs}
+                pack={chosen}
+                onPackChange={setPackId}
+                rounds={state.config.multipliers.length}
+                onPlay={playAgain}
+                onGenerated={(generated) => {
+                  library.savePack(generated)
+                  setPackId(generated.id)
+                }}
+                // After the bonus round, or with none to play, it's what's next,
+                // once the last answers are up.
+                primary={
+                  (bonusDone || bonusQuestions === null) &&
+                  !canApply(state, { type: GameEventType.REVEAL_REST })
+                }
               />
             )}
           </>

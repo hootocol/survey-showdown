@@ -118,10 +118,13 @@ function BonusStart({
   line,
   questions,
   dispatch,
+  next,
 }: {
   line: string[]
   questions: SurveyQuestion[] | null
   dispatch: (event: GameEvent) => boolean
+  /** Whether it's the host's next step (not while answers wait to go up). */
+  next: boolean
 }) {
   const [picked, setPicked] = useState<(string | undefined)[]>([])
   const named = line.length >= BONUS_PLAYERS
@@ -150,7 +153,7 @@ function BonusStart({
         ))}
       <button
         type="button"
-        className="button button--primary"
+        className={`button ${next && questions ? 'button--primary' : ''}`}
         disabled={!questions || same}
         onClick={() =>
           questions &&
@@ -432,6 +435,7 @@ export function HostGame({
             line={config.teamMembers[state.winner]}
             questions={bonusQuestions}
             dispatch={dispatch}
+            next={!can(revealRest)}
           />
         )}
         {gameOver && !bonusQuestions && (

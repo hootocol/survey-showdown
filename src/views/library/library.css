@@ -129,7 +129,8 @@
   border-radius: 10px;
   background: #1d1640;
 }
-.library__generate h2 {
+.library__generate h2,
+.library__generate h3 {
   margin-top: 0;
 }
 .library__generate-fields {
