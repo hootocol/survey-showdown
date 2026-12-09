@@ -95,6 +95,30 @@ describe('board view', () => {
     expect(toBoardView(run([named])).up).toEqual({})
   })
 
+  it('says who won the bank, and for how much, once the round is won', () => {
+    const opening = [
+      startGame({ ...DEFAULT_CONFIG, multipliers: [2] }),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      play,
+    ]
+    expect(toBoardView(run(opening)).award).toBeNull()
+    const stolen = [
+      ...opening,
+      strike(),
+      strike(),
+      strike(),
+      reveal('q1-blanket'),
+    ]
+    expect(toBoardView(run(stolen)).award).toEqual({
+      team: Team.B,
+      bank: 65,
+      multiplier: 2,
+      points: 130,
+    })
+  })
+
   it('has no tiles before the first round', () => {
     const view = toBoardView(run([startGame()]))
     expect(view.tiles).toEqual([])

@@ -12,6 +12,12 @@ const POINTS_NAMES: Readonly<Record<number, string>> = {
   3: 'Triple points',
 }
 
+/** What a round's points are called: null for a single round. */
+export function pointsName(multiplier: number): string | null {
+  if (multiplier <= 1) return null
+  return POINTS_NAMES[multiplier] ?? `×${multiplier} points`
+}
+
 export const SUDDEN_DEATH_TITLE: RoundTitle = {
   title: 'Sudden death',
   detail: 'Top answer only',
@@ -21,12 +27,8 @@ export const SUDDEN_DEATH_TITLE: RoundTitle = {
 export function roundTitle(view: BoardView): RoundTitle | null {
   if (view.roundNumber === null) return null
   if (view.isSuddenDeath) return SUDDEN_DEATH_TITLE
-  const { multiplier } = view
   return {
     title: `Round ${view.roundNumber}`,
-    detail:
-      multiplier === 1
-        ? null
-        : (POINTS_NAMES[multiplier] ?? `Points ×${multiplier}`),
+    detail: pointsName(view.multiplier),
   }
 }

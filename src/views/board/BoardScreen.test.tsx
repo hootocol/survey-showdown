@@ -80,6 +80,51 @@ describe('board screen', () => {
     ).toBeInTheDocument()
   })
 
+  it('sends the bank to the family that won it (D42)', () => {
+    const doubled = { ...config, multipliers: [2] }
+    const won = [
+      startGame(doubled),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      play,
+      strike(),
+      strike(),
+      strike(),
+      strike(),
+    ]
+    render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(run(won)), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(screen.getByLabelText('Smiths win 80 points')).toHaveTextContent(
+      '40 × 2 = 80',
+    )
+  })
+
+  it('sends a stolen bank to the family that stole it', () => {
+    const stolen = [
+      startGame(config),
+      startRound(),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      play,
+      strike(),
+      strike(),
+      strike(),
+      reveal('q1-blanket'),
+    ]
+    render(
+      <BoardScreen
+        snapshot={{ view: toBoardView(run(stolen)), theme: Theme.CLASSIC }}
+      />,
+    )
+    expect(screen.getByLabelText('Joneses win 65 points')).toHaveTextContent(
+      '+65',
+    )
+  })
+
   it("names who's up under each family, when they gave names (D34)", () => {
     const named = {
       ...config,

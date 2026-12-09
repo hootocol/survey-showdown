@@ -12,6 +12,7 @@ import { HarvestDecor, HarvestIcons } from './HarvestDecor'
 import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
 import type { RoundTitle } from './roundTitle'
+import { useCountUp } from './useCountUp'
 import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/bungee/400.css'
@@ -131,6 +132,17 @@ export function BoardScreen({
   )
 }
 
+/** A family's score: it counts up as a won bank arrives (D42). */
+function Score({ score }: { score: number }) {
+  const { shown, settled } = useCountUp(score)
+  // Keyed by the score it settles on, so it pops once, when it gets there.
+  return (
+    <span key={settled} className="family__score">
+      {shown}
+    </span>
+  )
+}
+
 function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
   const role = turnRole(view, team)
   const turnLabel = role && TURN_LABELS[role]
@@ -149,10 +161,7 @@ function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
           {view.up[team]}
         </span>
       )}
-      {/* Keyed by score so the number pops each time it changes. */}
-      <span key={view.scores[team]} className="family__score">
-        {view.scores[team]}
-      </span>
+      <Score score={view.scores[team]} />
       {winner && <span className="family__badge">Winners!</span>}
     </div>
   )

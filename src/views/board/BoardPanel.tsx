@@ -1,4 +1,7 @@
 import type { BoardTile, BoardView } from '../../engine/boardView'
+import { Team } from '../../engine/types'
+import { bankAwardText } from './bankAward'
+import { pointsName, SUDDEN_DEATH_TITLE } from './roundTitle'
 import { tileTextSize } from './tileText'
 
 /** Two columns of 4 slots for up to 8 answers, of 5 for 9–10 (D16). */
@@ -10,11 +13,9 @@ const ROWS = 4
 const TALL_ROWS = 5
 
 function multiplierLabel(view: BoardView): string | null {
-  if (view.isSuddenDeath) return 'Sudden death'
-  if (view.multiplier === 2) return 'Double points'
-  if (view.multiplier === 3) return 'Triple points'
-  if (view.multiplier > 1) return `×${view.multiplier} points`
-  return null
+  return view.isSuddenDeath
+    ? SUDDEN_DEATH_TITLE.title
+    : pointsName(view.multiplier)
 }
 
 /** The answer board for the current round: bank, multiplier, strikes and tiles. */
@@ -36,6 +37,16 @@ export function BoardPanel({ view }: { view: BoardView }) {
           {view.bank}
         </span>
         <Strikes count={view.strikes} />
+        {/* The won bank flies over to the winners' score (D42). */}
+        {view.award && (
+          <span
+            key={view.roundNumber}
+            className={`bank-award bank-award--to-${view.award.team === Team.A ? 'left' : 'right'}`}
+            aria-label={`${view.teamNames[view.award.team]} win ${view.award.points} points`}
+          >
+            {bankAwardText(view.award)}
+          </span>
+        )}
       </header>
       <ol
         className="board__tiles"

@@ -62,7 +62,17 @@ export interface BoardView {
   faceoffTurn: TeamId | null
   /** Who's up in each family that gave names (D34). */
   up: Partial<Record<TeamId, string>>
+  /** Once a round is won: who won its bank, and for how much (D42). */
+  award: BankAward | null
   bonus: BonusView | null
+}
+
+/** A won round's bank, multiplied into the points the family gets. */
+export interface BankAward {
+  team: TeamId
+  bank: number
+  multiplier: number
+  points: number
 }
 
 /** One bonus answer on the board; null until turned over (or while covered). */
@@ -169,6 +179,15 @@ export function toBoardView(state: GameState): BoardView {
     faceoffWinner: round?.faceoffWinner ?? null,
     faceoffTurn: round?.faceoffTurn ?? null,
     up: upNow(state.config, round),
+    award:
+      round?.awardedTo != null
+        ? {
+            team: round.awardedTo,
+            bank: round.bank,
+            multiplier: round.multiplier,
+            points: round.pointsAwarded,
+          }
+        : null,
     bonus: state.bonus && toBonusView(state.bonus, state.config),
   }
 }

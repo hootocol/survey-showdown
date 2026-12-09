@@ -18,7 +18,7 @@ describe("a round's title card", () => {
     })
     expect(roundTitle({ ...round1, multiplier: 5 })).toEqual({
       title: 'Round 1',
-      detail: 'Points ×5',
+      detail: '×5 points',
     })
   })
 
