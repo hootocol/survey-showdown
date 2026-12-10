@@ -19,7 +19,7 @@ const sag = (x: number) => GARLAND_TOP + GARLAND_SAG * 4 * x * (1 - x)
 
 export function HarvestDecor() {
   return (
-    <div className="harvest" aria-hidden="true">
+    <div className="stage__decor harvest" aria-hidden="true">
       <div className="harvest__garland">
         {/* The vine: a quadratic curve through the same points as sag(). */}
         <svg
@@ -112,15 +112,12 @@ export function HarvestIcons() {
   )
 }
 
-/** The topper over the title marquee: a pumpkin on a cranberry-and-gold garland. */
+/** The piece on the title marquee's cranberry-and-gold garland: a pumpkin. */
 export function HarvestTopper() {
   return (
-    <div className="marquee__topper" aria-hidden="true">
-      <div className="marquee__garland" />
-      <svg viewBox="0 0 80 64" className="topper-pumpkin">
-        <PumpkinShape color="#e0662a" />
-      </svg>
-    </div>
+    <svg viewBox="0 0 80 64" className="topper-pumpkin">
+      <PumpkinShape color="#e0662a" />
+    </svg>
   )
 }
 

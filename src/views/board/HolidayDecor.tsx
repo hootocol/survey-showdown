@@ -15,7 +15,7 @@ const PRESENTS = [
 
 export function HolidayDecor() {
   return (
-    <div className="holiday" aria-hidden="true">
+    <div className="stage__decor holiday" aria-hidden="true">
       <div className="holiday__arc holiday__arc--red" />
       <div className="holiday__arc holiday__arc--teal" />
       <div className="holiday__bulbs">
@@ -28,14 +28,14 @@ export function HolidayDecor() {
         ))}
       </div>
       <div className="holiday__garland" />
-      <div className="holiday__gifts holiday__gifts--left">
+      <div className="decor-props decor-props--left">
         {PRESENTS.map((p, i) => (
           <Present key={i} {...p} />
         ))}
         <Ornament color="#d62839" />
         <Ornament color="#e0b74a" />
       </div>
-      <div className="holiday__gifts holiday__gifts--right">
+      <div className="decor-props decor-props--right">
         <Ornament color="#2b9348" />
         <Ornament color="#d62839" />
         {[...PRESENTS].reverse().map((p, i) => (
@@ -47,7 +47,7 @@ export function HolidayDecor() {
 }
 
 /** Neon holly, snowflake and gift outlines for the side panels. */
-export function PanelIcons() {
+export function HolidayIcons() {
   return (
     <div className="panel-icons" aria-hidden="true">
       <svg viewBox="0 0 100 80" className="neon neon--green">
@@ -82,14 +82,13 @@ export function PanelIcons() {
   )
 }
 
-/** The topper over the title marquee: a star and bow on a garland. */
+/** The piece on the title marquee's garland: a star over a bow. */
 export function HolidayTopper() {
   return (
-    <div className="marquee__topper" aria-hidden="true">
-      <div className="marquee__garland" />
+    <>
       <Bow />
       <Star />
-    </div>
+    </>
   )
 }
 

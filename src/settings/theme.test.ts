@@ -26,6 +26,18 @@ describe('theme setting', () => {
     expect(renderHook(useTheme).result.current[0]).toBe(Theme.HOLIDAY)
   })
 
+  it('offers the seasonal themes by name (D40, D45)', () => {
+    expect(Object.values(Theme).map((id) => THEME_LABELS[id])).toEqual([
+      'Classic',
+      'Holiday',
+      'Thanksgiving',
+      "New Year's",
+      'Independence Day',
+      'Beach',
+    ])
+    expect(isTheme('beach')).toBe(true)
+  })
+
   it('falls back to the default for an unknown saved value', () => {
     localStorage.setItem(STORAGE_KEYS.THEME, 'disco')
     expect(renderHook(useTheme).result.current[0]).toBe(Theme.CLASSIC)

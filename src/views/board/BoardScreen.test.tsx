@@ -61,24 +61,65 @@ describe('board screen', () => {
     expect(screen.getByLabelText('2 strikes')).toBeInTheDocument()
   })
 
-  it.each([
-    [Theme.CLASSIC, null],
-    [Theme.HOLIDAY, '.holiday'],
-    [Theme.THANKSGIVING, '.harvest'],
-  ])('dresses the %s stage in its own decorations (D40)', (theme, decor) => {
-    const { container } = render(
-      <BoardScreen
-        snapshot={{ view: toBoardView(run([startGame(config)])), theme }}
-      />,
-    )
-    expect(container.querySelector(`.stage--${theme}`)).not.toBeNull()
-    for (const other of ['.holiday', '.harvest']) {
-      expect(container.querySelector(other) !== null).toBe(other === decor)
-    }
-    expect(
-      screen.getByRole('heading', { name: GAME_TITLE }),
-    ).toBeInTheDocument()
-  })
+  // Each dressed stage's own marks: its decor layer, the piece on the title's
+  // garland, and an icon that only its side panels carry.
+  const DRESSINGS = {
+    [Theme.CLASSIC]: null,
+    [Theme.HOLIDAY]: {
+      decor: '.holiday',
+      topper: '.topper-bow',
+      icon: '.neon--green',
+    },
+    [Theme.THANKSGIVING]: {
+      decor: '.harvest',
+      topper: '.topper-pumpkin',
+      icon: '.neon--amber',
+    },
+    [Theme.NEW_YEAR]: {
+      decor: '.new-year',
+      topper: '.topper-clock',
+      icon: '.neon--violet',
+    },
+    [Theme.INDEPENDENCE_DAY]: {
+      decor: '.fourth',
+      topper: '.topper-fan',
+      icon: '.neon--red',
+    },
+    [Theme.BEACH]: {
+      decor: '.beach',
+      topper: '.topper-ball',
+      icon: '.neon--aqua',
+    },
+  }
+
+  it.each(Object.values(Theme))(
+    'dresses the %s stage in its own decorations (D40, D45)',
+    (theme) => {
+      const { container } = render(
+        <BoardScreen
+          snapshot={{ view: toBoardView(run([startGame(config)])), theme }}
+        />,
+      )
+      const has = (selector: string) =>
+        container.querySelector(selector) !== null
+      expect(has(`.stage--${theme}`)).toBe(true)
+      // Classic leaves the title bare and the side panels plain.
+      expect(has('.marquee__topper')).toBe(DRESSINGS[theme] !== null)
+      expect(has('.panel-icons')).toBe(DRESSINGS[theme] !== null)
+      for (const [other, dressing] of Object.entries(DRESSINGS)) {
+        if (!dressing) continue
+        const mine = other === theme
+        expect(has(dressing.decor)).toBe(mine)
+        expect(has(`.marquee__topper ${dressing.topper}`)).toBe(mine)
+        for (const side of ['left', 'right']) {
+          expect(has(`.stage__side--${side} ${dressing.icon}`)).toBe(mine)
+        }
+      }
+      expect(
+        screen.getByRole('heading', { name: GAME_TITLE }),
+      ).toBeInTheDocument()
+    },
+  )
 
   it('sends the bank to the family that won it (D42)', () => {
     const doubled = { ...config, multipliers: [2] }
@@ -124,6 +165,23 @@ describe('board screen', () => {
       '+65',
     )
   })
+
+  it.each(Object.values(Theme))(
+    'puts the title above the board in play only on the undressed %s stage',
+    (theme) => {
+      const { container } = render(
+        <BoardScreen
+          snapshot={{
+            view: toBoardView(run([startGame(config), startRound()])),
+            theme,
+          }}
+        />,
+      )
+      expect(container.querySelector('.stage__wordmark') !== null).toBe(
+        theme === Theme.CLASSIC,
+      )
+    },
+  )
 
   it("names who's up under each family, when they gave names (D34)", () => {
     const named = {

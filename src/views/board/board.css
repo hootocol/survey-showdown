@@ -67,6 +67,28 @@
   z-index: 0;
 }
 
+/* A dressed theme's artwork: over the backdrop, under the board and panels. */
+.stage__decor {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* Props standing on the floor at each end of the stage. */
+.decor-props {
+  position: absolute;
+  bottom: 4%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6cqw;
+}
+.decor-props--left {
+  left: 1.5%;
+}
+.decor-props--right {
+  right: 1.5%;
+}
+
 /* Classic theme: indigo stage, magenta/teal accents (original, year-round). */
 .stage--classic .stage__frame {
   /* One soft studio spotlight on the board. */
@@ -127,13 +149,6 @@
 }
 
 /* ───────────── Holiday decorations ───────────── */
-
-.holiday {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
 
 .holiday__arc {
   position: absolute;
@@ -207,20 +222,6 @@
     repeating-linear-gradient(115deg, #134d26 0 0.6cqw, #1f7a3a 0.6cqw 1.2cqw);
   border-radius: 2cqw;
   filter: drop-shadow(0 0 0.6cqw #ffd86b88);
-}
-
-.holiday__gifts {
-  position: absolute;
-  bottom: 4%;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.6cqw;
-}
-.holiday__gifts--left {
-  left: 1.5%;
-}
-.holiday__gifts--right {
-  right: 1.5%;
 }
 
 .present {
@@ -1167,12 +1168,6 @@
   color: #8a2a12;
 }
 
-.harvest {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
 .harvest__garland,
 .harvest__lights {
   position: absolute;
@@ -1286,6 +1281,654 @@
 
 @media (prefers-reduced-motion: reduce) {
   .harvest__leaf {
+    animation: none;
+  }
+}
+
+/* ───────────── Fireworks (D45): shared by New Year's and Independence Day ── */
+
+.fireworks {
+  position: absolute;
+  inset: 0;
+}
+.firework {
+  position: absolute;
+  translate: -50% -50%;
+  overflow: visible;
+  stroke: currentColor;
+  fill: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.6cqw currentColor);
+  opacity: 0;
+  animation: firework-bloom 3.6s ease-out infinite;
+}
+@keyframes firework-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+/* ───────────── New Year's (D45): midnight, champagne and confetti ─────────
+   Midnight navy, champagne gold, silver and violet. Original SVG/CSS. */
+
+.stage--new-year .stage__frame {
+  background:
+    radial-gradient(ellipse 45% 55% at 50% 45%, #a77bff22, transparent 70%),
+    linear-gradient(#060818, #120d33);
+}
+.stage--new-year .stage__side {
+  background: radial-gradient(circle at 50% 45%, #241a52, #0d0a26 80%);
+  box-shadow:
+    0 0 0 0.3cqw #f3d27a,
+    0 0 1.6cqw #f3d27a88,
+    inset 0 0 1.6cqw #a77bff44;
+}
+/* A glossy black floor dusted with gold glitter. */
+.stage--new-year .stage__floor {
+  background:
+    radial-gradient(circle, #f3d27a 0 0.12cqw, transparent 0.18cqw) 0 0 / 2.3cqw
+      1.7cqw,
+    radial-gradient(circle, #dfe6f2aa 0 0.1cqw, transparent 0.16cqw) 1.1cqw
+      0.8cqw / 3.1cqw 2.2cqw,
+    radial-gradient(ellipse 50% 70% at 50% 0%, #a77bff33, transparent 70%),
+    linear-gradient(#0d0b22, #050410);
+  box-shadow: inset 0 0.4cqh 0 #f3d27a99;
+}
+
+.stage--new-year .marquee__oval {
+  background: radial-gradient(ellipse at 50% 40%, #2c1f66, #0e0a2a 70%);
+  box-shadow:
+    0 0 0 0.5cqw #f3d27a,
+    0 0 3cqw #f3d27a99,
+    inset 0 0 3cqw #000a;
+}
+.stage--new-year .marquee__bulb {
+  background: radial-gradient(circle at 40% 35%, #fff 0 20%, #f3d27a 55%);
+  box-shadow: 0 0 1cqw #f3d27a;
+}
+.stage--new-year .marquee__title {
+  color: #f4f7ff;
+  text-shadow:
+    0 0 1.4cqw #a77bff,
+    0 0.5cqh 0 #c9a64a;
+}
+.stage--new-year .marquee__garland {
+  background:
+    radial-gradient(circle, #f3d27a 0 18%, transparent 20%) 0 0 / 1.4cqw 100%,
+    radial-gradient(circle, #dfe6f2 0 14%, transparent 16%) 0.7cqw 50% / 1.4cqw
+      100%,
+    linear-gradient(#2c1f66, #1a1240);
+  filter: drop-shadow(0 0 0.5cqw #f3d27a88);
+}
+.topper-clock {
+  position: absolute;
+  left: 50%;
+  top: -60%;
+  width: 7.5cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 1cqw #f3d27a99);
+}
+.topper-clock__rim {
+  fill: #c9a64a;
+  stroke: #f3d27a;
+  stroke-width: 4;
+}
+.topper-clock__face {
+  fill: #fdf6e3;
+}
+.topper-clock__tick,
+.topper-clock__hand {
+  stroke: #1a1240;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.topper-clock__hand {
+  stroke-width: 4;
+}
+.topper-clock__hand--hour {
+  stroke-width: 6;
+}
+.topper-clock__pin {
+  fill: #c9a64a;
+}
+
+.stage--new-year .board {
+  background: linear-gradient(#1c1545, #0b0822);
+  box-shadow:
+    0 0 0 0.35cqw #f3d27a,
+    0 0 2.5cqw #f3d27a66,
+    inset 0 0 2cqw #000c;
+}
+.stage--new-year .board__multiplier,
+.stage--new-year .tile__rank {
+  color: #1a1240;
+  background: #f3d27a;
+  box-shadow: 0 0 1.2cqw #f3d27a88;
+}
+.stage--new-year .tile__face--front {
+  background: linear-gradient(#3a2a80, #1d1550);
+  box-shadow: inset 0 0 0 0.2cqw #a77bff66;
+}
+.stage--new-year .tile__points {
+  color: #5b34b8;
+}
+.stage--new-year .round-card__title {
+  color: #f4f7ff;
+  text-shadow:
+    0 0 2cqw #a77bff88,
+    0 0.6cqh 0 #c9a64a;
+}
+.stage--new-year .round-card__detail {
+  color: #1a1240;
+  background: #f3d27a;
+  box-shadow: 0 0 2cqw #f3d27a99;
+}
+
+/* Confetti drifting down behind the board. */
+.new-year__confetti span {
+  position: absolute;
+  top: -3%;
+  width: 0.5cqw;
+  height: 0.9cqw;
+  border-radius: 0.1cqw;
+  opacity: 0.85;
+  animation: confetti-fall linear infinite;
+}
+/* translate moves the piece in the stage's own axes, so it falls straight
+   down whatever its starting tilt (the inline rotate); transform spins it. */
+@keyframes confetti-fall {
+  from {
+    translate: 0 0;
+    transform: rotate(0deg);
+  }
+  to {
+    translate: 0 60cqw;
+    transform: rotate(540deg);
+  }
+}
+.new-year__swags {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 100%;
+}
+/* Round caps on a zero-length dash draw a string of beads. */
+.new-year__swags path {
+  fill: none;
+  stroke: #f3d27a;
+  stroke-width: 0.7cqw;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1.1cqw;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 0.4cqw #f3d27a);
+}
+.bottle {
+  width: 2.6cqw;
+  filter: drop-shadow(0 0.6cqh 0.6cqh #000a);
+}
+.new-year__shine {
+  fill: none;
+  stroke: #ffffff55;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.flute {
+  width: 2.2cqw;
+  transform-origin: 50% 100%;
+}
+.flute__glass {
+  fill: none;
+  stroke: #ffffffaa;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.party-hat {
+  width: 3.6cqw;
+  filter: drop-shadow(0 0.6cqh 0.6cqh #000a);
+}
+.party-hat--small {
+  width: 2.8cqw;
+}
+.party-hat__stripe {
+  stroke: #ffffffaa;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.neon--violet {
+  stroke: #a77bff;
+  filter: drop-shadow(0 0 0.5cqw #a77bff);
+}
+.neon--violet circle {
+  fill: #a77bff;
+}
+.neon--silver {
+  stroke: #dfe6f2;
+  filter: drop-shadow(0 0 0.5cqw #9fb4ff);
+}
+
+/* ───────────── Independence Day (D45): fireworks over a summer picnic ──────
+   Night navy, flag red, cream white, bright blue. Original SVG/CSS. */
+
+.stage--independence-day .stage__frame {
+  background:
+    radial-gradient(ellipse 45% 55% at 50% 45%, #2b59c333, transparent 70%),
+    linear-gradient(#050b20, #0e1d45);
+}
+.stage--independence-day .stage__side {
+  background: radial-gradient(circle at 50% 45%, #1c3270, #0a1534 80%);
+  box-shadow:
+    0 0 0 0.3cqw #d7263d,
+    0 0 1.6cqw #d7263d88,
+    inset 0 0 1.6cqw #2b59c366;
+}
+/* A gingham picnic blanket, lit by the fireworks. */
+.stage--independence-day .stage__floor {
+  background:
+    linear-gradient(#0e1d4599, transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      #d7263d66 0 1.6cqw,
+      transparent 1.6cqw 3.2cqw
+    ),
+    repeating-linear-gradient(
+      0deg,
+      #d7263d66 0 1.6cqw,
+      transparent 1.6cqw 3.2cqw
+    ),
+    #efe6d2;
+  box-shadow: inset 0 0.4cqh 0 #f7f3ea;
+}
+
+.stage--independence-day .marquee__oval {
+  background: radial-gradient(ellipse at 50% 40%, #1f3d8f, #0b1838 70%);
+  box-shadow:
+    0 0 0 0.5cqw #d7263d,
+    0 0 3cqw #d7263daa,
+    inset 0 0 3cqw #000a;
+}
+.stage--independence-day .marquee__bulb {
+  background: radial-gradient(circle at 40% 35%, #fff 0 30%, #dfe8ff 60%);
+  box-shadow: 0 0 1cqw #ffffffcc;
+}
+.stage--independence-day .marquee__title {
+  color: #f7f3ea;
+  text-shadow:
+    0 0 1.4cqw #6f9bff,
+    0 0.5cqh 0 #d7263d;
+}
+.stage--independence-day .marquee__garland {
+  background: linear-gradient(#2b59c3 0 33%, #f7f3ea 33% 66%, #d7263d 66% 100%);
+  filter: drop-shadow(0 0 0.5cqw #ffffff55);
+}
+.topper-fan {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 11cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0.4cqh 0.6cqh #000a);
+}
+.topper-star--fourth {
+  top: -80%;
+  width: 4.6cqw;
+  fill: #f7f3ea;
+  stroke: #fff;
+  filter: drop-shadow(0 0 1cqw #6f9bff);
+}
+
+.stage--independence-day .board {
+  background: linear-gradient(#13285f, #081430);
+  box-shadow:
+    0 0 0 0.35cqw #f7f3ea,
+    0 0 0 0.7cqw #d7263d,
+    0 0 2.5cqw #d7263d77,
+    inset 0 0 2cqw #000c;
+}
+.stage--independence-day .board__multiplier,
+.stage--independence-day .tile__rank {
+  background: #d7263d;
+  box-shadow: 0 0 1.2cqw #d7263d88;
+}
+.stage--independence-day .tile__face--front {
+  background: linear-gradient(#2f5fcf, #183a8c);
+  box-shadow: inset 0 0 0 0.2cqw #dfe8ff66;
+}
+.stage--independence-day .tile__points {
+  color: #b3202f;
+}
+.stage--independence-day .round-card__title {
+  color: #f7f3ea;
+  text-shadow:
+    0 0 2cqw #6f9bff88,
+    0 0.6cqh 0 #d7263d;
+}
+.stage--independence-day .round-card__detail {
+  background: #d7263d;
+  box-shadow: 0 0 2cqw #d7263d99;
+}
+
+.fourth__swags {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fourth__swag {
+  fill: none;
+  stroke-width: 0.6cqw;
+  vector-effect: non-scaling-stroke;
+}
+.fourth__swag--blue {
+  stroke: #2b59c3;
+}
+.fourth__swag--white {
+  stroke: #f7f3ea;
+}
+.fourth__swag--red {
+  stroke: #d7263d;
+}
+.fourth__fan {
+  position: absolute;
+  top: 0;
+  width: 8cqw;
+  translate: -50% 0;
+  filter: drop-shadow(0 0.4cqh 0.6cqh #000a);
+}
+.fourth__pleat {
+  stroke: #0003;
+  stroke-width: 0.8;
+}
+.watermelon {
+  width: 6cqw;
+  filter: drop-shadow(0 0.5cqh 0.5cqh #0006);
+}
+/* Sized to stay on the blanket, clear of the side panels above. */
+.sparklers {
+  width: 3.6cqw;
+  overflow: visible;
+}
+.sparklers__wire {
+  stroke: #9aa3b5;
+  stroke-width: 2;
+}
+.sparklers__spark {
+  color: #ffe08a;
+  stroke: currentColor;
+  fill: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.5cqw #ffd36b);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle 0.5s ease-in-out infinite alternate;
+}
+@keyframes sparkle {
+  from {
+    transform: scale(0.8) rotate(0deg);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.1) rotate(12deg);
+    opacity: 1;
+  }
+}
+.sparklers__jar {
+  fill: #cfe8ff66;
+  stroke: #ffffffcc;
+  stroke-width: 2;
+}
+.sparklers__lid {
+  fill: #b8c2d4;
+}
+
+.neon--red {
+  stroke: #ff4d63;
+  filter: drop-shadow(0 0 0.5cqw #ff4d63);
+}
+.neon--red circle {
+  fill: #ff4d63;
+}
+.neon--blue {
+  stroke: #6f9bff;
+  filter: drop-shadow(0 0 0.5cqw #6f9bff);
+}
+
+/* ───────────── Beach (D45): sunset over the sea ─────────────
+   Dusk sky from plum to coral, a teal sea, palms in silhouette, warm sand.
+   Original SVG/CSS. */
+
+.stage--beach .stage__frame {
+  background:
+    repeating-linear-gradient(#0000 0 1.1cqh, #ffd36b33 1.1cqh 1.35cqh) 0
+      81.4% / 100% 14% no-repeat,
+    linear-gradient(
+      #3d2466 0%,
+      #7a3478 26%,
+      #d9566b 48%,
+      #ff9a5c 62%,
+      #ffc46b 70%,
+      #1f8a95 70%,
+      #0d5866 84%
+    );
+}
+.stage--beach .stage__side {
+  background: radial-gradient(circle at 50% 45%, #145566, #0a2c38 80%);
+  box-shadow:
+    0 0 0 0.3cqw #ffd36b,
+    0 0 1.6cqw #ffd36b88,
+    inset 0 0 1.6cqw #2fd4c444;
+}
+/* Wet sand at the waterline, dry further up the beach. */
+.stage--beach .stage__floor {
+  background:
+    repeating-radial-gradient(
+      ellipse 60% 30% at 50% 120%,
+      #0000 0 1.6cqw,
+      #b98c4f33 1.6cqw 1.8cqw
+    ),
+    linear-gradient(#c99b5e, #ecd09a 40%, #f2d9a8);
+}
+
+.stage--beach .marquee__oval {
+  background: radial-gradient(ellipse at 50% 40%, #13606e, #08303b 70%);
+  box-shadow:
+    0 0 0 0.5cqw #ff6f59,
+    0 0 3cqw #ff6f59aa,
+    inset 0 0 3cqw #000a;
+}
+.stage--beach .marquee__bulb {
+  background: radial-gradient(circle at 40% 35%, #fff 0 20%, #ffd36b 55%);
+  box-shadow: 0 0 1cqw #ffd36b;
+}
+.stage--beach .marquee__title {
+  color: #fff4dc;
+  text-shadow:
+    0 0 1.4cqw #2fd4c4,
+    0 0.5cqh 0 #ff6f59;
+}
+/* A rope of shells. */
+.stage--beach .marquee__garland {
+  background:
+    radial-gradient(circle, #ffd9c7 0 18%, transparent 20%) 0 40% / 2.4cqw 100%,
+    repeating-linear-gradient(60deg, #b98c4f 0 0.35cqw, #e3b873 0.35cqw 0.7cqw);
+  filter: drop-shadow(0 0.3cqh 0.4cqh #0006);
+}
+.topper-ball {
+  position: absolute;
+  left: 50%;
+  top: -45%;
+  width: 6.5cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0.6cqh 0.6cqh #0008);
+}
+
+.stage--beach .board {
+  background: linear-gradient(#0d4a57, #06262f);
+  box-shadow:
+    0 0 0 0.35cqw #2fd4c4,
+    0 0 2.5cqw #2fd4c466,
+    0 2cqh 4cqw #0008,
+    inset 0 0 2cqw #000c;
+}
+.stage--beach .board__multiplier,
+.stage--beach .tile__rank {
+  background: #ff6f59;
+  box-shadow: 0 0 1.2cqw #ff6f5988;
+}
+.stage--beach .tile__face--front {
+  background: linear-gradient(#22b8ac, #0c6e72);
+  box-shadow: inset 0 0 0 0.2cqw #b8fff466;
+}
+.stage--beach .tile__points {
+  color: #c2402a;
+}
+.stage--beach .round-card__title {
+  color: #fff4dc;
+  text-shadow:
+    0 0 2cqw #2fd4c488,
+    0 0.6cqh 0 #ff6f59;
+}
+.stage--beach .round-card__detail {
+  background: #ff6f59;
+  box-shadow: 0 0 2cqw #ff6f5999;
+}
+
+/* The sun sets behind the board: its top half shows above it. */
+.beach__sun {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  width: 24cqw;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c8, #ffd36b 45%, #ff8a5c 72%);
+  box-shadow: 0 0 6cqw #ffb36b99;
+}
+.beach__gulls {
+  position: absolute;
+  left: 22%;
+  top: 2%;
+  width: 56%;
+}
+.beach__gulls path {
+  fill: none;
+  stroke: #1a0b20;
+  stroke-width: 0.6;
+  stroke-linecap: round;
+}
+/* The palms lean in from beyond the edges: their bases are off the stage. */
+.beach__palm {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  overflow: visible;
+}
+.beach__palm--left {
+  left: -5%;
+}
+.beach__palm--right {
+  right: -5%;
+  scale: -1 1;
+}
+.beach__trunk {
+  fill: none;
+  stroke: #1a0b20;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.beach__frond {
+  fill: #1a0b20;
+}
+.beach__coconut {
+  fill: #2e1530;
+}
+.beach__fronds {
+  transform-origin: 46px 44px;
+  animation: frond-sway 5s ease-in-out infinite alternate;
+}
+@keyframes frond-sway {
+  from {
+    transform: rotate(-2.5deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+/* Surf breaking along the top of the sand. */
+.beach__foam {
+  position: absolute;
+  inset: auto 0 15% 0;
+  width: 100%;
+  height: 3%;
+  fill: #f4fbfa;
+  opacity: 0.85;
+}
+.beach-ball {
+  width: 5cqw;
+  filter: drop-shadow(0 0.6cqh 0.6cqh #0006);
+}
+.starfish {
+  width: 3.6cqw;
+  rotate: -12deg;
+}
+.starfish polygon {
+  fill: #ff8a5c;
+  stroke: #ff8a5c;
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+.shell {
+  width: 3.2cqw;
+}
+.shell__rib {
+  stroke: #e0957a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.sandcastle {
+  width: 7cqw;
+  filter: drop-shadow(0 0.5cqh 0.5cqh #0005);
+}
+.sandcastle__pole {
+  stroke: #6b4a2a;
+  stroke-width: 2;
+}
+
+.neon--aqua {
+  stroke: #2fd4c4;
+  filter: drop-shadow(0 0 0.5cqw #2fd4c4);
+}
+.neon--coral {
+  stroke: #ff8a6b;
+  filter: drop-shadow(0 0 0.5cqw #ff6f59);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firework {
+    animation: none;
+    opacity: 0.85;
+  }
+  .new-year__confetti {
+    display: none;
+  }
+  .sparklers__spark,
+  .beach__fronds {
     animation: none;
   }
 }

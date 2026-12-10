@@ -4,14 +4,13 @@ import { TURN_LABELS } from '../turnLabels'
 import type { BoardView } from '../../engine/boardView'
 import type { TeamId } from '../../engine/types'
 import { Team } from '../../engine/types'
-import { DEFAULT_THEME, Theme } from '../../settings/theme'
+import { DEFAULT_THEME } from '../../settings/theme'
 import type { BoardSnapshot } from '../../sync/boardSync'
 import { BoardPanel } from './BoardPanel'
 import { BonusPanel } from './BonusPanel'
-import { HarvestDecor, HarvestIcons } from './HarvestDecor'
-import { HolidayDecor, PanelIcons } from './HolidayDecor'
 import { Marquee } from './Marquee'
 import type { RoundTitle } from './roundTitle'
+import { THEME_ART } from './themeArt'
 import { useCountUp } from './useCountUp'
 import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
@@ -53,19 +52,16 @@ export function BoardScreen({
 }: BoardScreenProps) {
   const theme = snapshot?.theme ?? DEFAULT_THEME
   const view = snapshot?.view
-  const holiday = theme === Theme.HOLIDAY
-  const harvest = theme === Theme.THANKSGIVING
   // The dressed stages fill the top of the screen; Classic puts the title there.
-  const dressed = holiday || harvest
-  const sideIcons = holiday ? <PanelIcons /> : harvest ? <HarvestIcons /> : null
+  const art = THEME_ART[theme]
+  const sideIcons = art && <art.Icons />
   const inRound = view !== undefined && view.roundNumber !== null
 
   return (
     <div className={`stage stage--${theme}`}>
       <div className="stage__frame">
-        {holiday && <HolidayDecor />}
-        {harvest && <HarvestDecor />}
-        {!dressed && inRound && (
+        {art && <art.Decor />}
+        {!art && inRound && (
           <p className="stage__wordmark" aria-hidden="true">
             {GAME_TITLE}
           </p>
