@@ -324,6 +324,33 @@ describe('host console', () => {
     )
   })
 
+  it('ends the face-off by itself once who answered first is known (D46)', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(
+      screen.getByRole('button', { name: 'Joneses answer first' }),
+    )
+    await user.click(answerButton(/answer 1: batteries/i))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Joneses won the face-off. Play or pass?',
+    )
+    expect(
+      screen.queryByRole('button', { name: /won the face-off/ }),
+    ).toBeNull()
+  })
+
+  it('asks who won once a face-off nobody buzzed into is over (D46)', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(answerButton(/answer 1: batteries/i))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The face-off is over: pick who won it.',
+    )
+    expect(answerButton(/answer 2: rubber bands/i)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /wrong answer/i })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Smiths won the face-off' }),
+    ).toBeEnabled()
+  })
+
   it('shows face-off misses to the host', async () => {
     const user = await startSmithsVsJoneses()
     await user.click(screen.getByRole('button', { name: /wrong answer/i }))

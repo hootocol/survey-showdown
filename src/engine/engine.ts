@@ -267,13 +267,25 @@ function reveal(state: GameState, answerId: string): GameState {
 
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
+      requireFaceoffOpen(round)
       // The top answer (or one tied with it) wins outright; otherwise the
       // other player answers.
       const top = answer.points === round.question.answers[0].points
-      return withRound(state, {
+      const next = withRound(state, {
         ...banked(round, answerId, answer.points),
         ...faceoffAnswered(round, top),
       })
+      const answering = round.faceoffTurn
+      if (answering === null) return next
+      if (top) return faceoffWon(next, answering)
+      if (round.faceoffAnswers === 0) return next
+      // The second answer: the higher one wins, a tie goes to the first.
+      const first = round.revealedIds[0]
+      const firstPoints = first === undefined ? -1 : pointsOf(round, first)
+      return faceoffWon(
+        next,
+        answer.points > firstPoints ? answering : otherTeam(answering),
+      )
     }
     case RoundPhase.PLAYING: {
       const next = withRound(state, {
@@ -309,6 +321,7 @@ function strike(state: GameState): GameState {
   const round = requireRound(state)
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
+      requireFaceoffOpen(round)
       const next = {
         ...round,
         faceoffMisses: round.faceoffMisses + 1,
@@ -317,10 +330,15 @@ function strike(state: GameState): GameState {
       // Both players missed: the next pair steps up, and buzzes in afresh.
       const bothMissed =
         next.faceoffAnswers >= FACEOFF_PAIR && round.revealedIds.length === 0
-      return withRound(
+      const after = withRound(
         state,
         bothMissed ? { ...next, faceoffAnswers: 0 } : next,
       )
+      // The second player missed after the first got one on the board.
+      const answering = round.faceoffTurn
+      return answering !== null && isFaceoffOver(next)
+        ? faceoffWon(after, otherTeam(answering))
+        : after
     }
     case RoundPhase.PLAYING: {
       const strikes = round.strikes + 1
@@ -343,6 +361,31 @@ function strike(state: GameState): GameState {
 
 /** Each face-off pair is two players, one per family. */
 const FACEOFF_PAIR = 2
+
+const pointsOf = (round: RoundState, answerId: string) =>
+  round.question.answers.find((a) => a.id === answerId)!.points
+
+/**
+ * The face-off is decided: the top answer is up, or both players have answered
+ * and one of them is on the board. When the engine knows who answered first it
+ * picks the winner then; otherwise the host does, and no more answers are
+ * taken (D46).
+ */
+export function isFaceoffOver(round: RoundState): boolean {
+  if (round.revealedIds.length === 0) return false
+  const top = round.question.answers[0].points
+  return (
+    round.faceoffAnswers >= FACEOFF_PAIR ||
+    round.revealedIds.some((id) => pointsOf(round, id) === top)
+  )
+}
+
+/** What the host is told when a decided face-off waits for its winner (D46). */
+export const FACEOFF_OVER = 'The face-off is over: pick who won it'
+
+function requireFaceoffOpen(round: RoundState) {
+  if (isFaceoffOver(round)) throw new GameRuleError(FACEOFF_OVER)
+}
 
 /** After a face-off answer: the other player's turn, or nobody's once done. */
 function faceoffAnswered(round: RoundState, done: boolean) {
@@ -395,12 +438,12 @@ function choosePlayOrPass(state: GameState, choice: PlayChoice): GameState {
   const winner = round.faceoffWinner!
   const controllingTeam =
     choice === PlayChoice.PLAY ? winner : otherTeam(winner)
-  const next = withRound(state, {
+  // The face-off reveals at most two answers, and a board has at least four.
+  return withRound(state, {
     ...round,
     controllingTeam,
     phase: RoundPhase.PLAYING,
   })
-  return isBoardCleared(next.round!) ? award(next, controllingTeam) : next
 }
 
 /** Adds the bank × multiplier to a family, records the round, and checks for a winner. */

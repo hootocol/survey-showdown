@@ -3,6 +3,7 @@ import {
   applyEvent,
   canApply,
   initialGameState,
+  isFaceoffOver,
   TurnRole,
   turnRole,
 } from './engine'
@@ -300,7 +301,7 @@ describe('who answers first in the face-off', () => {
     expect(turn([...faceoff, buzz(Team.A), reveal('q1-sandwiches')])).toBeNull()
     const both = [...faceoff, buzz(Team.A), reveal('q1-blanket'), strike()]
     expect(turn(both)).toBeNull()
-    // The host then says who won; nobody can buzz in again.
+    // The face-off is over (D46); nobody can buzz in again.
     expect(() => run([...both, buzz(Team.A)])).toThrow(GameRuleError)
   })
 
@@ -336,6 +337,132 @@ describe('who answers first in the face-off', () => {
   })
 })
 
+describe('ending the face-off by itself, once who answered is known (D46)', () => {
+  const faceoff = [startGame(), startRound()]
+  const settled = (events: GameEvent[]) => {
+    const round = run(events).round!
+    return { phase: round.phase, winner: round.faceoffWinner }
+  }
+  const wonBy = (team: TeamId) => ({
+    phase: RoundPhase.PLAY_OR_PASS,
+    winner: team,
+  })
+
+  it('goes to the player who names the top answer', () => {
+    expect(
+      settled([...faceoff, buzz(Team.A), reveal('q1-sandwiches')]),
+    ).toEqual(wonBy(Team.A))
+    const second = [...faceoff, buzz(Team.A), reveal('q1-blanket')]
+    expect(settled([...second, reveal('q1-sandwiches')])).toEqual(wonBy(Team.B))
+  })
+
+  it('goes to the higher answer once both are on the board', () => {
+    expect(
+      settled([
+        ...faceoff,
+        buzz(Team.B),
+        reveal('q1-blanket'),
+        reveal('q1-drinks'),
+      ]),
+    ).toEqual(wonBy(Team.B))
+    expect(
+      settled([
+        ...faceoff,
+        buzz(Team.B),
+        reveal('q1-drinks'),
+        reveal('q1-blanket'),
+      ]),
+    ).toEqual(wonBy(Team.A))
+  })
+
+  it('breaks a tie for the player who answered first', () => {
+    const tied = questionWithAnswers(4)
+    tied.answers[2] = { ...tied.answers[2], points: tied.answers[1].points }
+    const events = [startGame(), startRound(tied), buzz(Team.A)]
+    expect(settled([...events, reveal('qn-a1'), reveal('qn-a2')])).toEqual(
+      wonBy(Team.A),
+    )
+  })
+
+  it('goes to the only answer on the board when the other player misses', () => {
+    expect(
+      settled([...faceoff, buzz(Team.A), reveal('q1-chips'), strike()]),
+    ).toEqual(wonBy(Team.A))
+    expect(
+      settled([...faceoff, buzz(Team.A), strike(), reveal('q1-chips')]),
+    ).toEqual(wonBy(Team.B))
+  })
+
+  it('waits for the second answer when the first is below the top one', () => {
+    expect(settled([...faceoff, buzz(Team.A), reveal('q1-blanket')])).toEqual({
+      phase: RoundPhase.FACEOFF,
+      winner: null,
+    })
+  })
+
+  it('settles the next pair the same way, after both players missed', () => {
+    const nextPair = [
+      ...faceoff,
+      buzz(Team.A),
+      strike(),
+      strike(),
+      buzz(Team.B),
+    ]
+    expect(settled([...nextPair, reveal('q1-chips'), strike()])).toEqual(
+      wonBy(Team.B),
+    )
+  })
+
+  it('gives a sudden-death round to the player who names the top answer', () => {
+    const config = { ...DEFAULT_CONFIG, multipliers: [1], targetScore: 10_000 }
+    const state = run([
+      startGame(config),
+      ...roundClearedByA(1),
+      startRound(makeQuestion('q2')),
+      buzz(Team.B),
+      reveal('q2-sandwiches'),
+    ])
+    expect(state.winner).toBe(Team.B)
+    expect(state.phase).toBe(GamePhase.GAME_OVER)
+  })
+})
+
+describe('a face-off nobody buzzed into (D46)', () => {
+  const faceoff = [startGame(), startRound()]
+  const over = [
+    [...faceoff, reveal('q1-sandwiches')],
+    [...faceoff, reveal('q1-blanket'), reveal('q1-drinks')],
+    [...faceoff, reveal('q1-blanket'), strike()],
+    [...faceoff, strike(), reveal('q1-blanket')],
+  ]
+
+  it.each(over)(
+    'takes no more answers once it is over: the host picks who won',
+    (...events) => {
+      const state = run(events)
+      expect(state.round!.phase).toBe(RoundPhase.FACEOFF)
+      expect(isFaceoffOver(state.round!)).toBe(true)
+      expect(canApply(state, reveal('q1-chips'))).toBe(false)
+      expect(canApply(state, strike())).toBe(false)
+      expect(run([...events, faceoffWon(Team.B)]).round!.faceoffWinner).toBe(
+        Team.B,
+      )
+    },
+  )
+
+  it('is not over before an answer is up and the top one or both answers are in', () => {
+    const notOver = [
+      faceoff,
+      [...faceoff, reveal('q1-blanket')],
+      [...faceoff, strike()],
+      [...faceoff, strike(), strike()],
+    ]
+    for (const events of notOver) {
+      expect(isFaceoffOver(run(events).round!)).toBe(false)
+    }
+  })
+})
+
 describe('playing the board', () => {
   it('adds each revealed answer to the bank', () => {
     expect(run([...playingAsA, reveal('q1-drinks')]).round!.bank).toBe(55)
@@ -364,22 +491,6 @@ describe('playing the board', () => {
     expect(state.completedRounds).toEqual([
       { number: 1, questionId: 'q1', awardedTo: Team.A, points: 90 },
     ])
-  })
-
-  it('awards immediately if the face-off already cleared the board', () => {
-    // Every answer came out during the face-off, so there is nothing left to play.
-    const state = run([
-      startGame(),
-      startRound(),
-      reveal('q1-blanket'),
-      reveal('q1-sandwiches'),
-      reveal('q1-chips'),
-      reveal('q1-drinks'),
-      faceoffWon(Team.B),
-      play,
-    ])
-    expect(state.scores).toEqual({ A: 0, B: 90 })
-    expect(state.round!.phase).toBe(RoundPhase.COMPLETE)
   })
 
   it('moves to the steal after three strikes', () => {

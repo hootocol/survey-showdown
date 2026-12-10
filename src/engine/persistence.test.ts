@@ -7,12 +7,15 @@ import {
   bonusP1Answering,
   bonusP1Answers,
   bonusReveal,
+  buzz,
   dispatchAll,
+  faceoffWon,
+  play,
   reveal,
   startGame,
   startRound,
 } from './testFixtures'
-import { BonusPhase } from './types'
+import { BonusPhase, RoundPhase, Team } from './types'
 
 function storeRaw(value: unknown) {
   localStorage.setItem(STORAGE_KEYS.GAME_HISTORY, JSON.stringify(value))
@@ -78,6 +81,40 @@ describe('saving and resuming a game', () => {
   it('returns null when the saved data has the wrong shape', () => {
     storeRaw({ version: SAVE_FORMAT_VERSION, history: { events: 'nope' } })
     expect(loadHistory(localStorage)).toBeNull()
+  })
+
+  it('resumes a game saved before the face-off ended by itself (D46)', () => {
+    // Then the host clicked who won after the top answer; now the reveal
+    // ends the face-off, so that click would no longer replay.
+    const events = [
+      startGame(),
+      startRound(),
+      buzz(Team.A),
+      reveal('q1-sandwiches'),
+      faceoffWon(Team.A),
+      play,
+    ]
+    storeRaw({ version: 1, history: { events, redoStack: [] } })
+    const round = currentState(loadHistory(localStorage)!).round!
+    expect(round.phase).toBe(RoundPhase.PLAYING)
+    expect(round.controllingTeam).toBe(Team.A)
+    expect(round.bank).toBe(40)
+  })
+
+  it('drops what an old save could redo: the old face-off took more answers', () => {
+    const events = [
+      startGame(),
+      startRound(),
+      buzz(Team.A),
+      reveal('q1-sandwiches'),
+    ]
+    storeRaw({
+      version: 1,
+      history: { events, redoStack: [reveal('q1-chips')] },
+    })
+    const loaded = loadHistory(localStorage)!
+    expect(loaded.redoStack).toEqual([])
+    expect(currentState(loaded).round!.revealedIds).toEqual(['q1-sandwiches'])
   })
 
   it('returns null for a save from a different format version', () => {

@@ -10,8 +10,10 @@ import { applyEvent, canApply } from '../../engine/engine'
 import {
   bonusP2Ready,
   buzz,
+  faceoffWon,
   gameWonByA,
   makeQuestion,
+  play,
   reveal,
   run,
   startBonus,
@@ -256,7 +258,12 @@ describe('the mic in the main rounds', () => {
       answerId: 'q1-blanket',
       summary: 'Blanket',
     })
-    const { speech, dispatch, user } = mainRound(judge, [reveal('q1-blanket')])
+    // In play: Blanket came out in the face-off.
+    const { speech, dispatch, user } = mainRound(judge, [
+      reveal('q1-blanket'),
+      faceoffWon(Team.A),
+      play,
+    ])
     await user.click(screen.getByRole('checkbox', { name: AUTO }))
     await hear(user, speech, 'blanket')
     await screen.findByText(

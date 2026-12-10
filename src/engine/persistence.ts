@@ -1,9 +1,21 @@
 import type { GameHistory } from './history'
 import { replay } from './history'
+import type { GameEvent } from './types'
+import { GameEventType } from './types'
 import { STORAGE_KEYS } from '../storage'
 
-/** Bump when the saved shape or event format changes; older saves are then ignored. */
-export const SAVE_FORMAT_VERSION = 1
+/** Bump when the saved shape or event format changes; older saves are then converted or ignored. */
+export const SAVE_FORMAT_VERSION = 2
+
+/**
+ * Saves from before the face-off ended by itself (D46). Without the buzz-ins,
+ * the engine leaves each face-off to the host's click, as it was then; only
+ * who answered first in past face-offs is lost. Undone events are dropped too:
+ * one taken under the old face-off rules may not redo now.
+ */
+const BEFORE_FACEOFF_ENDS = 1
+const withoutBuzzes = (events: GameEvent[]) =>
+  events.filter((event) => event.type !== GameEventType.FACEOFF_BUZZ)
 
 interface SavedGame {
   version: number
@@ -27,14 +39,21 @@ export function loadHistory(
   if (raw === null) return null
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isSavedGame(parsed) || parsed.version !== SAVE_FORMAT_VERSION) {
+    if (!isSavedGame(parsed)) return null
+    let history = parsed.history
+    if (parsed.version === BEFORE_FACEOFF_ENDS) {
+      history = {
+        events: withoutBuzzes(history.events),
+        redoStack: [],
+      }
+    } else if (parsed.version !== SAVE_FORMAT_VERSION) {
       return null
     }
-    const { events, redoStack } = parsed.history
+    const { events, redoStack } = history
     // Validate the whole chain, including events that could be redone
     // (the redo stack holds the most recently undone event last).
     replay([...events, ...[...redoStack].reverse()])
-    return parsed.history
+    return history
   } catch {
     return null
   }

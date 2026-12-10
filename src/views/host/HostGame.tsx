@@ -1,7 +1,13 @@
 import type { Judge } from '../../ai/heard'
 import { HeardKind } from '../../ai/heard'
 import { AnswerStatus, answerStatus } from '../../engine/boardView'
-import { canApply, otherTeam, turnRole } from '../../engine/engine'
+import {
+  canApply,
+  FACEOFF_OVER,
+  isFaceoffOver,
+  otherTeam,
+  turnRole,
+} from '../../engine/engine'
 import { upNow } from '../../engine/lineup'
 import { TURN_LABELS } from '../turnLabels'
 import type { GameEvent, GameState } from '../../engine/types'
@@ -58,6 +64,8 @@ function describePhase(state: GameState): string {
   const up = upNow(state.config, round)
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
+      // Nobody buzzed in, so the engine can't tell who won (D46).
+      if (isFaceoffOver(round)) return `${FACEOFF_OVER}.`
       const turn = round.faceoffTurn
       if (turn) {
         const who = up[turn] ? `${up[turn]} (${names[turn]})` : names[turn]
