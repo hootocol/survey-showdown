@@ -169,7 +169,7 @@ describe('mic check (PLAN Phase 9)', () => {
     await screen.findByRole('button', { name: 'Record mic 1' })
     await record(1, [apart(20), 0.2])
     await record(2, [0.2, apart(20)])
-    expect(readTwoMics(localStorage)).toEqual({ deviceId: 'd1', swapped: true })
+    expect(readTwoMics(localStorage)).toEqual({ deviceId: 'd1' })
     expect(screen.getByText(MicCheckMessage.ON)).toBeInTheDocument()
     await user.click(button('Turn off the two-mic face-off'))
     expect(readTwoMics(localStorage)).toBeNull()
@@ -179,22 +179,13 @@ describe('mic check (PLAN Phase 9)', () => {
   })
 
   it('turns the two-mic face-off off when a check fails', async () => {
-    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    saveTwoMics(localStorage, { deviceId: null })
     const { record } = await setUp()
     expect(screen.getByText(MicCheckMessage.ON)).toBeInTheDocument()
     await record(1, [0.2, apart(GOOD_SEPARATION_DB - 3)])
     await record(2, [apart(30), 0.2])
     expect(readTwoMics(localStorage)).toBeNull()
     expect(screen.getByText(MicCheckMessage.OFF_AFTER_FAIL)).toBeInTheDocument()
-  })
-
-  it('notes mics on swapped channels', async () => {
-    const { record } = await setUp()
-    await record(1, [apart(20), 0.2])
-    await record(2, [0.2, apart(20)])
-    expect(screen.getByRole('status')).toHaveTextContent(
-      MicCheckMessage.SWAPPED,
-    )
   })
 
   it('opens the input picked, and lets go of the mic when done', async () => {

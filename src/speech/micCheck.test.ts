@@ -63,16 +63,14 @@ describe('mic check (two-mic face-off, PLAN Phase 9)', () => {
     expect(check.verdict).toBe(CheckVerdict.GOOD)
     // The weaker of the two decides.
     expect(check.separationDb).toBeCloseTo(GOOD_SEPARATION_DB + 2)
-    expect(check.swapped).toBe(false)
   })
 
-  it('still passes with the mics on swapped channels, and says so', () => {
+  it('passes mic 1 on the right and mic 2 on the left as well', () => {
     const check = judgeCheck(2, [
       measureStep(frames(apart(20), 0.2)),
       measureStep(frames(0.2, apart(20))),
     ])
     expect(check.verdict).toBe(CheckVerdict.GOOD)
-    expect(check.swapped).toBe(true)
   })
 
   it('fails mics that hear each other too well', () => {

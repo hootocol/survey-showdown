@@ -31,8 +31,6 @@ export const MicCheckMessage = {
     "Both mics came in on the same channel, or both channels carry the same sound. Set the receiver to stereo mode (not mono or safety track). A computer's 3.5 mm mic jack is usually mono, even with a stereo cable: connect the receiver by USB instead. Then record each mic once and check again.",
   ONE_CHANNEL:
     "Chrome gets only one channel from this input. A computer's 3.5 mm mic jack is usually mono: connect the receiver by USB instead (or through a USB audio interface with a stereo input), set it to stereo mode, pick it as the input, then check again.",
-  SWAPPED:
-    'Mic 1 comes in on the right channel and mic 2 on the left: fine, as long as they stay that way.',
   good: (separation: number) =>
     `Good enough: each mic picks up the other player ${db(separation)} dB quieter, so the game can tell who spoke first.`,
   ON: 'The two-mic face-off is on: it listens on both mics and lights up whoever answers first.',

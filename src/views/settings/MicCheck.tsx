@@ -135,9 +135,9 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
   }
 
   /** A passing check turns the two-mic face-off on; a failing one, off. */
-  const decide = ({ verdict, swapped }: CheckResult) => {
+  const decide = ({ verdict }: CheckResult) => {
     if (verdict === CheckVerdict.GOOD) {
-      saveTwoMics(localStorage, { deviceId: deviceId ?? null, swapped })
+      saveTwoMics(localStorage, { deviceId: deviceId ?? null })
     } else {
       clearTwoMics(localStorage)
     }
@@ -249,7 +249,6 @@ export function MicCheck({ audio = browserAudio }: { audio?: StereoAudio }) {
       {check?.verdict === CheckVerdict.GOOD && (
         <p className="host__status" role="status">
           {MicCheckMessage.good(check.separationDb)}
-          {check.swapped && ` ${MicCheckMessage.SWAPPED}`}
         </p>
       )}
       {check && check.verdict !== CheckVerdict.GOOD && (

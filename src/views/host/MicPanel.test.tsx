@@ -30,6 +30,9 @@ import { HostBonus } from './HostBonus'
 import { Team } from '../../engine/types'
 import { MicPanel } from './MicPanel'
 import { HostGame } from './HostGame'
+import { saveTwoMics } from '../../speech/twoMics'
+import type { Frame } from '../../speech/micCheck'
+import type { StereoAudio } from '../../speech/stereoInput'
 import { MicLog, MicMessage } from './mic'
 
 beforeEach(() => localStorage.clear())
@@ -195,6 +198,37 @@ describe('the mic in the main rounds', () => {
     await user.click(await screen.findByRole('button', { name: 'Not it' }))
     expect(screen.queryByText(/^Claude's call:/)).toBeNull()
     expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('waits for the face-off mics to lock in before listening by itself (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const speech = installFakeSpeech()
+    const quiet: Frame = [0, 0]
+    const audio: StereoAudio = {
+      open: vi.fn(async () => ({
+        channels: 2,
+        label: 'DJI Mic',
+        read: () => quiet,
+        stop: vi.fn(),
+      })),
+      list: vi.fn(async () => []),
+    }
+    render(
+      <HostGame
+        state={run([startGame(), startRound()])}
+        upcoming={null}
+        bonusQuestions={null}
+        dispatch={vi.fn(() => true)}
+        judge={judging(nothingHeard)}
+        stereoAudio={audio}
+      />,
+    )
+    expect(speech.instances).toHaveLength(0)
+    // The host skips the lock-in: the question goes up, and the mic listens.
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Skip the lock-in' }))
+    expect(speech.last().started).toBe(true)
   })
 
   it('accepts the call by itself when the host turns that on, and remembers it', async () => {

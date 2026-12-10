@@ -1,13 +1,25 @@
 import type { BoardView } from '../engine/boardView'
+import type { TeamId } from '../engine/types'
 import type { ThemeId } from '../settings/theme'
 
 /** The one BroadcastChannel name shared by the host console and the board window. */
 export const SYNC_CHANNEL_NAME = 'survey-showdown'
 
+/** The face-off pair locking in their mics, for the TV (D47). */
+export interface MicLockView {
+  /** The family asked to say its name now; null once both are locked. */
+  waitingFor: TeamId | null
+  locked: TeamId[]
+  /** The face-off question waits until the first pair has locked in. */
+  holdQuestion: boolean
+}
+
 /** Everything the TV board needs to draw itself. */
 export interface BoardSnapshot {
   view: BoardView
   theme: ThemeId
+  /** Set while a face-off pair's mics are on (D47). */
+  mics?: MicLockView | null
 }
 
 /** What the board window tells the host about itself (D43). */

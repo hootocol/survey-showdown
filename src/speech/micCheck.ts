@@ -47,8 +47,6 @@ export interface CheckResult {
   verdict: CheckVerdict
   /** The weaker step's separation: the one that decides. */
   separationDb: number
-  /** Mic 1 came in on the right channel. */
-  swapped: boolean
   /** The mic (1 or 2) the verdict is about: not heard, or switched off. */
   mic: number | null
 }
@@ -62,7 +60,7 @@ export function rms(samples: Float32Array): number {
 }
 
 // Floored at SILENT_LEVEL, so a silent channel reads 60-odd dB, not infinity.
-const decibels = (louder: number, quieter: number) =>
+export const decibels = (louder: number, quieter: number) =>
   20 *
   Math.log10(Math.max(louder, SILENT_LEVEL) / Math.max(quieter, SILENT_LEVEL))
 
@@ -96,7 +94,6 @@ export function judgeCheck(
   const result = (verdict: CheckVerdict, mic: number | null = null) => ({
     verdict,
     separationDb,
-    swapped: first.channel === 1,
     mic,
   })
   if (channels < 2) return result(CheckVerdict.ONE_CHANNEL)

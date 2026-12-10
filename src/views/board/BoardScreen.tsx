@@ -5,7 +5,7 @@ import type { BoardView } from '../../engine/boardView'
 import type { TeamId } from '../../engine/types'
 import { Team } from '../../engine/types'
 import { DEFAULT_THEME } from '../../settings/theme'
-import type { BoardSnapshot } from '../../sync/boardSync'
+import type { BoardSnapshot, MicLockView } from '../../sync/boardSync'
 import { BoardPanel } from './BoardPanel'
 import { BonusPanel } from './BonusPanel'
 import { Marquee } from './Marquee'
@@ -51,7 +51,12 @@ export function BoardScreen({
   clockSeconds = null,
 }: BoardScreenProps) {
   const theme = snapshot?.theme ?? DEFAULT_THEME
-  const view = snapshot?.view
+  const mics = snapshot?.mics ?? null
+  // The face-off question waits for the first pair's mics (D47).
+  const view =
+    snapshot && mics?.holdQuestion
+      ? { ...snapshot.view, questionText: null }
+      : snapshot?.view
   // The dressed stages fill the top of the screen; Classic puts the title there.
   const art = THEME_ART[theme]
   const sideIcons = art && <art.Icons />
@@ -68,7 +73,7 @@ export function BoardScreen({
         )}
         <aside className="stage__side stage__side--left">
           {sideIcons}
-          {view && <FamilyPanel view={view} team={Team.A} />}
+          {view && <FamilyPanel view={view} team={Team.A} mics={mics} />}
         </aside>
         <main className="stage__center">
           {inRound && view.bonus ? (
@@ -87,7 +92,7 @@ export function BoardScreen({
         </main>
         <aside className="stage__side stage__side--right">
           {sideIcons}
-          {view && <FamilyPanel view={view} team={Team.B} />}
+          {view && <FamilyPanel view={view} team={Team.B} mics={mics} />}
         </aside>
         <div className="stage__floor" aria-hidden="true" />
         {roundCard && (
@@ -139,8 +144,25 @@ function Score({ score }: { score: number }) {
   )
 }
 
-function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
+/** A face-off player's mic, while the pair locks in (D47). */
+function micNote(mics: MicLockView | null, view: BoardView, team: TeamId) {
+  if (mics === null) return null
+  if (mics.locked.includes(team)) return 'Mic locked in'
+  if (mics.waitingFor === team) return `Say “${view.teamNames[team]}”`
+  return null
+}
+
+function FamilyPanel({
+  view,
+  team,
+  mics,
+}: {
+  view: BoardView
+  team: TeamId
+  mics: MicLockView | null
+}) {
   const role = turnRole(view, team)
+  const mic = micNote(mics, view, team)
   const turnLabel = role && TURN_LABELS[role]
   const winner = view.winner === team
   return (
@@ -157,6 +179,7 @@ function FamilyPanel({ view, team }: { view: BoardView; team: TeamId }) {
           {view.up[team]}
         </span>
       )}
+      {mic && <span className="family__mic">{mic}</span>}
       <Score score={view.scores[team]} />
       {winner && <span className="family__badge">Winners!</span>}
     </div>

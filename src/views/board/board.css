@@ -296,6 +296,14 @@
   opacity: 0.85;
   overflow-wrap: anywhere;
 }
+/* A face-off player locking in their mic (D47): asked, then locked in. */
+.family__mic {
+  padding: 0.3cqh 1cqw;
+  border: 0.2cqw solid currentColor;
+  border-radius: 99cqw;
+  font-size: 1.4cqw;
+  line-height: 1.2;
+}
 .family__score {
   font-family: var(--font-display);
   font-weight: 400;

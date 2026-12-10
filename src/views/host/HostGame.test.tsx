@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,16 +22,18 @@ import type { Frame } from '../../speech/micCheck'
 import type { StereoAudio, StereoInput } from '../../speech/stereoInput'
 import { saveTwoMics } from '../../speech/twoMics'
 import { HostGame } from './HostGame'
-import { BuzzMessage } from './useBuzzIn'
+import { BuzzMessage } from './useFaceoffMics'
+import { SAME_SOUND_NOTE } from './micLockText'
 
 beforeEach(() => localStorage.clear())
 
-/** Two mics whose levels the test sets: `levels.now`. */
-function twoMics(levels: Frame) {
+/** Two mics that play these levels a frame at a time, then hold the last. */
+function twoMics(...frames: Frame[]) {
+  const queue = [...frames]
   const input: StereoInput = {
     channels: 2,
     label: 'DJI Mic',
-    read: () => levels,
+    read: () => (queue.length > 1 ? queue.shift()! : queue[0]),
     stop: vi.fn(),
   }
   const audio: StereoAudio = {
@@ -41,18 +43,36 @@ function twoMics(levels: Frame) {
   return { input, audio }
 }
 
+const LEFT: Frame = [0.2, 0.01]
+const RIGHT: Frame = [0.01, 0.2]
+const QUIET: Frame = [0, 0]
+const times = (frame: Frame, n: number) => Array<Frame>(n).fill(frame)
+/** A lock-in takes over a second of frames: room for a busy machine. */
+const MIC_WAIT = { timeout: 5000 }
+const HUSH = times(QUIET, 6)
+/** Family A says its name into the right mic, family B into the left (D47). */
+const LOCK_IN = [
+  ...HUSH,
+  ...times(RIGHT, 2),
+  ...HUSH,
+  ...times(LEFT, 2),
+  ...HUSH,
+]
+
 function faceoff(audio: StereoAudio, events: GameEvent[] = []) {
   const dispatch = vi.fn((_event: GameEvent) => true)
+  const onMicLock = vi.fn()
   const props = {
     upcoming: null,
     bonusQuestions: null,
     dispatch,
     stereoAudio: audio,
+    onMicLock,
   }
   const view = render(
     <HostGame state={run([startGame(), startRound(), ...events])} {...props} />,
   )
-  return { dispatch, view, props }
+  return { dispatch, view, props, onMicLock }
 }
 
 describe('host game screen', () => {
@@ -71,32 +91,218 @@ describe('host game screen', () => {
     expect(screen.getByText(/five questions left/i)).toBeInTheDocument()
   })
 
-  it('enters who buzzed in first, from which mic spoke (D35)', async () => {
-    saveTwoMics(localStorage, { deviceId: 'd1', swapped: false })
-    const { audio, input } = twoMics([0.01, 0.2])
+  it("locks in each family's mic, then enters whoever talks first (D35, D47)", async () => {
+    saveTwoMics(localStorage, { deviceId: 'd1' })
+    const { audio, input } = twoMics(...LOCK_IN, RIGHT)
     const { dispatch, view, props } = faceoff(audio)
     expect(audio.open).toHaveBeenCalledWith('d1')
-    await waitFor(() =>
-      expect(dispatch).toHaveBeenCalledWith({
-        type: GameEventType.FACEOFF_BUZZ,
-        team: Team.B,
-      }),
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mic lock-in: opening the two mics…',
     )
+    await waitFor(
+      () =>
+        expect(dispatch).toHaveBeenCalledWith({
+          type: GameEventType.FACEOFF_BUZZ,
+          team: Team.A,
+        }),
+      MIC_WAIT,
+    )
+    expect(dispatch).toHaveBeenCalledTimes(1)
     // Once someone has buzzed in, the mics are let go.
     view.rerender(
       <HostGame
-        state={run([startGame(), startRound(), buzz(Team.B)])}
+        state={run([startGame(), startRound(), buzz(Team.A)])}
         {...props}
       />,
     )
     expect(input.stop).toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Face-off mics' })).toBeNull()
+  })
+
+  it('shows each mic, and whose it is once locked in (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...HUSH, ...times(RIGHT, 2), QUIET)
+    faceoff(audio)
+    const mics = await screen.findByRole('region', { name: 'Face-off mics' })
+    expect(
+      within(mics).getByRole('meter', { name: 'Mic 1 level' }),
+    ).toBeInTheDocument()
+    await waitFor(
+      () =>
+        expect(
+          within(mics).getByText('Family A: locked in'),
+        ).toBeInTheDocument(),
+      MIC_WAIT,
+    )
+    // Asked once the room has gone quiet again.
+    await waitFor(
+      () =>
+        expect(screen.getByRole('status')).toHaveTextContent(
+          'Mic lock-in: Family B player, say “Family B” into your mic.',
+        ),
+      MIC_WAIT,
+    )
+  })
+
+  it("asks again when the second family talks into the first family's mic (D47)", async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...HUSH, ...times(RIGHT, 2), ...HUSH, RIGHT)
+    faceoff(audio)
+    expect(
+      await screen.findByText(
+        "That's the Family A mic. Family B player, say “Family B” into the other mic.",
+        {},
+        MIC_WAIT,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('tells the TV who to ask, and holds the question until the pair locks in (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...LOCK_IN, QUIET)
+    const { onMicLock } = faceoff(audio)
+    // The TV asks for a name once the mics are listening for it.
+    expect(onMicLock).toHaveBeenCalledWith({
+      waitingFor: null,
+      locked: [],
+      holdQuestion: true,
+    })
+    await waitFor(
+      () =>
+        expect(onMicLock).toHaveBeenCalledWith({
+          waitingFor: Team.A,
+          locked: [],
+          holdQuestion: true,
+        }),
+      MIC_WAIT,
+    )
+    await waitFor(
+      () =>
+        expect(onMicLock).toHaveBeenLastCalledWith({
+          waitingFor: null,
+          locked: [Team.A, Team.B],
+          holdQuestion: false,
+        }),
+      MIC_WAIT,
+    )
+  })
+
+  it('tells the host when both mics carry the same sound during the lock-in (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    // A receiver in mono mode: family A's player talks, both channels alike.
+    const { audio } = twoMics(...HUSH, [0.2, 0.2])
+    faceoff(audio)
+    await waitFor(
+      () =>
+        expect(screen.getByRole('status')).toHaveTextContent(SAME_SOUND_NOTE),
+      MIC_WAIT,
+    )
+  })
+
+  it('warns the host if the two mics start carrying the same sound after the lock-in (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...LOCK_IN, [0.2, 0.2])
+    const { dispatch } = faceoff(audio)
+    expect(await screen.findByRole('alert', {}, MIC_WAIT)).toHaveTextContent(
+      SAME_SOUND_NOTE,
+    )
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('asks on the TV only once the mics are listening (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    // A room that never goes quiet.
+    const { audio } = twoMics(RIGHT)
+    const { onMicLock } = faceoff(audio)
+    expect(
+      await screen.findByText(
+        'Mic lock-in: waiting for quiet, then Family A player says “Family A”.',
+        {},
+        MIC_WAIT,
+      ),
+    ).toBeInTheDocument()
+    expect(onMicLock).toHaveBeenLastCalledWith({
+      waitingFor: null,
+      locked: [],
+      holdQuestion: true,
+    })
+  })
+
+  it('holds the question until the buzz is listening, not just locked (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    // Family B keeps talking after locking in.
+    const { audio } = twoMics(...LOCK_IN.slice(0, -HUSH.length), LEFT)
+    const { onMicLock } = faceoff(audio)
+    expect(
+      await screen.findByText(
+        /Both mics locked in\. Once it's quiet/,
+        {},
+        MIC_WAIT,
+      ),
+    ).toBeInTheDocument()
+    expect(onMicLock).toHaveBeenLastCalledWith({
+      waitingFor: null,
+      locked: [Team.A, Team.B],
+      holdQuestion: true,
+    })
+  })
+
+  it('reads each mic on its meter (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(RIGHT)
+    faceoff(audio)
+    const meter = (n: number) =>
+      screen.getByRole('meter', { name: `Mic ${n} level` }) as HTMLMeterElement
+    await waitFor(() => expect(meter(2).value).toBeGreaterThan(0), MIC_WAIT)
+    // 60 dB below full scale reads 0: the bleed at a third, the talker at 0.77.
+    expect(meter(1).value).toBeCloseTo(1 / 3)
+    expect(meter(2).value).toBeCloseTo(1 + Math.log10(0.2) / 3)
+  })
+
+  it("forgets a mic that wouldn't open once the next pair steps up (D47)", async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { input } = twoMics(QUIET)
+    const audio: StereoAudio = {
+      open: vi
+        .fn<StereoAudio['open']>()
+        .mockRejectedValueOnce(new Error('busy'))
+        .mockResolvedValue(input),
+      list: vi.fn(async () => []),
+    }
+    const { view, props } = faceoff(audio)
+    expect(await screen.findByText(BuzzMessage.CANT_OPEN)).toBeInTheDocument()
+    view.rerender(
+      <HostGame
+        state={run([startGame(), startRound(), strike(), strike()])}
+        {...props}
+      />,
+    )
+    expect(screen.queryByText(BuzzMessage.CANT_OPEN)).toBeNull()
+    expect(
+      await screen.findByRole('region', { name: 'Face-off mics' }),
+    ).toBeInTheDocument()
+  })
+
+  it('lets the host skip the lock-in and click who answers first (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio, input } = twoMics(QUIET)
+    const { onMicLock } = faceoff(audio)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'Skip the lock-in' }),
+    )
+    expect(input.stop).toHaveBeenCalled()
+    expect(onMicLock).toHaveBeenLastCalledWith(null)
+    expect(
+      screen.getByRole('button', { name: 'Family A answer first' }),
+    ).toBeInTheDocument()
   })
 
   it('leaves a buzz-in the host undid to the host, not the mics', async () => {
-    saveTwoMics(localStorage, { deviceId: null, swapped: false })
-    const { audio } = twoMics([0.01, 0.2])
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...LOCK_IN, LEFT)
     const { dispatch, view, props } = faceoff(audio)
-    await waitFor(() => expect(dispatch).toHaveBeenCalled())
+    await waitFor(() => expect(dispatch).toHaveBeenCalled(), MIC_WAIT)
     const at = (...events: GameEvent[]) => (
       <HostGame
         state={run([startGame(), startRound(), ...events])}
@@ -111,56 +317,57 @@ describe('host game screen', () => {
     expect(
       screen.getByRole('button', { name: 'Family A answer first' }),
     ).toBeInTheDocument()
-    // The next pair buzzes in by mic again.
+    // The next pair locks in and buzzes in by mic again.
     view.rerender(at(strike(), strike()))
     expect(audio.open).toHaveBeenCalledTimes(2)
   })
 
-  it('gives mic 1 to family 1 even when it came in on the right', async () => {
-    saveTwoMics(localStorage, { deviceId: null, swapped: true })
-    const { audio } = twoMics([0.01, 0.2])
-    const { dispatch } = faceoff(audio)
-    expect(audio.open).toHaveBeenCalledWith(undefined)
-    await waitFor(() =>
-      expect(dispatch).toHaveBeenCalledWith({
-        type: GameEventType.FACEOFF_BUZZ,
-        team: Team.A,
-      }),
-    )
-  })
-
-  it('listens for the next pair to buzz in after both miss', async () => {
-    saveTwoMics(localStorage, { deviceId: null, swapped: false })
-    const { audio } = twoMics([0.2, 0.01])
-    const { dispatch } = faceoff(audio, [buzz(Team.B), strike(), strike()])
-    await waitFor(() =>
-      expect(dispatch).toHaveBeenCalledWith({
-        type: GameEventType.FACEOFF_BUZZ,
-        team: Team.A,
-      }),
+  it('has the next pair lock in again after both miss, without holding the question', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...LOCK_IN, LEFT)
+    const { dispatch, onMicLock } = faceoff(audio, [
+      buzz(Team.B),
+      strike(),
+      strike(),
+    ])
+    expect(onMicLock).toHaveBeenCalledWith({
+      waitingFor: null,
+      locked: [],
+      holdQuestion: false,
+    })
+    await waitFor(
+      () =>
+        expect(dispatch).toHaveBeenCalledWith({
+          type: GameEventType.FACEOFF_BUZZ,
+          team: Team.B,
+        }),
+      MIC_WAIT,
     )
   })
 
   it('leaves the mics alone without a passed mic check, or once the pair has buzzed in', () => {
-    const { audio } = twoMics([0.2, 0.01])
+    const { audio } = twoMics(LEFT)
     faceoff(audio)
     expect(audio.open).not.toHaveBeenCalled()
-    saveTwoMics(localStorage, { deviceId: null, swapped: false })
-    const after = twoMics([0.2, 0.01])
+    saveTwoMics(localStorage, { deviceId: null })
+    const after = twoMics(LEFT)
     faceoff(after.audio, [buzz(Team.A)])
     expect(after.audio.open).not.toHaveBeenCalled()
   })
 
   it("says so when the two mics can't open", async () => {
-    saveTwoMics(localStorage, { deviceId: null, swapped: false })
+    saveTwoMics(localStorage, { deviceId: null })
     const audio: StereoAudio = {
       open: vi.fn(async () => {
         throw new Error('gone')
       }),
       list: vi.fn(async () => []),
     }
-    faceoff(audio)
+    const { onMicLock } = faceoff(audio)
     expect(await screen.findByText(BuzzMessage.CANT_OPEN)).toBeInTheDocument()
+    // The face-off goes on without them: the question goes up on the TV.
+    expect(onMicLock).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole('status')).not.toHaveTextContent(/Mic lock-in/)
   })
 })
 

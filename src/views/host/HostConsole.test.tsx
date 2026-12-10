@@ -39,6 +39,7 @@ import { blankPack } from '../../surveys/testPacks'
 import { buildQuestion } from '../../surveys/samples/build'
 import { MEMBERS_HELP } from './GameSetup'
 import { HostConsole } from './HostConsole'
+import { saveTwoMics } from '../../speech/twoMics'
 
 const fruitQuestion = (id: string, text: string) =>
   buildQuestion(id, text, [
@@ -373,6 +374,33 @@ describe('host console', () => {
       expect(JSON.stringify(received)).not.toContain('Batteries')
     } finally {
       board.close()
+    }
+  })
+
+  it('tells the board window to hold the question while the mics lock in (D47)', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    // The browser's mics, still opening.
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: { getUserMedia: () => new Promise(() => {}) },
+    })
+    const received: BoardSnapshot[] = []
+    const board = createBoardSync(
+      new BroadcastChannel(SYNC_CHANNEL_NAME),
+      (snapshot) => received.push(snapshot),
+    )
+    try {
+      await startSmithsVsJoneses()
+      await waitFor(() =>
+        expect(received.at(-1)?.mics).toEqual({
+          waitingFor: null,
+          locked: [],
+          holdQuestion: true,
+        }),
+      )
+    } finally {
+      board.close()
+      vi.unstubAllGlobals()
     }
   })
 

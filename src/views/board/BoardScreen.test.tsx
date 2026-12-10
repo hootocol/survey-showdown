@@ -212,6 +212,41 @@ describe('board screen', () => {
     expect(panel('Smiths')).toHaveClass('family--waiting')
   })
 
+  it('asks each face-off player to lock in their mic, and holds the question till they do (D47)', () => {
+    const panel = (name: string) =>
+      screen.getByText(name).closest('.family') as HTMLElement
+    const view = toBoardView(run([startGame(config), startRound()]))
+    const question = 'Name something people bring to a picnic'
+    const first = render(
+      <BoardScreen
+        snapshot={{
+          view,
+          theme: Theme.CLASSIC,
+          mics: { waitingFor: Team.B, locked: [Team.A], holdQuestion: true },
+        }}
+      />,
+    )
+    expect(panel('Smiths')).toHaveTextContent('Mic locked in')
+    expect(panel('Joneses')).toHaveTextContent('Say “Joneses”')
+    expect(screen.queryByText(question)).toBeNull()
+    first.unmount()
+    render(
+      <BoardScreen
+        snapshot={{
+          view,
+          theme: Theme.CLASSIC,
+          mics: {
+            waitingFor: null,
+            locked: [Team.A, Team.B],
+            holdQuestion: false,
+          },
+        }}
+      />,
+    )
+    expect(panel('Joneses')).toHaveTextContent('Mic locked in')
+    expect(screen.getByText(question)).toBeInTheDocument()
+  })
+
   it('lights up the face-off player answering, then the other one (D35)', () => {
     const panel = (name: string) =>
       screen.getByText(name).closest('.family') as HTMLElement
