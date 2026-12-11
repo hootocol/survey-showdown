@@ -73,7 +73,7 @@ export const holidayPack: SurveyPack = {
     ),
   ],
   questions: [
-    buildQuestion('holiday-1', 'Name something you hang on a holiday tree', [
+    buildQuestion('holiday-1', 'Name something you hang on a Christmas tree', [
       ['Ornaments', 30, ['balls', 'baubles']],
       ['Lights', 20],
       ['Tinsel', 10],
