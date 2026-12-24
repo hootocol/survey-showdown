@@ -287,7 +287,7 @@ describe('who answers first in the face-off', () => {
   const faceoff = [startGame(), startRound()]
   const turn = (events: GameEvent[]) => run(events).round!.faceoffTurn
 
-  it('is nobody until a player buzzes in (by mic, or the host says)', () => {
+  it('is nobody until the host says who answered first', () => {
     expect(turn(faceoff)).toBeNull()
     expect(turn([...faceoff, buzz(Team.A)])).toBe(Team.A)
   })

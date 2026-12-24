@@ -201,7 +201,7 @@ export const GameEventType = {
   REVEAL: 'reveal',
   STRIKE: 'strike',
   FACEOFF_WON: 'faceoffWon',
-  /** A face-off player buzzed in first: by mic, or the host says (D35). */
+  /** Who answered first in the face-off: the host says (D35). */
   FACEOFF_BUZZ: 'faceoffBuzz',
   REVEAL_REST: 'revealRest',
   CHOOSE_PLAY_OR_PASS: 'choosePlayOrPass',

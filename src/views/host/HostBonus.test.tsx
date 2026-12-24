@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HostConsole } from './HostConsole'
+import { quickUser } from '../../test/user'
 
 beforeEach(() => localStorage.clear())
 
@@ -15,7 +16,7 @@ async function smithsWinTheGame(
     user: ReturnType<typeof userEvent.setup>,
   ) => Promise<void> = async () => {},
 ) {
-  const user = userEvent.setup()
+  const user = quickUser()
   render(<HostConsole />)
   await setUp(user)
   await user.clear(screen.getByLabelText('Family 1 name'))
@@ -264,7 +265,7 @@ describe('bonus round on the host console', () => {
   })
 
   it('asks for bonus settings above zero', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.clear(screen.getByLabelText('Bonus seconds for player 2'))
     await user.click(button('Start game'))

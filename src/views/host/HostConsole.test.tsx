@@ -7,7 +7,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoardSnapshot, BoardStatus } from '../../sync/boardSync'
 import { BOARD_POLL_MS, BOARD_SILENT_MS } from '../../sync/useSync'
@@ -39,7 +38,7 @@ import { blankPack } from '../../surveys/testPacks'
 import { buildQuestion } from '../../surveys/samples/build'
 import { MEMBERS_HELP } from './GameSetup'
 import { HostConsole } from './HostConsole'
-import { saveTwoMics } from '../../speech/twoMics'
+import { quickUser } from '../../test/user'
 
 const fruitQuestion = (id: string, text: string) =>
   buildQuestion(id, text, [
@@ -54,7 +53,7 @@ async function startSmithsVsJoneses() {
 }
 
 async function startSmithsVsJonesesWithUnmount() {
-  const user = userEvent.setup()
+  const user = quickUser()
   const { unmount } = render(<HostConsole />)
   await user.clear(screen.getByLabelText('Family 1 name'))
   await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
@@ -185,7 +184,7 @@ describe('host console', () => {
   })
 
   it('waits to show the first question until the board is on the TV (D36)', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.click(screen.getByRole('button', { name: 'Start game' }))
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
@@ -417,33 +416,6 @@ describe('host console', () => {
     }
   })
 
-  it('tells the board window to hold the question while the mics lock in (D47)', async () => {
-    saveTwoMics(localStorage, { deviceId: null })
-    // The browser's mics, still opening.
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: { getUserMedia: () => new Promise(() => {}) },
-    })
-    const received: BoardSnapshot[] = []
-    const board = createBoardSync(
-      new BroadcastChannel(SYNC_CHANNEL_NAME),
-      (snapshot) => received.push(snapshot),
-    )
-    try {
-      await startSmithsVsJoneses()
-      await waitFor(() =>
-        expect(received.at(-1)?.mics).toEqual({
-          waitingFor: null,
-          locked: [],
-          holdQuestion: true,
-        }),
-      )
-    } finally {
-      board.close()
-      vi.unstubAllGlobals()
-    }
-  })
-
   it('asks for confirmation before starting a new game', async () => {
     const user = await startSmithsVsJoneses()
     await user.click(screen.getByRole('button', { name: 'New game' }))
@@ -477,7 +449,7 @@ describe('host console', () => {
       ],
     }
     saveLibrary(localStorage, [pack])
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.selectOptions(screen.getByLabelText('Question set'), 'Fruit')
     await user.clear(screen.getByLabelText('Round multipliers'))
@@ -493,7 +465,7 @@ describe('host console', () => {
     saveLibrary(localStorage, [
       { ...blankPack('2026-12-07T00:00:00Z'), title: 'Empty' },
     ])
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.selectOptions(
       screen.getByLabelText('Question set'),
@@ -546,7 +518,7 @@ describe('host console', () => {
   })
 
   it('refuses more rounds than the pack has questions', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.clear(screen.getByLabelText('Round multipliers'))
     await user.type(
@@ -558,7 +530,7 @@ describe('host console', () => {
   })
 
   it('asks for a points-to-win target above zero', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.clear(screen.getByLabelText('Points to win'))
     await user.click(screen.getByRole('button', { name: 'Start game' }))
@@ -566,7 +538,7 @@ describe('host console', () => {
   })
 
   it("prompts for who's up, by name, following the show's order (D34)", async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.clear(screen.getByLabelText('Family 1 name'))
     await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
@@ -607,7 +579,7 @@ describe('host console', () => {
   })
 
   it('asks for up to 8 different names per family', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     const members = screen.getByLabelText('Family A members')
     await user.type(members, 'Ann, Al, ann')
@@ -624,7 +596,7 @@ describe('host console', () => {
   })
 
   it('shows a clear message for invalid round multipliers', async () => {
-    const user = userEvent.setup()
+    const user = quickUser()
     render(<HostConsole />)
     await user.clear(screen.getByLabelText('Round multipliers'))
     await user.type(screen.getByLabelText('Round multipliers'), '1, two')
@@ -658,7 +630,7 @@ describe('host console', () => {
 
     it('starts the next game with the same families, on the set picked', async () => {
       const config = saveGame(bonusDone())
-      const user = userEvent.setup()
+      const user = quickUser()
       render(<HostConsole />)
       await user.selectOptions(
         within(playAgain()!).getByLabelText('Question set'),
@@ -736,7 +708,7 @@ describe('host console', () => {
 
     it('with no bonus round to play, waits for the last answers to go up', async () => {
       wonWithAnswersHidden([])
-      const user = userEvent.setup()
+      const user = quickUser()
       render(<HostConsole />)
       expect(primary()).toEqual(['Reveal the rest'])
       await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))
@@ -745,7 +717,7 @@ describe('host console', () => {
 
     it('with a bonus round to play, it too waits for the last answers', async () => {
       wonWithAnswersHidden(holidayPack.bonusQuestions!)
-      const user = userEvent.setup()
+      const user = quickUser()
       render(<HostConsole />)
       expect(primary()).toEqual(['Reveal the rest'])
       await user.click(screen.getByRole('button', { name: 'Reveal the rest' }))

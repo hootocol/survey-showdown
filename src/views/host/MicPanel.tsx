@@ -37,11 +37,6 @@ interface MicPanelProps {
    * when it can: with a judge, in a browser that listens.
    */
   hands?: HandsFree
-  /**
-   * Listen by itself once for each new value given: the face-off question
-   * going up (D35). After that the host clicks Listen for each player.
-   */
-  listenAt?: unknown
 }
 
 const MicButton = { LISTEN: 'Listen', RESTART: 'Restart mic' } as const
@@ -189,14 +184,6 @@ export function MicPanel(props: MicPanelProps) {
     if (byMic && latest.current.listening) return
     latest.current.listen()
   }, [running, moment, again, cancel])
-  // A new face-off question: listen for whoever answers first (D35).
-  const { listenAt } = props
-  const canListen = judge !== null && speech.supported
-  useEffect(() => {
-    if (listenAt !== undefined && listenAt !== null && canListen) {
-      latest.current.listen()
-    }
-  }, [listenAt, canListen])
   // At the buzzer, the words being said are handed over to be judged…
   useEffect(() => {
     if (timeUp) stop()

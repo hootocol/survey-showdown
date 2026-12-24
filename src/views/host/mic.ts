@@ -3,8 +3,8 @@ import type { GameState } from '../../engine/types'
 
 /**
  * Where the game is, for the mic: a call heard at one moment is dropped at
- * another. A buzz-in, or the host's pick of who answers next, doesn't move it
- * on: it comes as the player starts the very answer being heard (D35, D48).
+ * another. The host saying who answered first, or who answers next, doesn't
+ * move it on: it may come while that very answer is being heard (D35, D48).
  */
 export const micMoment = (state: GameState) =>
   JSON.stringify([

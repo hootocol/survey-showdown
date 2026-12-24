@@ -21,7 +21,6 @@ import { STORAGE_KEYS } from '../../storage'
 import { SAMPLE_PACKS } from '../../surveys/samples'
 import { useLibrary } from '../../surveys/useLibrary'
 import { playablePack } from '../../surveys/validation'
-import type { MicLockView } from '../../sync/boardSync'
 import { useHostSync } from '../../sync/useSync'
 import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
@@ -80,11 +79,9 @@ export function HostConsole() {
     }
   }, [confirmingNewGame])
 
-  // The face-off pair locking in their mics, for the TV (D47).
-  const [micLock, setMicLock] = useState<MicLockView | null>(null)
   const snapshot = useMemo(
-    () => ({ view: toBoardView(state), theme, mics: micLock }),
-    [state, theme, micLock],
+    () => ({ view: toBoardView(state), theme }),
+    [state, theme],
   )
   const boardStatus = useHostSync(snapshot)
   const checks = readyChecks({
@@ -237,7 +234,6 @@ export function HostConsole() {
                 bonusQuestions={bonusQuestions}
                 dispatch={game.dispatch}
                 judge={judge}
-                onMicLock={setMicLock}
               />
             )}
             {canPlayAgain && (

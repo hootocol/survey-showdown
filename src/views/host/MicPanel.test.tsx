@@ -30,9 +30,6 @@ import { HostBonus } from './HostBonus'
 import { Team } from '../../engine/types'
 import { MicPanel } from './MicPanel'
 import { HostGame } from './HostGame'
-import { saveTwoMics } from '../../speech/twoMics'
-import type { Frame } from '../../speech/micCheck'
-import type { StereoAudio } from '../../speech/stereoInput'
 import { MicLog, MicMessage } from './mic'
 
 beforeEach(() => localStorage.clear())
@@ -66,10 +63,7 @@ function mainRound(judge: Judge | null, events: GameEvent[] = []) {
   return { speech, dispatch, user: userEvent.setup(), view, props }
 }
 
-/**
- * The face-off after one miss: the mic waits for the host's Listen. (As the
- * question goes up, it listens by itself: D35.)
- */
+/** The face-off after one miss. */
 const afterAMiss = [startGame(), startRound(), strike()]
 
 /** The player says `words`, and the mic stops at the pause. */
@@ -84,7 +78,7 @@ async function hear(
 }
 
 describe('the mic in the main rounds', () => {
-  it("keeps the first face-off answer when its player's buzz-in comes mid-answer (D35)", async () => {
+  it('keeps the first face-off answer when who answered first is entered mid-answer (D35)', async () => {
     const speech = installFakeSpeech()
     const judge = judging({
       kind: HeardKind.ANSWER,
@@ -100,8 +94,9 @@ describe('the mic in the main rounds', () => {
     const { rerender } = render(
       <HostGame state={run([startGame(), startRound()])} {...props} />,
     )
+    await userEvent.setup().click(button('Listen'))
     act(() => speech.last().say('a blanket'))
-    // Talking is what buzzes in: the game state changes as the player speaks.
+    // The host says who answered first while the answer is being heard.
     rerender(
       <HostGame
         state={run([startGame(), startRound(), buzz(Team.A)])}
@@ -115,31 +110,21 @@ describe('the mic in the main rounds', () => {
     expect(screen.queryByText(MicMessage.MOVED_ON)).toBeNull()
   })
 
-  it('listens by itself as the face-off question goes up, once (D35)', async () => {
+  it('waits for the host to click Listen as the face-off question goes up (D49)', async () => {
     const speech = installFakeSpeech()
-    const judge = judging(nothingHeard)
-    const props = {
-      upcoming: null,
-      bonusQuestions: null,
-      dispatch: vi.fn(() => true),
-      judge,
-    }
-    const { rerender } = render(
-      <HostGame state={run([startGame(), startRound()])} {...props} />,
-    )
-    expect(speech.last().started).toBe(true)
-    act(() => speech.last().say('blanket'))
-    await act(async () => speech.last().end())
-    expect(judge).toHaveBeenCalledTimes(1)
-    // The next player: the host clicks Listen.
-    rerender(
+    render(
       <HostGame
-        state={run([startGame(), startRound(), strike()])}
-        {...props}
+        state={run([startGame(), startRound()])}
+        upcoming={null}
+        bonusQuestions={null}
+        dispatch={vi.fn(() => true)}
+        judge={judging(nothingHeard)}
       />,
     )
     expect(button('Listen')).toBeInTheDocument()
-    expect(speech.last().started).toBe(false)
+    expect(speech.instances.some((s) => s.started)).toBe(false)
+    await userEvent.setup().click(button('Listen'))
+    expect(speech.last().started).toBe(true)
   })
 
   it("sends what was heard to Claude, and Accept reveals Claude's call", async () => {
@@ -198,37 +183,6 @@ describe('the mic in the main rounds', () => {
     await user.click(await screen.findByRole('button', { name: 'Not it' }))
     expect(screen.queryByText(/^Claude's call:/)).toBeNull()
     expect(dispatch).not.toHaveBeenCalled()
-  })
-
-  it('waits for the face-off mics to lock in before listening by itself (D47)', async () => {
-    saveTwoMics(localStorage, { deviceId: null })
-    const speech = installFakeSpeech()
-    const quiet: Frame = [0, 0]
-    const audio: StereoAudio = {
-      open: vi.fn(async () => ({
-        channels: 2,
-        label: 'DJI Mic',
-        read: () => quiet,
-        stop: vi.fn(),
-      })),
-      list: vi.fn(async () => []),
-    }
-    render(
-      <HostGame
-        state={run([startGame(), startRound()])}
-        upcoming={null}
-        bonusQuestions={null}
-        dispatch={vi.fn(() => true)}
-        judge={judging(nothingHeard)}
-        stereoAudio={audio}
-      />,
-    )
-    expect(speech.instances).toHaveLength(0)
-    // The host skips the lock-in: the question goes up, and the mic listens.
-    await userEvent
-      .setup()
-      .click(await screen.findByRole('button', { name: 'Skip the lock-in' }))
-    expect(speech.last().started).toBe(true)
   })
 
   it('accepts the call by itself when the host turns that on, and remembers it', async () => {

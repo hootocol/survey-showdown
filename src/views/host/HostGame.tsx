@@ -19,7 +19,7 @@ import type {
   RoundState,
   TeamId,
 } from '../../engine/types'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   BONUS_PLAYERS,
   GameEventType,
@@ -27,20 +27,12 @@ import {
   MAX_STRIKES,
   PlayChoice,
   RoundPhase,
-  Team,
   TEAMS,
 } from '../../engine/types'
 import type { SurveyQuestion } from '../../surveys/types'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
 import { micMoment } from './mic'
-import { MicLockIn } from './MicLockIn'
-import { lockInPrompt } from './micLockText'
-import { useFaceoffMics } from './useFaceoffMics'
-import type { StereoAudio } from '../../speech/stereoInput'
-import { browserAudio } from '../../speech/stereoInput'
-import { readTwoMics } from '../../speech/twoMics'
-import type { MicLockView } from '../../sync/boardSync'
 
 interface HostGameProps {
   state: GameState
@@ -50,10 +42,6 @@ interface HostGameProps {
   dispatch: (event: GameEvent) => boolean
   /** Claude, to judge what the mic hears; null without an API key. */
   judge?: Judge | null
-  /** The two-mic face-off's mics (D35): the browser's, unless a test's. */
-  stereoAudio?: StereoAudio
-  /** Hears where the face-off mics' lock-in is, for the TV (D47). */
-  onMicLock?: (view: MicLockView | null) => void
 }
 
 /** The round phases where an answer is being given. */
@@ -208,8 +196,6 @@ export function HostGame({
   bonusQuestions,
   dispatch,
   judge = null,
-  stereoAudio = browserAudio,
-  onMicLock,
 }: HostGameProps) {
   const { round, config } = state
   const names = config.teamNames
@@ -217,50 +203,6 @@ export function HostGame({
   const can = (event: GameEvent) => canApply(state, event)
   const act = (event: GameEvent) => () => dispatch(event)
 
-  // The face-off question has just gone up: the mic listens by itself (D35).
-  const faceoffStart =
-    round?.phase === RoundPhase.FACEOFF &&
-    round.revealedIds.length === 0 &&
-    round.faceoffMisses === 0
-      ? round.number
-      : null
-  // With two mics, each face-off player locks in their mic by saying their
-  // family's name; then whoever talks first answers first (D35, D47).
-  const mics = readTwoMics(localStorage)
-  const canBuzz =
-    round !== null && can({ type: GameEventType.FACEOFF_BUZZ, team: Team.A })
-  const micsNow = useFaceoffMics(
-    canBuzz
-      ? `${round.number}:${round.question.id}:${round.faceoffMisses}`
-      : null,
-    mics,
-    stereoAudio,
-    (team) => dispatch({ type: GameEventType.FACEOFF_BUZZ, team }),
-  )
-  const lockIn = { lock: micsNow.lock, levels: micsNow.levels, names, up }
-  const locking =
-    micsNow.on &&
-    micsNow.note === null &&
-    // Until the buzz is listening: the end of the last name isn't an answer.
-    (micsNow.lock === null ||
-      micsNow.lock.waitingFor !== null ||
-      !micsNow.lock.ready)
-  // The first pair locks in before the question goes up on the TV.
-  const holdQuestion = locking && faceoffStart !== null
-  const micLock: MicLockView | null =
-    micsNow.on && micsNow.note === null
-      ? {
-          // The TV asks for a name only once the mics are listening for it.
-          waitingFor: micsNow.lock?.ready ? micsNow.lock.waitingFor : null,
-          locked: TEAMS.filter((t) => micsNow.lock?.channels[t] !== undefined),
-          holdQuestion,
-        }
-      : null
-  const micLockKey = JSON.stringify(micLock)
-  useEffect(() => {
-    onMicLock?.(JSON.parse(micLockKey) as MicLockView | null)
-  }, [micLockKey, onMicLock])
-  useEffect(() => () => onMicLock?.(null), [onMicLock])
   const roundOver = !round || round.awardedTo !== null
   const gameOver = state.phase === GamePhase.GAME_OVER
   const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
@@ -350,7 +292,7 @@ export function HostGame({
       </div>
 
       <p className="host__status" role="status">
-        {(locking && lockInPrompt(lockIn)) || describePhase(state)}
+        {describePhase(state)}
       </p>
 
       {round && (
@@ -389,16 +331,11 @@ export function HostGame({
               moment={micMoment(state)}
               suggest={suggest}
               dispatch={dispatch}
-              listenAt={holdQuestion ? null : faceoffStart}
             />
           )}
         </>
       )}
 
-      {micsNow.on && micsNow.note === null && (
-        <MicLockIn {...lockIn} onSkip={micsNow.skip} />
-      )}
-      {micsNow.note && <p className="host__note">{micsNow.note}</p>}
       <div className="actions">
         {round &&
           TEAMS.map((team) => {

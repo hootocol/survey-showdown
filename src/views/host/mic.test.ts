@@ -11,7 +11,7 @@ import { Team } from '../../engine/types'
 import { micMoment } from './mic'
 
 describe('where the game is, for the mic', () => {
-  it("doesn't move on for a buzz-in: it comes as the answer starts (D35)", () => {
+  it("doesn't move on when the host says who answered first: it may come mid-answer (D35)", () => {
     const opening = [startGame(), startRound()]
     expect(micMoment(run([...opening, buzz(Team.A)]))).toBe(
       micMoment(run(opening)),

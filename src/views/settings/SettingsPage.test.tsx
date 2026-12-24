@@ -13,14 +13,12 @@ const button = (name: string) => screen.getByRole('button', { name })
 const KEY = 'fake-key-secret-abcd'
 
 describe('settings', () => {
-  it('has the mic check for a two-mic face-off', () => {
+  it('has no mic check: the host repeats every answer into one mic (D49)', () => {
     render(<SettingsPage />)
+    expect(screen.queryByRole('heading', { name: 'Mic check' })).toBeNull()
     expect(
-      screen.getByRole('heading', { name: 'Mic check' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Start the mic check' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: 'Start the mic check' }),
+    ).toBeNull()
   })
 
   it('saves the API key in this browser, never showing it in full', async () => {
