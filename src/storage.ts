@@ -10,6 +10,10 @@ export const STORAGE_KEYS = {
   ANTHROPIC_API_KEY: 'survey-showdown:anthropic-api-key',
   /** Whether Claude's call on a heard answer is accepted without a click (D29). */
   AUTO_ACCEPT: 'survey-showdown:auto-accept',
+  /** This host browser's phone-buzzer room and the key that runs it (D50). */
+  BUZZER_ROOM: 'survey-showdown:buzzer-room',
+  /** On a phone: which family it buzzes for, per room (D50). */
+  BUZZER_FAMILY: 'survey-showdown:buzzer-family',
 } as const
 
 /** Reads a saved choice, falling back when nothing (or something invalid) is saved. */

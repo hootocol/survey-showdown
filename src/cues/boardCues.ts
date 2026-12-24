@@ -30,6 +30,8 @@ export const Cue = {
   TIME_UP: 'timeUp',
   /** Bonus round: over, short of the target. */
   BONUS_MISS: 'bonusMiss',
+  /** A family's phone buzzed in first (D50): a bright beep on the TV only. */
+  BUZZED: 'buzzed',
 } as const
 
 export type BoardCue =

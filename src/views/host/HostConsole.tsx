@@ -22,6 +22,8 @@ import { SAMPLE_PACKS } from '../../surveys/samples'
 import { useLibrary } from '../../surveys/useLibrary'
 import { playablePack } from '../../surveys/validation'
 import { useHostSync } from '../../sync/useSync'
+import { useHostBuzzers } from '../../buzzers/useHostBuzzers'
+import { BuzzerPanel } from './BuzzerPanel'
 import { GameSetup } from './GameSetup'
 import { HostBonus } from './HostBonus'
 import { HostGame } from './HostGame'
@@ -79,9 +81,20 @@ export function HostConsole() {
     }
   }, [confirmingNewGame])
 
+  // Phones as face-off buzzers (D50): optional, the host's buttons always work.
+  const buzzers = useHostBuzzers(state, game.dispatch)
+  const { connected, joinUrl, phones, buzzed } = buzzers
   const snapshot = useMemo(
-    () => ({ view: toBoardView(state), theme }),
-    [state, theme],
+    () => ({
+      view: toBoardView(state),
+      theme,
+      buzzers: {
+        joinUrl: connected ? joinUrl : null,
+        phones,
+        buzzed,
+      },
+    }),
+    [state, theme, connected, joinUrl, phones, buzzed],
   )
   const boardStatus = useHostSync(snapshot)
   const checks = readyChecks({
@@ -175,6 +188,9 @@ export function HostConsole() {
                 className="button button--danger"
                 onClick={() => {
                   game.newGame()
+                  // A new game: its own room, leaving this one's phones behind
+                  // (D50). Play again and an undone start keep the room.
+                  buzzers.newRoom()
                   setConfirmingFor(null)
                 }}
               >
@@ -234,6 +250,13 @@ export function HostConsole() {
                 bonusQuestions={bonusQuestions}
                 dispatch={game.dispatch}
                 judge={judge}
+              />
+            )}
+            {!state.bonus && (
+              <BuzzerPanel
+                buzzers={buzzers}
+                names={state.config.teamNames}
+                open={beforePlay}
               />
             )}
             {canPlayAgain && (

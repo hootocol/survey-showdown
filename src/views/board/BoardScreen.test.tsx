@@ -16,7 +16,10 @@ import {
 import { DEFAULT_CONFIG, Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
 import { GAME_TITLE } from '../../app/brand'
-import { BoardScreen } from './BoardScreen'
+import { BuzzerWords } from '../../buzzers/buzzerWords'
+import { BoardScreen, BUZZER_INVITE } from './BoardScreen'
+
+const { PHONE_READY } = BuzzerWords
 
 const config = {
   ...DEFAULT_CONFIG,
@@ -210,6 +213,70 @@ describe('board screen', () => {
       screen.getByText(name).closest('.family') as HTMLElement
     expect(panel('Joneses')).toHaveTextContent('Play or pass?')
     expect(panel('Smiths')).toHaveClass('family--waiting')
+  })
+
+  describe('phone buzzers (D50)', () => {
+    const buzzers = {
+      joinUrl: 'https://example.test/#/buzz/abcdefghijklmnopqrstuv',
+      phones: { A: 1, B: 0 },
+      buzzed: null,
+    }
+    const started = toBoardView(run([startGame(config)]))
+
+    it('shows the code to scan before the first round, and whose phone is in', () => {
+      render(
+        <BoardScreen
+          snapshot={{ view: started, theme: Theme.CLASSIC, buzzers }}
+        />,
+      )
+      expect(
+        screen.getByRole('img', { name: 'Code for the phone buzzers' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText(BUZZER_INVITE)).toBeInTheDocument()
+      const panel = (name: string) =>
+        screen.getByText(name).closest('.family') as HTMLElement
+      expect(panel('Smiths')).toHaveTextContent(PHONE_READY)
+      expect(panel('Joneses')).not.toHaveTextContent(PHONE_READY)
+    })
+
+    it('takes the code away once the round starts, and without the relay', () => {
+      const inRound = toBoardView(run([startGame(config), startRound()]))
+      const first = render(
+        <BoardScreen
+          snapshot={{ view: inRound, theme: Theme.CLASSIC, buzzers }}
+        />,
+      )
+      expect(screen.queryByRole('img', { name: /phone buzzers/ })).toBeNull()
+      expect(screen.queryByText(PHONE_READY)).toBeNull()
+      first.unmount()
+      render(
+        <BoardScreen
+          snapshot={{
+            view: started,
+            theme: Theme.CLASSIC,
+            buzzers: { ...buzzers, joinUrl: null },
+          }}
+        />,
+      )
+      expect(screen.queryByRole('img', { name: /phone buzzers/ })).toBeNull()
+      expect(screen.queryByText(BUZZER_INVITE)).toBeNull()
+    })
+
+    it('flashes the family whose phone pressed first', () => {
+      const view = toBoardView(
+        run([startGame(config), startRound(), buzz(Team.B)]),
+      )
+      render(
+        <BoardScreen
+          snapshot={{ view, theme: Theme.CLASSIC }}
+          buzzFlash={{ team: Team.B, id: 1 }}
+        />,
+      )
+      const panel = (name: string) =>
+        screen.getByText(name).closest('.family') as HTMLElement
+      expect(panel('Joneses')).toHaveClass('family--buzzed')
+      expect(panel('Smiths')).not.toHaveClass('family--buzzed')
+    })
   })
 
   it('shows the question as the face-off starts', () => {

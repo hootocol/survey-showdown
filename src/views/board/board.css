@@ -1932,3 +1932,73 @@
     animation: none;
   }
 }
+
+/* ───────────── Phone buzzers (D50) ───────────── */
+
+.buzzer-join {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  margin-top: 2cqh;
+}
+.buzzer-join .qr-code {
+  width: 13cqw;
+  height: 13cqw;
+  border-radius: 0.6cqw;
+}
+.buzzer-join__note {
+  max-width: 24cqw;
+  margin: 0;
+  font-weight: 600;
+  font-size: 2cqw;
+  line-height: 1.2;
+  color: #fffc;
+}
+.family__phone {
+  padding: 0.3cqh 1cqw;
+  border: 0.2cqw solid currentColor;
+  border-radius: 99cqw;
+  font-size: 1.4cqw;
+  line-height: 1.2;
+}
+/* The family whose phone was first: a bright wash over its panel. */
+.family--buzzed {
+  position: relative;
+}
+.family__flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  pointer-events: none;
+  animation: family-buzz 1.2s ease-out 1;
+}
+@keyframes family-buzz {
+  0%,
+  30%,
+  60% {
+    opacity: 0.85;
+  }
+  15%,
+  45% {
+    opacity: 0.1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .family__flash {
+    animation-duration: 1.2s;
+    animation-name: family-buzz-still;
+  }
+  @keyframes family-buzz-still {
+    0%,
+    80% {
+      opacity: 0.5;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

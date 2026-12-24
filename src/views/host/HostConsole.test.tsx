@@ -39,6 +39,8 @@ import { buildQuestion } from '../../surveys/samples/build'
 import { MEMBERS_HELP } from './GameSetup'
 import { HostConsole } from './HostConsole'
 import { quickUser } from '../../test/user'
+import { FakeWebSocket } from '../../test/fakeWebSocket'
+import { BuzzerPanelText } from './buzzerPanelText'
 
 const fruitQuestion = (id: string, text: string) =>
   buildQuestion(id, text, [
@@ -53,8 +55,13 @@ async function startSmithsVsJoneses() {
 }
 
 async function startSmithsVsJonesesWithUnmount() {
-  const user = quickUser()
   const { unmount } = render(<HostConsole />)
+  return { user: await startSmithsVsJonesesAgain(), unmount }
+}
+
+/** The same set-up, on a console already on screen. */
+async function startSmithsVsJonesesAgain() {
+  const user = quickUser()
   await user.clear(screen.getByLabelText('Family 1 name'))
   await user.type(screen.getByLabelText('Family 1 name'), 'Smiths')
   await user.clear(screen.getByLabelText('Family 2 name'))
@@ -62,7 +69,7 @@ async function startSmithsVsJonesesWithUnmount() {
   await user.selectOptions(screen.getByLabelText('Question set'), 'General Fun')
   await user.click(screen.getByRole('button', { name: 'Start game' }))
   await user.click(screen.getByRole('button', { name: 'Start round' }))
-  return { user, unmount }
+  return user
 }
 
 const answerButton = (name: RegExp) => screen.getByRole('button', { name })
@@ -605,6 +612,87 @@ describe('host console', () => {
     expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled()
   })
 
+  describe('phone buzzers (D50)', () => {
+    const roomSays = (over: object = {}) => ({
+      t: 'state',
+      names: { A: 'Smiths', B: 'Joneses' },
+      armed: null,
+      live: false,
+      winner: null,
+      presses: [],
+      phones: { A: 1, B: 1 },
+      host: true,
+      ...over,
+    })
+
+    it('enters the family whose phone pressed first, and the TV hears of it', async () => {
+      const received: BoardSnapshot[] = []
+      const board = createBoardSync(
+        new BroadcastChannel(SYNC_CHANNEL_NAME),
+        (snapshot) => received.push(snapshot),
+      )
+      try {
+        render(<HostConsole />)
+        await startSmithsVsJonesesAgain()
+        // The game's own room.
+        const ws = FakeWebSocket.last()
+        act(() => ws.open())
+        act(() => ws.receive(roomSays()))
+        const arm = ws.sent.findLast(
+          (m) => (m as { t: string }).t === 'arm',
+        ) as { id: string }
+        expect(arm.id).toMatch(/^1:/)
+        act(() => ws.receive({ t: 'buzz', family: 'B', id: arm.id }))
+        expect(screen.getByRole('status')).toHaveTextContent(
+          /^Face-off: Joneses to answer\./,
+        )
+        await waitFor(() =>
+          expect(received.at(-1)?.buzzers?.buzzed?.team).toBe(Team.B),
+        )
+      } finally {
+        board.close()
+      }
+    })
+
+    const roomOf = (ws: FakeWebSocket) =>
+      ws.url.match(/\/room\/([^?]+)/)?.[1] ?? ''
+
+    it('gives each new game its own room, shown only once the game starts', async () => {
+      render(<HostConsole />)
+      expect(screen.queryByText(BuzzerPanelText.SUMMARY)).toBeNull()
+      const user = await startSmithsVsJonesesAgain()
+      const room = roomOf(FakeWebSocket.last())
+      act(() => FakeWebSocket.last().open())
+      expect(
+        screen.getByRole('link', { name: new RegExp(`#/buzz/${room}$`) }),
+      ).toBeInTheDocument()
+      // Undone back to the start and started again: the phones that just
+      // scanned stay in.
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      await startSmithsVsJonesesAgain()
+      expect(roomOf(FakeWebSocket.last())).toBe(room)
+      // Ended for a new game: a new room, the old phones left behind.
+      await user.click(screen.getByRole('button', { name: 'New game' }))
+      await user.click(
+        screen.getByRole('button', { name: 'Yes, end this game' }),
+      )
+      expect(roomOf(FakeWebSocket.last())).not.toBe(room)
+    })
+
+    it('plays the same with no phones: the host clicks who was first', async () => {
+      const user = await startSmithsVsJoneses()
+      // The relay never answered: the host's buttons still do it.
+      await user.click(
+        screen.getByRole('button', { name: 'Joneses answer first' }),
+      )
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /^Face-off: Joneses to answer\./,
+      )
+      expect(screen.getByText(/can't connect right now/)).toBeInTheDocument()
+    })
+  })
+
   describe('playing again (D44)', () => {
     /** A finished game between the Smiths and the Joneses, saved as if played. */
     const saveGame = (events: GameEvent[], pack?: SurveyPack) => {
@@ -636,7 +724,10 @@ describe('host console', () => {
         within(playAgain()!).getByLabelText('Question set'),
         'Holiday Party',
       )
+      const room = FakeWebSocket.last().url
       await user.click(screen.getByRole('button', { name: 'Play again' }))
+      // The same families: their phones stay in.
+      expect(FakeWebSocket.last().url).toBe(room)
 
       const [start, ...rest] = loadHistory(localStorage)!.events
       expect(rest).toEqual([])

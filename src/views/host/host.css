@@ -477,3 +477,26 @@
 .play-again .library__generate {
   margin: 0.9rem 0 0;
 }
+
+/* The phone buzzers (D50): optional, under the game. */
+.host__buzzers {
+  margin-block: 1.5rem;
+}
+.host__buzzers summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.host__buzzer-join {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.host__buzzer-join .qr-code {
+  width: 9rem;
+  height: 9rem;
+  border-radius: 0.4rem;
+}
+.host__buzzer-join a {
+  overflow-wrap: anywhere;
+}

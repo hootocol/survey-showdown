@@ -1,13 +1,25 @@
+import type { Buzzed } from '../buzzers/useHostBuzzers'
 import type { BoardView } from '../engine/boardView'
+import type { TeamId } from '../engine/types'
 import type { ThemeId } from '../settings/theme'
 
 /** The one BroadcastChannel name shared by the host console and the board window. */
 export const SYNC_CHANNEL_NAME = 'survey-showdown'
 
+/** The phone buzzers, for the TV (D50). */
+export interface BuzzerView {
+  /** What the phones scan; null when the relay can't be reached. */
+  joinUrl: string | null
+  phones: Record<TeamId, number>
+  /** The last phone press the game took: the TV beeps and flashes for a new one. */
+  buzzed: Buzzed | null
+}
+
 /** Everything the TV board needs to draw itself. */
 export interface BoardSnapshot {
   view: BoardView
   theme: ThemeId
+  buzzers?: BuzzerView | null
 }
 
 /** What the board window tells the host about itself (D43). */

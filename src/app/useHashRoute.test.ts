@@ -28,6 +28,12 @@ describe('hash routing', () => {
     expect(result.current).toBe(Route.BOARD)
   })
 
+  it("shows a phone's buzzer page for #/buzz/ and its room (D50)", () => {
+    window.location.hash = '#/buzz/abcdefghijklmnopqrstuv'
+    const { result } = renderHook(() => useHashRoute())
+    expect(result.current).toBe(Route.BUZZ)
+  })
+
   it('treats unknown hashes as the host console', () => {
     window.location.hash = '#/nowhere'
     const { result } = renderHook(() => useHashRoute())

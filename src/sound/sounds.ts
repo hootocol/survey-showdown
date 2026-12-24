@@ -35,12 +35,15 @@ export const SoundName = {
   FALL: 'fall',
   INTRO: 'intro',
   STING: 'sting',
+  BEEP: 'beep',
 } as const
 export type SoundNameId = (typeof SoundName)[keyof typeof SoundName]
 
 /** The clock's tick and time-up horn pitches (Hz). */
 export const TICK_PITCH = 1800
 export const TIME_UP_PITCH = 220
+/** A phone buzzing in (D50): two bright blips, this and a fifth above. */
+export const BUZZER_PITCH = 1175
 
 /** How many voices make up the crowd's "oooo". */
 export const CROWD_VOICES = 10
@@ -462,6 +465,22 @@ export function createSoundPlayer(
     return 0.35
   }
 
+  /** A phone buzzed in first: two quick, bright blips, rising a fifth. */
+  const beep = (at: number) => {
+    const band = filter('bandpass', BUZZER_PITCH * 1.25, 1.5)
+    band.connect(master)
+    for (const [offset, freq] of [
+      [0, BUZZER_PITCH],
+      [0.09, BUZZER_PITCH * 1.5],
+    ]) {
+      tone(
+        { wave: 'square', freq, at: at + offset, duration: 0.08, volume: 0.25 },
+        band,
+      )
+    }
+    return 0.2
+  }
+
   /** A dry woodblock click for the clock's last seconds. */
   const tick = (at: number) => {
     const band = filter('bandpass', TICK_PITCH, 6)
@@ -629,6 +648,7 @@ export function createSoundPlayer(
     [SoundName.TICK]: tick,
     [SoundName.TIME_UP]: timeUp,
     [SoundName.FALL]: fall,
+    [SoundName.BEEP]: beep,
   }
 
   const SEQUENCES: Record<BoardCue['type'], SoundNameId[]> = {
@@ -646,6 +666,7 @@ export function createSoundPlayer(
     [Cue.TICK]: [SoundName.TICK],
     [Cue.TIME_UP]: [SoundName.TIME_UP],
     [Cue.BONUS_MISS]: [SoundName.FALL],
+    [Cue.BUZZED]: [SoundName.BEEP],
   }
 
   return {

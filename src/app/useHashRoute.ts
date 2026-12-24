@@ -6,6 +6,8 @@ export const Route = {
   BOARD: 'board',
   LIBRARY: 'library',
   SETTINGS: 'settings',
+  /** A family's phone buzzer, with its room after a slash (D50). */
+  BUZZ: 'buzz',
 } as const
 export type RouteId = (typeof Route)[keyof typeof Route]
 
@@ -16,7 +18,7 @@ export function routeHref(route: RouteId): string {
 }
 
 function routeFromHash(hash: string): RouteId {
-  const name = hash.replace(/^#\/?/, '')
+  const name = hash.replace(/^#\/?/, '').split('/')[0]
   return ROUTE_IDS.includes(name) ? (name as RouteId) : Route.HOST
 }
 

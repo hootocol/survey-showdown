@@ -1,0 +1,98 @@
+/* A family's phone buzzer (D50): the whole screen is the button. */
+.buzzer,
+.buzzer-pick {
+  position: fixed;
+  inset: 0;
+  font-family: 'Barlow Condensed', system-ui, sans-serif;
+  color: #fff;
+  background: #10121a;
+}
+
+.buzzer-pick {
+  display: grid;
+  align-content: center;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+.buzzer-pick h1 {
+  font-size: 1.8rem;
+  margin: 0;
+}
+.buzzer-pick__family {
+  font: inherit;
+  font-size: 2.2rem;
+  color: #fff;
+  border: 0;
+  border-radius: 1rem;
+  padding: 1.5rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+/* Family 1 blue, family 2 orange: apart for every kind of colour vision. */
+.buzzer--A {
+  --family: #2f6fde;
+}
+.buzzer--B {
+  --family: #d9661f;
+}
+.buzzer-pick__family,
+.buzzer__pad.buzzer__pad--bright {
+  background: var(--family);
+}
+
+.buzzer__pad {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  /* No double-tap zoom, text selection or callout to slow a press. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Waiting: a dark shade of the family's colour, the words still white. */
+  background: color-mix(in srgb, var(--family) 30%, #10121a);
+}
+.buzzer__pad:active {
+  filter: brightness(1.25);
+}
+.buzzer__family {
+  font-size: 2.4rem;
+  overflow-wrap: anywhere;
+}
+.buzzer__text {
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.buzzer__pad--bright .buzzer__text {
+  font-size: 5rem;
+}
+
+.buzzer__change {
+  position: absolute;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  font: inherit;
+  font-size: 1rem;
+  color: #fff;
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 99rem;
+  padding: 0.4rem 1rem;
+}
+.buzzer__change:focus-visible,
+.buzzer__pad:focus-visible,
+.buzzer-pick__family:focus-visible {
+  outline: 3px solid #ffd86b;
+  outline-offset: -6px;
+}

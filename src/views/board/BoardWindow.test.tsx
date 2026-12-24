@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
 import {
+  buzz,
   gameWonByA,
   startBonus,
   startClock,
@@ -19,7 +20,12 @@ import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
 import { fakeAudioContext } from '../../sound/fakeAudioContext'
-import { CROWD_VOICES, TICK_PITCH, TIME_UP_PITCH } from '../../sound/sounds'
+import {
+  BUZZER_PITCH,
+  CROWD_VOICES,
+  TICK_PITCH,
+  TIME_UP_PITCH,
+} from '../../sound/sounds'
 import type { HostSync } from '../../sync/boardSync'
 import { createHostSync, SYNC_CHANNEL_NAME } from '../../sync/boardSync'
 import { BoardWindow } from './BoardWindow'
@@ -97,6 +103,29 @@ describe('board window', () => {
     await screen.findByTestId('round-card')
     host.publish(snapshotOf([startGame()]))
     await waitFor(() => expect(screen.queryByTestId('round-card')).toBeNull())
+  })
+
+  it('takes the title card away when a phone buzzes in, so the flash shows (D50)', async () => {
+    render(<BoardWindow />)
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    const buzzers = { joinUrl: null, phones: { A: 1, B: 1 } }
+    host.publish({
+      ...snapshotOf([startGame()]),
+      buzzers: { ...buzzers, buzzed: null },
+    })
+    await screen.findByRole('heading', { level: 1 })
+    const faceoff = [startGame(), startRound()]
+    host.publish({
+      ...snapshotOf(faceoff),
+      buzzers: { ...buzzers, buzzed: null },
+    })
+    await screen.findByTestId('round-card')
+    host.publish({
+      ...snapshotOf([...faceoff, buzz(Team.A)]),
+      buzzers: { ...buzzers, buzzed: { team: Team.A, at: 5 } },
+    })
+    await waitFor(() => expect(screen.queryByTestId('round-card')).toBeNull())
+    expect(document.querySelector('.family--buzzed')).not.toBeNull()
   })
 
   it('tells the host when sound goes on (D43)', async () => {
@@ -232,6 +261,70 @@ describe('board window', () => {
     await hostSends(playing, [...playing, strike()])
     await screen.findByTestId('strike-flash')
     expect(audio.started).toHaveLength(0)
+  })
+
+  it('beeps and flashes the family when a phone buzzes in, but not for one it opened on (D50)', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    const faceoff = [startGame(), startRound()]
+    const buzzers = { joinUrl: null, phones: { A: 1, B: 1 } }
+    host.publish({
+      ...snapshotOf(faceoff),
+      buzzers: { ...buzzers, buzzed: { team: Team.A, at: 1 } },
+    })
+    await screen.findByLabelText('Round bank')
+    expect(document.querySelector('.family--buzzed')).toBeNull()
+    host.publish({
+      ...snapshotOf([...faceoff, buzz(Team.B)]),
+      buzzers: { ...buzzers, buzzed: { team: Team.B, at: 2 } },
+    })
+    await waitFor(() =>
+      expect(document.querySelector('.family--buzzed')).toHaveTextContent(
+        DEFAULT_CONFIG.teamNames.B,
+      ),
+    )
+    await waitFor(() =>
+      expect(audio.started.map((s) => s.freq)).toContain(BUZZER_PITCH),
+    )
+  })
+
+  it('beeps at once for a phone, cutting off the round sound still playing (D50)', async () => {
+    const audio = fakeAudioContext()
+    vi.stubGlobal('AudioContext', audio.AudioContextClass)
+    const user = userEvent.setup()
+    render(<BoardWindow />)
+    await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    const buzzers = { joinUrl: null, phones: { A: 1, B: 1 } }
+    host.publish({
+      ...snapshotOf([startGame()]),
+      buzzers: { ...buzzers, buzzed: null },
+    })
+    await screen.findByText(DEFAULT_CONFIG.teamNames.A)
+    const faceoff = [startGame(), startRound()]
+    host.publish({
+      ...snapshotOf(faceoff),
+      buzzers: { ...buzzers, buzzed: null },
+    })
+    await waitFor(() => expect(audio.started.length).toBeGreaterThan(0))
+    const sting = [...audio.started]
+    host.publish({
+      ...snapshotOf([...faceoff, buzz(Team.B)]),
+      buzzers: { ...buzzers, buzzed: { team: Team.B, at: 2 } },
+    })
+    await waitFor(() =>
+      expect(audio.started.map((s) => s.freq)).toContain(BUZZER_PITCH),
+    )
+    const beep = audio.started.find((s) => s.freq === BUZZER_PITCH)!
+    expect(beep.at).toBeCloseTo(audio.ctx.currentTime, 1)
+    // The sting stops now, not when it would have ended.
+    for (const source of sting) {
+      expect(Math.min(...source.stops)).toBeLessThanOrEqual(beep.at)
+    }
   })
 
   it('ticks through the last seconds on the clock, then sounds time up', async () => {

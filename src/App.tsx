@@ -9,6 +9,11 @@ const LibraryPage = lazy(() =>
     default: m.LibraryPage,
   })),
 )
+const BuzzerPage = lazy(() =>
+  import('./views/buzzer/BuzzerPage').then((m) => ({
+    default: m.BuzzerPage,
+  })),
+)
 const SettingsPage = lazy(() =>
   import('./views/settings/SettingsPage').then((m) => ({
     default: m.SettingsPage,
@@ -23,6 +28,12 @@ export default function App() {
       return (
         <Suspense>
           <LibraryPage />
+        </Suspense>
+      )
+    case Route.BUZZ:
+      return (
+        <Suspense>
+          <BuzzerPage />
         </Suspense>
       )
     case Route.SETTINGS:

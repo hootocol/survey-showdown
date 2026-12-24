@@ -3,7 +3,7 @@ import { clockCue, useCountdown } from '../../clock/countdown'
 import { boardCues, Cue, wentBackwards } from '../../cues/boardCues'
 import { useSound } from '../../sound/useSound'
 import { useBoardSync } from '../../sync/useSync'
-import type { RoundCard, StrikeFlash } from './BoardScreen'
+import type { BuzzFlash, RoundCard, StrikeFlash } from './BoardScreen'
 import { BoardScreen } from './BoardScreen'
 import { BoardControl, FULL_SCREEN_KEY } from './controls'
 import { roundTitle } from './roundTitle'
@@ -25,6 +25,7 @@ export function BoardWindow() {
   const { turnOnUnlessChosen, play } = sound
   const [flash, setFlash] = useState<StrikeFlash | null>(null)
   const [roundCard, setRoundCard] = useState<RoundCard | null>(null)
+  const [buzzFlash, setBuzzFlash] = useState<BuzzFlash | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
 
   const snapshot = useBoardSync(
@@ -33,6 +34,17 @@ export function BoardWindow() {
       if (prev && wentBackwards(prev.view, next.view)) {
         sound.stop()
         setRoundCard(null)
+      }
+      // A phone buzzed in first (D50): a beep at once, cutting off anything
+      // still playing (the round's sting), and that family's panel flashes.
+      // Not for one already in when this window opened.
+      const buzzed = next.buzzers?.buzzed ?? null
+      if (prev && buzzed && buzzed.at !== prev.buzzers?.buzzed?.at) {
+        sound.stop()
+        sound.play([{ type: Cue.BUZZED }])
+        // The round's title card would hide the flash.
+        setRoundCard(null)
+        setBuzzFlash({ team: buzzed.team, id: buzzed.at })
       }
       const cues = boardCues(prev?.view ?? null, next.view)
       if (cues.length === 0) return
@@ -92,6 +104,8 @@ export function BoardWindow() {
         roundCard={roundCard}
         onRoundCardEnd={() => setRoundCard(null)}
         clockSeconds={clockSeconds}
+        buzzFlash={buzzFlash}
+        onBuzzFlashEnd={() => setBuzzFlash(null)}
       />
       {!fullscreen && (
         <div className="board-controls">
