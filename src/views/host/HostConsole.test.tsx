@@ -313,16 +313,56 @@ describe('host console', () => {
     expect(card('Joneses')).toHaveClass('score--answering')
     expect(card('Smiths')).toHaveClass('score--waiting')
     expect(screen.getByRole('status')).toHaveTextContent(
-      /^Face-off: over to Joneses\./,
+      /^Face-off: Joneses to answer\./,
     )
     // One buzz per pair.
     expect(screen.queryByRole('button', { name: /answer first/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    await user.click(screen.getByRole('button', { name: 'Joneses missed' }))
     expect(card('Smiths')).toHaveTextContent('Answering')
     expect(card('Joneses')).toHaveClass('score--waiting')
     expect(screen.getByRole('status')).toHaveTextContent(
-      /^Face-off: over to Smiths\./,
+      /^Face-off: Smiths to answer\./,
     )
+  })
+
+  it('goes one at a time after both miss, saying whose try it is (D48)', async () => {
+    const user = await startSmithsVsJoneses()
+    const card = (family: string) =>
+      screen.getByRole('group', { name: `${family} score` })
+    await user.click(
+      screen.getByRole('button', { name: 'Joneses answer first' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Joneses missed' }))
+    await user.click(screen.getByRole('button', { name: 'Smiths missed' }))
+    // Back to the family that answered first; nobody buzzes in again.
+    expect(card('Joneses')).toHaveTextContent('Answering')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Face-off: Joneses to answer\./,
+    )
+    expect(
+      screen.queryByRole('button', { name: /answer (first|next)/ }),
+    ).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Joneses missed' }))
+    expect(card('Smiths')).toHaveTextContent('Answering')
+    expect(
+      screen.getByRole('button', { name: 'Smiths missed' }),
+    ).toBeInTheDocument()
+  })
+
+  it('asks which family answers next when both miss and nobody said who went first (D48)', async () => {
+    const user = await startSmithsVsJoneses()
+    await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    await user.click(screen.getByRole('button', { name: /wrong answer/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Both missed: pick which family answers next.',
+    )
+    expect(
+      screen.queryByRole('button', { name: /wrong answer|missed/i }),
+    ).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Smiths answer next' }))
+    expect(
+      screen.getByRole('button', { name: 'Smiths missed' }),
+    ).toBeInTheDocument()
   })
 
   it('ends the face-off by itself once who answered first is known (D46)', async () => {

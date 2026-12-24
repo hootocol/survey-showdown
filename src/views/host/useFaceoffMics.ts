@@ -10,9 +10,9 @@ import type { TwoMics } from '../../speech/twoMics'
 
 export const BuzzMessage = {
   CANT_OPEN:
-    "The two mics couldn't open, so click who answered first. Run the mic check in Settings to see why.",
+    "The two mics couldn't open, so click which family answers. Run the mic check in Settings to see why.",
   UNDONE:
-    'The mics already buzzed in for this pair, so after the undo, click who answered first.',
+    'The mics already buzzed in, so after the undo, click which family answers.',
 } as const
 
 /** The face-off pair's mics, for the host screen (D47). */
@@ -25,7 +25,7 @@ export interface MicsNow {
   levels: Frame
   /** A note for the host, or null. */
   note: string | null
-  /** The host takes this pair over: no lock-in, they click who answers first. */
+  /** The host takes this pair over: no lock-in, they click which family answers. */
   skip: () => void
 }
 

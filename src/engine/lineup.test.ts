@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { upNow } from './lineup'
 import {
+  buzz,
   faceoffWon,
   makeQuestion,
   pass,
@@ -91,15 +92,107 @@ describe("who's up (D34: the show's turn order)", () => {
     expect(up(at(...round2, pass))).toEqual({ B: 'Bo' })
   })
 
-  it('sends the next pair up when both face-off players miss', () => {
+  it('sends one player at a time when both face-off players miss (D48)', () => {
+    // Ann buzzed in first and missed; Bo missed.
+    const bothMissed = [startRound(), buzz(Team.A), strike(), strike()]
+    expect(up(at(...bothMissed))).toEqual({ A: 'Al' })
+    expect(up(at(...bothMissed, strike()))).toEqual({ B: 'Bea' })
+    // One miss is still the opening pair: the other player gets a try.
+    expect(up(at(startRound(), buzz(Team.A), strike()))).toEqual({
+      A: 'Ann',
+      B: 'Bo',
+    })
+  })
+
+  it('wraps a short family back to its first player in the face-off', () => {
+    // Ann, Bo, Al, Bea and Amy all miss: B has only two, so Bo is up again.
+    const longFaceoff = [startRound(), buzz(Team.A), strike(), strike()]
+    expect(up(at(...longFaceoff, strike(), strike(), strike()))).toEqual({
+      B: 'Bo',
+    })
+  })
+
+  it('starts the round after the last of its own players who tried', () => {
+    // Ann, Bo, Al miss; Bea gets one up; Amy misses: B wins.
+    const won = [
+      startRound(),
+      buzz(Team.A),
+      strike(),
+      strike(),
+      strike(),
+      reveal('q1-chips'),
+      strike(),
+    ]
+    expect(up(at(...won, play))).toEqual({ B: 'Bo' })
+    // Passed to A, whose last try was Amy's: back round to Ann.
+    expect(up(at(...won, pass))).toEqual({ A: 'Ann' })
+  })
+
+  it('counts a try that beats the first answer just once', () => {
+    // Ann and Bo miss; Al gets one up; Bea beats it: B wins. Passed to A,
+    // whose last was Al: Amy.
+    const beaten = [
+      startRound(),
+      buzz(Team.A),
+      strike(),
+      strike(),
+      reveal('q1-chips'),
+      reveal('q1-blanket'),
+    ]
+    expect(up(at(...beaten, pass))).toEqual({ A: 'Amy' })
+  })
+
+  it("doesn't count a challenger the host ended the face-off before", () => {
+    // Al gets one up, and the host gives it to A before Bea tries.
+    const ended = [
+      startRound(),
+      buzz(Team.A),
+      strike(),
+      strike(),
+      reveal('q1-chips'),
+      faceoffWon(Team.A),
+    ]
+    expect(up(at(...ended, pass))).toEqual({ B: 'Bea' })
+  })
+
+  it('leaves the opening pair as it was when the host ends it early', () => {
+    // Ann's answer is up, and the host gives it to A before Bo answers.
+    const ended = [
+      startRound(),
+      buzz(Team.A),
+      reveal('q1-chips'),
+      faceoffWon(Team.A),
+    ]
+    expect(up(at(...ended, pass))).toEqual({ B: 'Bea' })
+  })
+
+  it("doesn't count a player who was never sent up", () => {
+    // The opening pair: Ann's answer, then Bo's lower one. Passed to B: Bea.
+    const opening = [
+      startRound(),
+      buzz(Team.A),
+      reveal('q1-blanket'),
+      reveal('q1-chips'),
+    ]
+    expect(up(at(...opening, pass))).toEqual({ B: 'Bea' })
+    // One at a time, Al names the top answer: Bea never stepped up.
+    const top = [
+      startRound(),
+      buzz(Team.A),
+      strike(),
+      strike(),
+      reveal('q1-sandwiches'),
+    ]
+    expect(up(at(...top, pass))).toEqual({ B: 'Bea' })
+  })
+
+  it('names both families for the host to pick from when nobody said who answered first', () => {
     const bothMissed = [startRound(), strike(), strike()]
     expect(up(at(...bothMissed))).toEqual({ A: 'Al', B: 'Bea' })
-    // One miss is still the same pair: the other player gets a try.
-    expect(up(at(startRound(), strike()))).toEqual({ A: 'Ann', B: 'Bo' })
-    // The family that wins counts on from the pair that faced off.
+    expect(up(at(...bothMissed, buzz(Team.B)))).toEqual({ B: 'Bea' })
     expect(
-      up(at(...bothMissed, reveal('q1-sandwiches'), faceoffWon(Team.A), play)),
-    ).toEqual({ A: 'Amy' })
+      up(at(...bothMissed, buzz(Team.B), reveal('q1-sandwiches'), play)),
+    ).toEqual({ B: 'Bo' })
   })
 
   it('has nobody up while play or pass is chosen, or once the bank is won', () => {

@@ -4,13 +4,21 @@ import { AnswerStatus, answerStatus } from '../../engine/boardView'
 import {
   canApply,
   FACEOFF_OVER,
+  FACEOFF_WHO_NEXT,
   isFaceoffOver,
+  isFaceoffSingles,
   otherTeam,
   turnRole,
 } from '../../engine/engine'
 import { upNow } from '../../engine/lineup'
 import { TURN_LABELS } from '../turnLabels'
-import type { GameEvent, GameState } from '../../engine/types'
+import type {
+  GameConfig,
+  GameEvent,
+  GameState,
+  RoundState,
+  TeamId,
+} from '../../engine/types'
 import { useEffect, useState } from 'react'
 import {
   BONUS_PLAYERS,
@@ -25,6 +33,7 @@ import {
 import type { SurveyQuestion } from '../../surveys/types'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
+import { micMoment } from './mic'
 import { MicLockIn } from './MicLockIn'
 import { lockInPrompt } from './micLockText'
 import { useFaceoffMics } from './useFaceoffMics'
@@ -54,6 +63,24 @@ const ANSWERING: ReadonlySet<string> = new Set([
   RoundPhase.STEAL,
 ])
 
+/**
+ * The face-off player whose try it is, as the host says it: "Al (Smiths)",
+ * or the family's name when it gave none (D48). Null between tries.
+ */
+function faceoffAnswering(
+  config: GameConfig,
+  round: RoundState | null,
+): string | null {
+  const turn: TeamId | null =
+    round?.phase === RoundPhase.FACEOFF ? round.faceoffTurn : null
+  if (!turn) return null
+  return named(upNow(config, round)[turn], config.teamNames[turn])
+}
+
+/** A player as the host says them: "Al (Smiths)"; the family alone without names. */
+const named = (name: string | undefined, family: string) =>
+  name ? `${name} (${family})` : family
+
 /** One sentence telling the host what happens next. */
 function describePhase(state: GameState): string {
   const names = state.config.teamNames
@@ -71,13 +98,13 @@ function describePhase(state: GameState): string {
     case RoundPhase.FACEOFF: {
       // Nobody buzzed in, so the engine can't tell who won (D46).
       if (isFaceoffOver(round)) return `${FACEOFF_OVER}.`
-      const turn = round.faceoffTurn
-      if (turn) {
-        const who = up[turn] ? `${up[turn]} (${names[turn]})` : names[turn]
-        return `Face-off: over to ${who}. Reveal their answer if it's on the board, or mark it wrong.`
+      const answering = faceoffAnswering(state.config, round)
+      if (answering) {
+        return `Face-off: ${answering} to answer. Reveal their answer if it's on the board, or mark it missed.`
       }
+      if (isFaceoffSingles(round)) return `${FACEOFF_WHO_NEXT}.`
       const facing = TEAMS.filter((team) => up[team])
-        .map((team) => `${up[team]} (${names[team]})`)
+        .map((team) => named(up[team], names[team]))
         .join(' vs ')
       const lead = facing ? `Face-off: ${facing}. ` : ''
       if (round.isSuddenDeath) {
@@ -106,22 +133,6 @@ function describePhase(state: GameState): string {
       return `${names[round.awardedTo!]} win ${round.pointsAwarded} points. Start the next round when ready.`
   }
 }
-
-/**
- * Where the game is, for the mic: a call heard at one moment is dropped at
- * another. A buzz-in doesn't move it on: it comes as the player starts the
- * very answer being heard (D35).
- */
-const micMoment = (state: GameState) =>
-  JSON.stringify([
-    state.phase,
-    state.scores,
-    state.round && {
-      ...state.round,
-      question: state.round.question.id,
-      faceoffTurn: null,
-    },
-  ])
 
 /**
  * Play the bonus round. A family that gave names picks its two players first
@@ -253,6 +264,8 @@ export function HostGame({
   const roundOver = !round || round.awardedTo !== null
   const gameOver = state.phase === GamePhase.GAME_OVER
   const wrongAnswer: GameEvent = { type: GameEventType.STRIKE }
+  // In the face-off, the miss button names whose try it is (D48).
+  const missing = faceoffAnswering(config, round)
   const revealRest: GameEvent = { type: GameEventType.REVEAL_REST }
   // Claude's call on a heard answer, as a reveal or a wrong answer.
   const suggest = (heard: HeardAnswer): Suggestion => {
@@ -398,7 +411,8 @@ export function HostGame({
                   className="button"
                   onClick={act(event)}
                 >
-                  {names[team]} answer first
+                  {names[team]} answer{' '}
+                  {isFaceoffSingles(round) ? 'next' : 'first'}
                 </button>
               )
             )
@@ -445,7 +459,8 @@ export function HostGame({
             className="button button--danger"
             onClick={act(wrongAnswer)}
           >
-            <span aria-hidden="true">✕ </span>Wrong answer
+            <span aria-hidden="true">✕ </span>
+            {missing ? `${missing} missed` : 'Wrong answer'}
           </button>
         )}
 

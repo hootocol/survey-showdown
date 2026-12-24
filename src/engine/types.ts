@@ -84,10 +84,22 @@ export interface RoundState {
   faceoffMisses: number
   /** Answers given while playing the board, right or wrong: whose turn it is (D34). */
   playTurns: number
-  /** The face-off player answering now: buzzed in first, then the other (D35). */
+  /**
+   * The face-off player answering now: buzzed in first, then the other (D35);
+   * after both miss, one player at a time, back and forth (D48).
+   */
   faceoffTurn: TeamId | null
-  /** Answers the face-off pair now up has given (a new pair starts at 0). */
+  /**
+   * Face-off answers that count toward deciding it: the opening pair's, or,
+   * once both missed, from the first answer on the board (D48).
+   */
   faceoffAnswers: number
+  /**
+   * Players each family sent up after the opening pair both missed, one at a
+   * time (D48), less a challenger the host ended the face-off before: who's up
+   * counts on from them.
+   */
+  faceoffSteps: Record<TeamId, number>
   faceoffWinner: TeamId | null
   controllingTeam: TeamId | null
   awardedTo: TeamId | null

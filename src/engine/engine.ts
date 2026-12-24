@@ -246,6 +246,7 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
       playTurns: 0,
       faceoffTurn: null,
       faceoffAnswers: 0,
+      faceoffSteps: { A: 0, B: 0 },
       faceoffWinner: null,
       controllingTeam: null,
       awardedTo: null,
@@ -268,14 +269,26 @@ function reveal(state: GameState, answerId: string): GameState {
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
       requireFaceoffOpen(round)
+      requireFaceoffTurn(round)
       // The top answer (or one tied with it) wins outright; otherwise the
       // other player answers.
       const top = answer.points === round.question.answers[0].points
-      const next = withRound(state, {
+      const answering = round.faceoffTurn
+      const answered = {
         ...banked(round, answerId, answer.points),
         ...faceoffAnswered(round, top),
-      })
-      const answering = round.faceoffTurn
+      }
+      // One at a time (D48): the first answer on the board gives the other
+      // family's next player one try to beat it.
+      const next = withRound(
+        state,
+        answering !== null &&
+          !top &&
+          round.faceoffAnswers === 0 &&
+          isFaceoffSingles(round)
+          ? stepUp(answered, otherTeam(answering))
+          : answered,
+      )
       if (answering === null) return next
       if (top) return faceoffWon(next, answering)
       if (round.faceoffAnswers === 0) return next
@@ -322,20 +335,25 @@ function strike(state: GameState): GameState {
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
       requireFaceoffOpen(round)
+      requireFaceoffTurn(round)
+      const answering = round.faceoffTurn
       const next = {
         ...round,
         faceoffMisses: round.faceoffMisses + 1,
         ...faceoffAnswered(round, false),
       }
-      // Both players missed: the next pair steps up, and buzzes in afresh.
-      const bothMissed =
-        next.faceoffAnswers >= FACEOFF_PAIR && round.revealedIds.length === 0
-      const after = withRound(
-        state,
-        bothMissed ? { ...next, faceoffAnswers: 0 } : next,
-      )
-      // The second player missed after the first got one on the board.
-      const answering = round.faceoffTurn
+      // Nothing on the board after the opening pair: one player at a time,
+      // back and forth, from the family that answered first (D48). Without
+      // knowing who that was, the host says which family goes next.
+      if (round.revealedIds.length === 0 && isFaceoffSingles(next)) {
+        const missed = { ...next, faceoffAnswers: 0, faceoffTurn: null }
+        return withRound(
+          state,
+          answering === null ? missed : stepUp(missed, otherTeam(answering)),
+        )
+      }
+      const after = withRound(state, next)
+      // The second answer missed after the first got one on the board.
       return answering !== null && isFaceoffOver(next)
         ? faceoffWon(after, otherTeam(answering))
         : after
@@ -380,6 +398,33 @@ export function isFaceoffOver(round: RoundState): boolean {
   )
 }
 
+/**
+ * The opening pair both missed: the face-off goes one player at a time now
+ * (D48). The opening pair gives at most two answers, so two misses are theirs.
+ */
+export function isFaceoffSingles(round: RoundState): boolean {
+  return round.faceoffMisses >= FACEOFF_PAIR
+}
+
+/** `team`'s next player steps up to answer, one at a time (D48). */
+function stepUp(round: RoundState, team: TeamId): RoundState {
+  const steps = round.faceoffSteps
+  return {
+    ...round,
+    faceoffTurn: team,
+    faceoffSteps: { ...steps, [team]: steps[team] + 1 },
+  }
+}
+
+/** What the host is told when the face-off waits to hear who goes next (D48). */
+export const FACEOFF_WHO_NEXT = 'Both missed: pick which family answers next'
+
+/** One at a time, the game has to know whose try it is (D48). */
+function requireFaceoffTurn(round: RoundState) {
+  if (round.faceoffTurn === null && isFaceoffSingles(round))
+    throw new GameRuleError(FACEOFF_WHO_NEXT)
+}
+
 /** What the host is told when a decided face-off waits for its winner (D46). */
 export const FACEOFF_OVER = 'The face-off is over: pick who won it'
 
@@ -404,9 +449,17 @@ function faceoffBuzz(state: GameState, team: TeamId): GameState {
   if (round.phase !== RoundPhase.FACEOFF)
     throw new GameRuleError('There is no face-off in progress')
   if (round.faceoffTurn !== null || round.faceoffAnswers > 0) {
-    throw new GameRuleError('This face-off pair has already buzzed in')
+    throw new GameRuleError(
+      'A family can only buzz in before its face-off answer',
+    )
   }
-  return withRound(state, { ...round, faceoffTurn: team })
+  // One at a time, the host's pick sends that family's next player (D48).
+  return withRound(
+    state,
+    isFaceoffSingles(round)
+      ? stepUp(round, team)
+      : { ...round, faceoffTurn: team },
+  )
 }
 
 function faceoffWon(state: GameState, team: TeamId): GameState {
@@ -420,8 +473,16 @@ function faceoffWon(state: GameState, team: TeamId): GameState {
     )
   }
   if (round.isSuddenDeath) return award(state, team)
+  // The host ended it while a player sent up one at a time was still to
+  // answer: they never tried, so they aren't counted (D48).
+  const turn = round.faceoffTurn
+  const steps =
+    turn !== null && isFaceoffSingles(round)
+      ? { ...round.faceoffSteps, [turn]: round.faceoffSteps[turn] - 1 }
+      : round.faceoffSteps
   return withRound(state, {
     ...round,
+    faceoffSteps: steps,
     faceoffWinner: team,
     phase: RoundPhase.PLAY_OR_PASS,
   })

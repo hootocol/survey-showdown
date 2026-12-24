@@ -1,4 +1,22 @@
 import type { Judge } from '../../ai/heard'
+import type { GameState } from '../../engine/types'
+
+/**
+ * Where the game is, for the mic: a call heard at one moment is dropped at
+ * another. A buzz-in, or the host's pick of who answers next, doesn't move it
+ * on: it comes as the player starts the very answer being heard (D35, D48).
+ */
+export const micMoment = (state: GameState) =>
+  JSON.stringify([
+    state.phase,
+    state.scores,
+    state.round && {
+      ...state.round,
+      question: state.round.question.id,
+      faceoffTurn: null,
+      faceoffSteps: null,
+    },
+  ])
 
 /** Saved values of the auto-accept switch (D29). */
 export const AutoAccept = { ON: 'on', OFF: 'off' } as const

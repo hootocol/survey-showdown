@@ -322,14 +322,18 @@ describe('host game screen', () => {
     expect(audio.open).toHaveBeenCalledTimes(2)
   })
 
-  it('has the next pair lock in again after both miss, without holding the question', async () => {
+  it('leaves the mics alone after both miss once who answered first is known (D48)', () => {
     saveTwoMics(localStorage, { deviceId: null })
     const { audio } = twoMics(...LOCK_IN, LEFT)
-    const { dispatch, onMicLock } = faceoff(audio, [
-      buzz(Team.B),
-      strike(),
-      strike(),
-    ])
+    faceoff(audio, [buzz(Team.B), strike(), strike()])
+    expect(audio.open).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Face-off mics' })).toBeNull()
+  })
+
+  it('has the mics pick who goes next after both miss when nobody said who went first, without holding the question', async () => {
+    saveTwoMics(localStorage, { deviceId: null })
+    const { audio } = twoMics(...LOCK_IN, LEFT)
+    const { dispatch, onMicLock } = faceoff(audio, [strike(), strike()])
     expect(onMicLock).toHaveBeenCalledWith({
       waitingFor: null,
       locked: [],
@@ -368,6 +372,55 @@ describe('host game screen', () => {
     // The face-off goes on without them: the question goes up on the TV.
     expect(onMicLock).toHaveBeenLastCalledWith(null)
     expect(screen.getByRole('status')).not.toHaveTextContent(/Mic lock-in/)
+  })
+})
+
+describe('whose try it is in the face-off (D48)', () => {
+  const named = {
+    ...DEFAULT_CONFIG,
+    teamNames: { A: 'Smiths', B: 'Joneses' },
+    teamMembers: { A: ['Ann', 'Al'], B: ['Bo', 'Bea'] },
+  }
+  const show = (...events: GameEvent[]) =>
+    render(
+      <HostGame
+        state={run([startGame(named), startRound(), ...events])}
+        upcoming={null}
+        bonusQuestions={null}
+        dispatch={() => true}
+      />,
+    )
+
+  it('names the player on the miss button, and in the status', () => {
+    show(buzz(Team.A), strike(), strike())
+    expect(
+      screen.getByRole('button', { name: 'Al (Smiths) missed' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Face-off: Al \(Smiths\) to answer\./,
+    )
+  })
+
+  it('keeps the plain wrong-answer button outside a face-off turn', () => {
+    show()
+    expect(
+      screen.getByRole('button', { name: /wrong answer/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('goes back to the plain wrong-answer button once the face-off is won', () => {
+    // The host ends it while Joneses' challenger is still to answer.
+    show(
+      buzz(Team.A),
+      strike(),
+      strike(),
+      reveal('q1-chips'),
+      faceoffWon(Team.A),
+      play,
+    )
+    expect(
+      screen.getByRole('button', { name: /wrong answer/i }),
+    ).toBeInTheDocument()
   })
 })
 

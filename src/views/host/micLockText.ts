@@ -18,7 +18,7 @@ const player = (props: LockInProps, team: TeamId) =>
 
 /** Both mics carry the same sound, during the lock-in or after it (D47). */
 export const SAME_SOUND_NOTE =
-  "Both mics are picking up the same sound, so the game can't tell them apart. Check the receiver is in stereo mode, or skip the mics and click who answers first."
+  "Both mics are picking up the same sound, so the game can't tell them apart. Check the receiver is in stereo mode, or skip the mics and click which family answers."
 
 /** One sentence telling the host where the lock-in is (D47); null once done. */
 export function lockInPrompt(props: LockInProps): string | null {

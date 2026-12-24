@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buzz,
+  reveal,
+  run,
+  startGame,
+  startRound,
+  strike,
+} from '../../engine/testFixtures'
+import { Team } from '../../engine/types'
+import { micMoment } from './mic'
+
+describe('where the game is, for the mic', () => {
+  it("doesn't move on for a buzz-in: it comes as the answer starts (D35)", () => {
+    const opening = [startGame(), startRound()]
+    expect(micMoment(run([...opening, buzz(Team.A)]))).toBe(
+      micMoment(run(opening)),
+    )
+  })
+
+  it("doesn't move on for the next family's pick after both miss (D48)", () => {
+    const bothMissed = [startGame(), startRound(), strike(), strike()]
+    expect(micMoment(run([...bothMissed, buzz(Team.B)]))).toBe(
+      micMoment(run(bothMissed)),
+    )
+  })
+
+  it('moves on for an answer or a miss', () => {
+    const opening = [startGame(), startRound(), buzz(Team.A)]
+    expect(micMoment(run([...opening, strike()]))).not.toBe(
+      micMoment(run(opening)),
+    )
+    expect(micMoment(run([...opening, reveal('q1-chips')]))).not.toBe(
+      micMoment(run(opening)),
+    )
+  })
+})

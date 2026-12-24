@@ -313,11 +313,13 @@ describe('who answers first in the face-off', () => {
     expect(turn([...events, reveal('qn-a2')])).toBe(Team.B)
   })
 
-  it('waits for the next pair to buzz in when both players miss', () => {
+  it('goes back to the family that answered first when both players miss (D48)', () => {
     const bothMissed = [...faceoff, buzz(Team.A), strike(), strike()]
-    expect(turn(bothMissed)).toBeNull()
-    expect(turn([...bothMissed, buzz(Team.B)])).toBe(Team.B)
-    expect(turn([...bothMissed, buzz(Team.B), strike()])).toBe(Team.A)
+    expect(turn(bothMissed)).toBe(Team.A)
+    // Then one player at a time, back and forth.
+    expect(turn([...bothMissed, strike()])).toBe(Team.B)
+    expect(turn([...bothMissed, strike(), strike()])).toBe(Team.A)
+    expect(turn([...faceoff, buzz(Team.B), strike(), strike()])).toBe(Team.B)
   })
 
   it('takes one buzz per player pair, only in the face-off', () => {
@@ -327,6 +329,10 @@ describe('who answers first in the face-off', () => {
     expect(() => run([...faceoff, strike(), buzz(Team.B)])).toThrow(
       GameRuleError,
     )
+    // Once both have missed, the order is known: nobody buzzes in again.
+    expect(() =>
+      run([...faceoff, buzz(Team.A), strike(), strike(), buzz(Team.B)]),
+    ).toThrow(GameRuleError)
     expect(() => run([...playingAsA, buzz(Team.A)])).toThrow(GameRuleError)
     expect(() =>
       run([
@@ -400,17 +406,61 @@ describe('ending the face-off by itself, once who answered is known (D46)', () =
     })
   })
 
-  it('settles the next pair the same way, after both players missed', () => {
-    const nextPair = [
-      ...faceoff,
-      buzz(Team.A),
-      strike(),
-      strike(),
-      buzz(Team.B),
-    ]
-    expect(settled([...nextPair, reveal('q1-chips'), strike()])).toEqual(
-      wonBy(Team.B),
-    )
+  describe('after both players miss: one at a time, back and forth (D48)', () => {
+    // A answered first; both missed; A's next player is up.
+    const bothMissed = [...faceoff, buzz(Team.A), strike(), strike()]
+    const waiting = { phase: RoundPhase.FACEOFF, winner: null }
+
+    it('gives the other family one try to beat the first answer on the board', () => {
+      const aHits = [...bothMissed, reveal('q1-chips')]
+      expect(settled(aHits)).toEqual(waiting)
+      expect(run(aHits).round!.faceoffTurn).toBe(Team.B)
+      // A miss, or a lower answer, leaves it with the first.
+      expect(settled([...aHits, strike()])).toEqual(wonBy(Team.A))
+      // A higher answer wins it.
+      expect(settled([...aHits, reveal('q1-blanket')])).toEqual(wonBy(Team.B))
+    })
+
+    it('gives the try to the family that missed just before, too', () => {
+      // A's player misses, then B's gets one on the board: A's next tries.
+      const bHits = [...bothMissed, strike(), reveal('q1-drinks')]
+      expect(settled(bHits)).toEqual(waiting)
+      expect(run(bHits).round!.faceoffTurn).toBe(Team.A)
+      expect(settled([...bHits, reveal('q1-chips')])).toEqual(wonBy(Team.B))
+      expect(settled([...bHits, reveal('q1-blanket')])).toEqual(wonBy(Team.A))
+    })
+
+    it('breaks a tie for the first answer on the board', () => {
+      const tied = questionWithAnswers(4)
+      tied.answers[2] = { ...tied.answers[2], points: tied.answers[1].points }
+      expect(
+        settled([
+          startGame(),
+          startRound(tied),
+          buzz(Team.A),
+          strike(),
+          strike(),
+          reveal('qn-a1'),
+          reveal('qn-a2'),
+        ]),
+      ).toEqual(wonBy(Team.A))
+    })
+
+    it('ends at once on the top answer', () => {
+      expect(settled([...bothMissed, reveal('q1-sandwiches')])).toEqual(
+        wonBy(Team.A),
+      )
+      expect(
+        settled([...bothMissed, reveal('q1-chips'), reveal('q1-sandwiches')]),
+      ).toEqual(wonBy(Team.B))
+    })
+
+    it('keeps going while everyone misses, counting every miss', () => {
+      const state = run([...bothMissed, strike(), strike(), strike()])
+      expect(state.round!.phase).toBe(RoundPhase.FACEOFF)
+      expect(state.round!.faceoffMisses).toBe(5)
+      expect(state.round!.faceoffTurn).toBe(Team.B)
+    })
   })
 
   it('gives a sudden-death round to the player who names the top answer', () => {
@@ -449,6 +499,20 @@ describe('a face-off nobody buzzed into (D46)', () => {
       )
     },
   )
+
+  it('asks the host which family answers next once both have missed (D48)', () => {
+    const bothMissed = run([...faceoff, strike(), strike()])
+    expect(bothMissed.round!.faceoffTurn).toBeNull()
+    // The order matters now: nothing is taken until the host says.
+    expect(canApply(bothMissed, strike())).toBe(false)
+    expect(canApply(bothMissed, reveal('q1-chips'))).toBe(false)
+    const bNext = run([...faceoff, strike(), strike(), buzz(Team.B)])
+    expect(bNext.round!.faceoffTurn).toBe(Team.B)
+    expect(
+      run([...faceoff, strike(), strike(), buzz(Team.B), strike()]).round!
+        .faceoffTurn,
+    ).toBe(Team.A)
+  })
 
   it('is not over before an answer is up and the top one or both answers are in', () => {
     const notOver = [

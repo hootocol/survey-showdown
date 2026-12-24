@@ -10,7 +10,9 @@ export const SAVE_FORMAT_VERSION = 2
 /**
  * Saves from before the face-off ended by itself (D46). Without the buzz-ins,
  * the engine leaves each face-off to the host's click, as it was then; only
- * who answered first in past face-offs is lost. Undone events are dropped too:
+ * who answered first in past face-offs is lost. One with a double miss can't
+ * replay now (it waits for the host to pick who goes next: D48), so it starts
+ * fresh. Undone events are dropped too:
  * one taken under the old face-off rules may not redo now.
  */
 const BEFORE_FACEOFF_ENDS = 1
