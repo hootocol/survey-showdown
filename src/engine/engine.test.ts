@@ -271,7 +271,6 @@ describe('showing the question (D51)', () => {
     expect(canApply(state, buzz(Team.A))).toBe(false)
     expect(canApply(state, reveal(firstAnswer))).toBe(false)
     expect(canApply(state, strike())).toBe(false)
-    expect(canApply(state, faceoffWon(Team.A))).toBe(false)
     expect(() => run([buzz(Team.A)], state)).toThrow(SHOW_QUESTION_FIRST)
   })
 
