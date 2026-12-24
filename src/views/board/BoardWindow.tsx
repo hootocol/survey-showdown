@@ -46,6 +46,10 @@ export function BoardWindow() {
         setRoundCard(null)
         setBuzzFlash({ team: buzzed.team, id: buzzed.at })
       }
+      // The question going up (D51): the face-off starts, so nothing covers it.
+      if (prev && !prev.view.questionText && next.view.questionText) {
+        setRoundCard(null)
+      }
       const cues = boardCues(prev?.view ?? null, next.view)
       if (cues.length === 0) return
       sound.play(cues)

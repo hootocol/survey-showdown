@@ -15,10 +15,12 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
 import { Team } from '../../engine/types'
 import { HostGame } from './HostGame'
+import { HostWords, SHOW_QUESTION_STATUS } from './hostWords'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
@@ -51,7 +53,7 @@ describe('the face-off without its two mics (D49)', () => {
     vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia } })
     render(
       <HostGame
-        state={run([startGame(), startRound()])}
+        state={run([startGame(), startRound(), showQuestion])}
         upcoming={null}
         bonusQuestions={null}
         dispatch={() => true}
@@ -66,6 +68,42 @@ describe('the face-off without its two mics (D49)', () => {
   })
 })
 
+describe('showing the question (D51)', () => {
+  function Played() {
+    const [state, setState] = useState(() => run([startGame(), startRound()]))
+    return (
+      <HostGame
+        state={state}
+        upcoming={null}
+        bonusQuestions={null}
+        dispatch={(event) => {
+          if (!canApply(state, event)) return false
+          setState(applyEvent(state, event))
+          return true
+        }}
+      />
+    )
+  }
+
+  it('waits for the host to show the question before the face-off starts', async () => {
+    render(<Played />)
+    expect(screen.getByRole('status')).toHaveTextContent(SHOW_QUESTION_STATUS)
+    expect(
+      screen.queryByRole('button', { name: /answer first/ }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: HostWords.SHOW_QUESTION }),
+    )
+    expect(
+      screen.queryByRole('button', { name: HostWords.SHOW_QUESTION }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button', { name: /answer first/ }),
+    ).toHaveLength(2)
+  })
+})
+
 describe('whose try it is in the face-off (D48)', () => {
   const named = {
     ...DEFAULT_CONFIG,
@@ -75,7 +113,7 @@ describe('whose try it is in the face-off (D48)', () => {
   const show = (...events: GameEvent[]) =>
     render(
       <HostGame
-        state={run([startGame(named), startRound(), ...events])}
+        state={run([startGame(named), startRound(), showQuestion, ...events])}
         upcoming={null}
         bonusQuestions={null}
         dispatch={() => true}
@@ -120,6 +158,7 @@ describe('after a round', () => {
   const stealMissed = (targetScore = DEFAULT_CONFIG.targetScore) => [
     startGame({ ...DEFAULT_CONFIG, targetScore }),
     startRound(),
+    showQuestion,
     reveal('q1-sandwiches'),
     faceoffWon(Team.A),
     play,
@@ -190,7 +229,7 @@ describe('after a round', () => {
   })
 
   it('singles out Play once the face-off is won', () => {
-    played(stealMissed().slice(0, 4))
+    played(stealMissed().slice(0, 5))
     expect(mainButtons()).toEqual(['Play'])
   })
 

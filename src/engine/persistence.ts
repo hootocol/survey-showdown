@@ -1,11 +1,12 @@
 import type { GameHistory } from './history'
+import { SHOW_QUESTION } from './engine'
 import { replay } from './history'
 import type { GameEvent } from './types'
 import { GameEventType } from './types'
 import { STORAGE_KEYS } from '../storage'
 
 /** Bump when the saved shape or event format changes; older saves are then converted or ignored. */
-export const SAVE_FORMAT_VERSION = 2
+export const SAVE_FORMAT_VERSION = 3
 
 /**
  * Saves from before the face-off ended by itself (D46). Without the buzz-ins,
@@ -18,6 +19,16 @@ export const SAVE_FORMAT_VERSION = 2
 const BEFORE_FACEOFF_ENDS = 1
 const withoutBuzzes = (events: GameEvent[]) =>
   events.filter((event) => event.type !== GameEventType.FACEOFF_BUZZ)
+
+/**
+ * Saves from before the host showed each question (D51): it went up with the
+ * round, so each round start is followed by showing it.
+ */
+const BEFORE_SHOW_QUESTION = 2
+const withQuestionsShown = (events: GameEvent[]): GameEvent[] =>
+  events.flatMap((event): GameEvent[] =>
+    event.type === GameEventType.START_ROUND ? [event, SHOW_QUESTION] : [event],
+  )
 
 interface SavedGame {
   version: number
@@ -45,8 +56,17 @@ export function loadHistory(
     let history = parsed.history
     if (parsed.version === BEFORE_FACEOFF_ENDS) {
       history = {
-        events: withoutBuzzes(history.events),
+        events: withQuestionsShown(withoutBuzzes(history.events)),
         redoStack: [],
+      }
+    } else if (parsed.version === BEFORE_SHOW_QUESTION) {
+      // The redo stack holds the next event to redo last: convert it in the
+      // order it would be redone.
+      history = {
+        events: withQuestionsShown(history.events),
+        redoStack: withQuestionsShown(
+          [...history.redoStack].reverse(),
+        ).reverse(),
       }
     } else if (parsed.version !== SAVE_FORMAT_VERSION) {
       return null

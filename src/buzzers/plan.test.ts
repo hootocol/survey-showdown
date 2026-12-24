@@ -7,6 +7,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../engine/testFixtures'
 import { Team } from '../engine/types'
 
@@ -19,7 +20,9 @@ const room = (over: Partial<RoomView> = {}): RoomView => ({
 
 describe('when the phone buzzers are on (D50)', () => {
   it('are on for the opening pair as the question goes up, named by round and question', () => {
-    expect(buzzersWanted(run([startGame(), startRound()]))).toEqual({
+    expect(
+      buzzersWanted(run([startGame(), startRound(), showQuestion])),
+    ).toEqual({
       faceoff: '1:q1',
       live: true,
       turn: null,
@@ -28,21 +31,31 @@ describe('when the phone buzzers are on (D50)', () => {
 
   it('stay with the opening pair once it is known who went first, but not live', () => {
     expect(
-      buzzersWanted(run([startGame(), startRound(), buzz(Team.A)])),
+      buzzersWanted(
+        run([startGame(), startRound(), showQuestion, buzz(Team.A)]),
+      ),
     ).toEqual({ faceoff: '1:q1', live: false, turn: Team.A })
   })
 
   it('are off after both opening players miss, and before and after the face-off', () => {
     expect(
       buzzersWanted(
-        run([startGame(), startRound(), buzz(Team.A), strike(), strike()]),
+        run([
+          startGame(),
+          startRound(),
+          showQuestion,
+          buzz(Team.A),
+          strike(),
+          strike(),
+        ]),
       ).faceoff,
     ).toBeNull()
     expect(buzzersWanted(run([startGame()])).faceoff).toBeNull()
     // An answer up with nobody said to be first: still the opening pair.
     expect(
-      buzzersWanted(run([startGame(), startRound(), reveal('q1-blanket')]))
-        .faceoff,
+      buzzersWanted(
+        run([startGame(), startRound(), showQuestion, reveal('q1-blanket')]),
+      ).faceoff,
     ).toBe('1:q1')
   })
 })
@@ -106,7 +119,7 @@ describe('what the host tells the room', () => {
 })
 
 describe('a press that reaches the host', () => {
-  const state = run([startGame(), startRound()])
+  const state = run([startGame(), startRound(), showQuestion])
 
   it("enters who answers first when it's for this face-off", () => {
     expect(acceptsBuzz(state, { family: 'B', id: '1:q1:3' })).toEqual({
@@ -118,10 +131,13 @@ describe('a press that reaches the host', () => {
   it("is dropped when it's for another face-off, or the host already said", () => {
     expect(acceptsBuzz(state, { family: 'B', id: '2:q2:3' })).toBeNull()
     expect(
-      acceptsBuzz(run([startGame(), startRound(), buzz(Team.A)]), {
-        family: 'B',
-        id: '1:q1:3',
-      }),
+      acceptsBuzz(
+        run([startGame(), startRound(), showQuestion, buzz(Team.A)]),
+        {
+          family: 'B',
+          id: '1:q1:3',
+        },
+      ),
     ).toBeNull()
   })
 })

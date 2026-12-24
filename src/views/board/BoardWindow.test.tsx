@@ -15,6 +15,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, Team } from '../../engine/types'
@@ -33,6 +34,7 @@ import { BoardWindow } from './BoardWindow'
 const playing: GameEvent[] = [
   startGame(),
   startRound(),
+  showQuestion,
   reveal('q1-sandwiches'),
   faceoffWon(Team.A),
   play,
@@ -94,6 +96,17 @@ describe('board window', () => {
     expect(screen.queryByTestId('round-card')).toBeNull()
   })
 
+  it('takes the title card away when the host shows the question (D51)', async () => {
+    render(<BoardWindow />)
+    host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
+    host.publish(snapshotOf([startGame()]))
+    await screen.findByRole('heading', { level: 1 })
+    host.publish(snapshotOf([startGame(), startRound()]))
+    await screen.findByTestId('round-card')
+    host.publish(snapshotOf([startGame(), startRound(), showQuestion]))
+    await waitFor(() => expect(screen.queryByTestId('round-card')).toBeNull())
+  })
+
   it('takes the title card away when the round start is undone', async () => {
     render(<BoardWindow />)
     host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
@@ -114,7 +127,7 @@ describe('board window', () => {
       buzzers: { ...buzzers, buzzed: null },
     })
     await screen.findByRole('heading', { level: 1 })
-    const faceoff = [startGame(), startRound()]
+    const faceoff = [startGame(), startRound(), showQuestion]
     host.publish({
       ...snapshotOf(faceoff),
       buzzers: { ...buzzers, buzzed: null },
@@ -270,7 +283,7 @@ describe('board window', () => {
     render(<BoardWindow />)
     await user.click(screen.getByRole('button', { name: 'Turn sound on' }))
     host = createHostSync(new BroadcastChannel(SYNC_CHANNEL_NAME), () => null)
-    const faceoff = [startGame(), startRound()]
+    const faceoff = [startGame(), startRound(), showQuestion]
     const buzzers = { joinUrl: null, phones: { A: 1, B: 1 } }
     host.publish({
       ...snapshotOf(faceoff),
@@ -305,7 +318,7 @@ describe('board window', () => {
       buzzers: { ...buzzers, buzzed: null },
     })
     await screen.findByText(DEFAULT_CONFIG.teamNames.A)
-    const faceoff = [startGame(), startRound()]
+    const faceoff = [startGame(), startRound(), showQuestion]
     host.publish({
       ...snapshotOf(faceoff),
       buzzers: { ...buzzers, buzzed: null },

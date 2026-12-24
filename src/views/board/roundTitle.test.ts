@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { toBoardView } from '../../engine/boardView'
-import { run, startGame, startRound } from '../../engine/testFixtures'
+import {
+  run,
+  startGame,
+  startRound,
+  showQuestion,
+} from '../../engine/testFixtures'
 import { roundTitle } from './roundTitle'
 
-const round1 = toBoardView(run([startGame(), startRound()]))
+const round1 = toBoardView(run([startGame(), startRound(), showQuestion]))
 
 describe("a round's title card", () => {
   it('names the round, and its points when they count extra', () => {

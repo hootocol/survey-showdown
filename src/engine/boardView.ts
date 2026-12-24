@@ -168,7 +168,8 @@ export function toBoardView(state: GameState): BoardView {
     winner: state.winner,
     roundNumber: round?.number ?? null,
     roundPhase: round?.phase ?? null,
-    questionText: round?.question.text ?? null,
+    // Kept off the TV until the host shows it (D51).
+    questionText: round?.questionShown ? round.question.text : null,
     multiplier: round?.multiplier ?? 1,
     isSuddenDeath: round?.isSuddenDeath ?? false,
     tiles,

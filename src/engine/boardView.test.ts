@@ -23,6 +23,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from './testFixtures'
 import type { GameEvent } from './types'
 import { DEFAULT_CONFIG, Team } from './types'
@@ -30,7 +31,7 @@ import { DEFAULT_CONFIG, Team } from './types'
 describe('board view', () => {
   it('never contains the text of unrevealed answers', () => {
     const view = toBoardView(
-      run([startGame(), startRound(), reveal('q1-blanket')]),
+      run([startGame(), startRound(), showQuestion, reveal('q1-blanket')]),
     )
     const json = JSON.stringify(view)
     expect(json).toContain('Blanket')
@@ -40,7 +41,7 @@ describe('board view', () => {
 
   it('shows tiles in rank order with revealed answers filled in', () => {
     const view = toBoardView(
-      run([startGame(), startRound(), reveal('q1-blanket')]),
+      run([startGame(), startRound(), showQuestion, reveal('q1-blanket')]),
     )
     expect(view.tiles).toEqual([
       { rank: 1, revealed: false },
@@ -61,6 +62,7 @@ describe('board view', () => {
       run([
         startGame(),
         startRound(),
+        showQuestion,
         reveal('q1-sandwiches'),
         faceoffWon(Team.A),
         play,
@@ -87,11 +89,13 @@ describe('board view', () => {
       ...DEFAULT_CONFIG,
       teamMembers: { A: ['Ann', 'Al'], B: ['Bo'] },
     })
-    expect(toBoardView(run([named, startRound()])).up).toEqual({
+    expect(toBoardView(run([named, startRound(), showQuestion])).up).toEqual({
       A: 'Ann',
       B: 'Bo',
     })
-    expect(toBoardView(run([startGame(), startRound()])).up).toEqual({})
+    expect(
+      toBoardView(run([startGame(), startRound(), showQuestion])).up,
+    ).toEqual({})
     expect(toBoardView(run([named])).up).toEqual({})
   })
 
@@ -99,6 +103,7 @@ describe('board view', () => {
     const opening = [
       startGame({ ...DEFAULT_CONFIG, multipliers: [2] }),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,

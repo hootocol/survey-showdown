@@ -11,6 +11,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from './testFixtures'
 import type { GameEvent, GameState } from './types'
 import { DEFAULT_CONFIG, Team } from './types'
@@ -26,6 +27,7 @@ const up = (state: GameState) => upNow(state.config, state.round)
 /** A round family A wins by clearing the board straight after the face-off. */
 const roundWonByA = (id: string): GameEvent[] => [
   startRound(makeQuestion(id)),
+  showQuestion,
   reveal(`${id}-sandwiches`),
   faceoffWon(Team.A),
   play,
@@ -36,17 +38,25 @@ const roundWonByA = (id: string): GameEvent[] => [
 /** Round `id`'s face-off (not round 1), won by family A on the top answer. */
 const wonFaceoffIn = (id: string): GameEvent[] => [
   startRound(makeQuestion(id)),
+  showQuestion,
   reveal(`${id}-sandwiches`),
   faceoffWon(Team.A),
 ]
 /** Round 1's face-off, won by family A on the top answer. */
-const wonFaceoff = [startRound(), reveal('q1-sandwiches'), faceoffWon(Team.A)]
+const wonFaceoff = [
+  startRound(),
+  showQuestion,
+  reveal('q1-sandwiches'),
+  faceoffWon(Team.A),
+]
 
 describe("who's up (D34: the show's turn order)", () => {
   it("sends each family's next member in line to the face-off, round by round", () => {
-    expect(up(at(startRound()))).toEqual({ A: 'Ann', B: 'Bo' })
+    expect(up(at(startRound(), showQuestion))).toEqual({ A: 'Ann', B: 'Bo' })
     expect(
-      up(at(...roundWonByA('q1'), startRound(makeQuestion('q2')))),
+      up(
+        at(...roundWonByA('q1'), startRound(makeQuestion('q2')), showQuestion),
+      ),
     ).toEqual({ A: 'Al', B: 'Bea' })
     // Each family wraps around its own line.
     expect(
@@ -55,6 +65,7 @@ describe("who's up (D34: the show's turn order)", () => {
           ...roundWonByA('q1'),
           ...roundWonByA('q2'),
           startRound(makeQuestion('q3')),
+          showQuestion,
         ),
       ),
     ).toEqual({ A: 'Amy', B: 'Bo' })
@@ -94,11 +105,17 @@ describe("who's up (D34: the show's turn order)", () => {
 
   it('sends one player at a time when both face-off players miss (D48)', () => {
     // Ann buzzed in first and missed; Bo missed.
-    const bothMissed = [startRound(), buzz(Team.A), strike(), strike()]
+    const bothMissed = [
+      startRound(),
+      showQuestion,
+      buzz(Team.A),
+      strike(),
+      strike(),
+    ]
     expect(up(at(...bothMissed))).toEqual({ A: 'Al' })
     expect(up(at(...bothMissed, strike()))).toEqual({ B: 'Bea' })
     // One miss is still the opening pair: the other player gets a try.
-    expect(up(at(startRound(), buzz(Team.A), strike()))).toEqual({
+    expect(up(at(startRound(), showQuestion, buzz(Team.A), strike()))).toEqual({
       A: 'Ann',
       B: 'Bo',
     })
@@ -106,7 +123,13 @@ describe("who's up (D34: the show's turn order)", () => {
 
   it('wraps a short family back to its first player in the face-off', () => {
     // Ann, Bo, Al, Bea and Amy all miss: B has only two, so Bo is up again.
-    const longFaceoff = [startRound(), buzz(Team.A), strike(), strike()]
+    const longFaceoff = [
+      startRound(),
+      showQuestion,
+      buzz(Team.A),
+      strike(),
+      strike(),
+    ]
     expect(up(at(...longFaceoff, strike(), strike(), strike()))).toEqual({
       B: 'Bo',
     })
@@ -116,6 +139,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // Ann, Bo, Al miss; Bea gets one up; Amy misses: B wins.
     const won = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       strike(),
       strike(),
@@ -133,6 +157,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // whose last was Al: Amy.
     const beaten = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       strike(),
       strike(),
@@ -146,6 +171,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // Al gets one up, and the host gives it to A before Bea tries.
     const ended = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       strike(),
       strike(),
@@ -159,6 +185,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // Ann's answer is up, and the host gives it to A before Bo answers.
     const ended = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       reveal('q1-chips'),
       faceoffWon(Team.A),
@@ -170,6 +197,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // The opening pair: Ann's answer, then Bo's lower one. Passed to B: Bea.
     const opening = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       reveal('q1-blanket'),
       reveal('q1-chips'),
@@ -178,6 +206,7 @@ describe("who's up (D34: the show's turn order)", () => {
     // One at a time, Al names the top answer: Bea never stepped up.
     const top = [
       startRound(),
+      showQuestion,
       buzz(Team.A),
       strike(),
       strike(),
@@ -187,7 +216,7 @@ describe("who's up (D34: the show's turn order)", () => {
   })
 
   it('names both families for the host to pick from when nobody said who answered first', () => {
-    const bothMissed = [startRound(), strike(), strike()]
+    const bothMissed = [startRound(), showQuestion, strike(), strike()]
     expect(up(at(...bothMissed))).toEqual({ A: 'Al', B: 'Bea' })
     expect(up(at(...bothMissed, buzz(Team.B)))).toEqual({ B: 'Bea' })
     expect(
@@ -205,6 +234,7 @@ describe("who's up (D34: the show's turn order)", () => {
     const state = run([
       startGame({ ...DEFAULT_CONFIG, teamMembers: { A: ['Ann'], B: [] } }),
       startRound(),
+      showQuestion,
     ])
     expect(up(state)).toStrictEqual({ A: 'Ann' })
   })

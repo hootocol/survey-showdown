@@ -14,6 +14,7 @@ import {
   reveal,
   startGame,
   startRound,
+  showQuestion,
 } from './testFixtures'
 import { BonusPhase, RoundPhase, Team } from './types'
 
@@ -26,7 +27,12 @@ describe('saving and resuming a game', () => {
 
   it('round-trips the history, including redo', () => {
     const history = undo(
-      dispatchAll(startGame(), startRound(), reveal('q1-sandwiches')),
+      dispatchAll(
+        startGame(),
+        startRound(),
+        showQuestion,
+        reveal('q1-sandwiches'),
+      ),
     )
     saveHistory(localStorage, history)
     expect(loadHistory(localStorage)).toEqual(history)
@@ -34,7 +40,14 @@ describe('saving and resuming a game', () => {
 
   it('round-trips several undone events in the right order', () => {
     const history = undo(
-      undo(dispatchAll(startGame(), startRound(), reveal('q1-sandwiches'))),
+      undo(
+        dispatchAll(
+          startGame(),
+          startRound(),
+          showQuestion,
+          reveal('q1-sandwiches'),
+        ),
+      ),
     )
     saveHistory(localStorage, history)
     expect(loadHistory(localStorage)).toEqual(history)
@@ -115,6 +128,38 @@ describe('saving and resuming a game', () => {
     const loaded = loadHistory(localStorage)!
     expect(loaded.redoStack).toEqual([])
     expect(currentState(loaded).round!.revealedIds).toEqual(['q1-sandwiches'])
+  })
+
+  it('resumes a game saved before the host showed each question (D51): it was up from the start', () => {
+    const events = [startGame(), startRound(), buzz(Team.A), reveal('q1-chips')]
+    storeRaw({
+      version: 2,
+      history: { events, redoStack: [reveal('q1-sandwiches')] },
+    })
+    const loaded = loadHistory(localStorage)!
+    const round = currentState(loaded).round!
+    expect(round.questionShown).toBe(true)
+    expect(round.revealedIds).toEqual(['q1-chips'])
+    // What it could redo is kept, after the question it now shows.
+    expect(currentState(redo(loaded)).round!.revealedIds).toContain(
+      'q1-sandwiches',
+    )
+  })
+
+  it('keeps an old save undone back past a round start: redo starts it, then shows it (D51)', () => {
+    storeRaw({
+      version: 2,
+      // The next to redo is last: the round start, then a reveal.
+      history: {
+        events: [startGame()],
+        redoStack: [reveal('q1-chips'), buzz(Team.A), startRound()],
+      },
+    })
+    const loaded = loadHistory(localStorage)!
+    expect(loaded).not.toBeNull()
+    const started = redo(loaded)
+    expect(currentState(started).round!.questionShown).toBe(false)
+    expect(currentState(redo(started)).round!.questionShown).toBe(true)
   })
 
   it('returns null for a save from a different format version', () => {

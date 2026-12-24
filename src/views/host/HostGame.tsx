@@ -8,6 +8,7 @@ import {
   isFaceoffOver,
   isFaceoffSingles,
   otherTeam,
+  SHOW_QUESTION,
   turnRole,
 } from '../../engine/engine'
 import { upNow } from '../../engine/lineup'
@@ -33,6 +34,7 @@ import type { SurveyQuestion } from '../../surveys/types'
 import type { HeardAnswer, Suggestion } from './MicPanel'
 import { MicPanel } from './MicPanel'
 import { micMoment } from './mic'
+import { HostWords, SHOW_QUESTION_STATUS } from './hostWords'
 
 interface HostGameProps {
   state: GameState
@@ -84,6 +86,7 @@ function describePhase(state: GameState): string {
   const up = upNow(state.config, round)
   switch (round.phase) {
     case RoundPhase.FACEOFF: {
+      if (!round.questionShown) return SHOW_QUESTION_STATUS
       // Nobody buzzed in, so the engine can't tell who won (D46).
       if (isFaceoffOver(round)) return `${FACEOFF_OVER}.`
       const answering = faceoffAnswering(state.config, round)
@@ -323,7 +326,8 @@ export function HostGame({
               )
             })}
           </ol>
-          {ANSWERING.has(round.phase) && (
+          {/* Nothing to listen for before the question is up (D51). */}
+          {ANSWERING.has(round.phase) && round.questionShown && (
             <MicPanel
               judge={judge}
               question={round.question}
@@ -337,6 +341,15 @@ export function HostGame({
       )}
 
       <div className="actions">
+        {can(SHOW_QUESTION) && (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={act(SHOW_QUESTION)}
+          >
+            {HostWords.SHOW_QUESTION}
+          </button>
+        )}
         {round &&
           TEAMS.map((team) => {
             const event: GameEvent = { type: GameEventType.FACEOFF_BUZZ, team }

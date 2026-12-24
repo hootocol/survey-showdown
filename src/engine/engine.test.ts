@@ -4,6 +4,8 @@ import {
   canApply,
   initialGameState,
   isFaceoffOver,
+  QUESTION_ALREADY_UP,
+  SHOW_QUESTION_FIRST,
   TurnRole,
   turnRole,
 } from './engine'
@@ -17,10 +19,12 @@ import {
   reveal,
   revealRest,
   run,
+  showQuestion,
   startGame,
   startRound,
   strike,
 } from './testFixtures'
+import { toBoardView } from './boardView'
 import { generalPack } from '../surveys/samples/generalPack'
 import type { GameConfig, GameEvent, TeamId } from './types'
 import {
@@ -47,6 +51,7 @@ describe('rejecting malformed events', () => {
     const events = [
       startGame(),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       malformed({ type: GameEventType.FACEOFF_WON, team: 'C' }),
     ]
@@ -57,6 +62,7 @@ describe('rejecting malformed events', () => {
     const events = [
       startGame(),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       malformed({ type: GameEventType.CHOOSE_PLAY_OR_PASS, choice: 'banana' }),
@@ -83,13 +89,13 @@ describe('rejecting malformed events', () => {
   it('rejects a question with fewer than 4 or more than 10 answers', () => {
     const withAnswers = questionWithAnswers
     for (const count of [0, 3, 11]) {
-      expect(() => run([startGame(), startRound(withAnswers(count))])).toThrow(
-        /4 to 10 answers/,
-      )
+      expect(() =>
+        run([startGame(), startRound(withAnswers(count)), showQuestion]),
+      ).toThrow(/4 to 10 answers/)
     }
     for (const count of [4, 10]) {
       expect(
-        run([startGame(), startRound(withAnswers(count))]).round,
+        run([startGame(), startRound(withAnswers(count)), showQuestion]).round,
       ).not.toBeNull()
     }
   })
@@ -100,7 +106,9 @@ describe('rejecting malformed events', () => {
       ...q,
       answers: [...q.answers, { ...q.answers[0], text: 'Quilt' }],
     }
-    expect(() => run([startGame(), startRound(dup)])).toThrow(GameRuleError)
+    expect(() => run([startGame(), startRound(dup), showQuestion])).toThrow(
+      GameRuleError,
+    )
   })
 })
 
@@ -108,6 +116,7 @@ describe('rejecting malformed events', () => {
 const playingAsA: GameEvent[] = [
   startGame(),
   startRound(),
+  showQuestion,
   reveal('q1-sandwiches'),
   faceoffWon(Team.A),
   play,
@@ -118,6 +127,7 @@ function roundClearedByA(n: number): GameEvent[] {
   const q = makeQuestion(`q${n}`)
   return [
     startRound(q),
+    showQuestion,
     reveal(`q${n}-sandwiches`),
     faceoffWon(Team.A),
     play,
@@ -187,7 +197,7 @@ describe('starting a game', () => {
   })
 
   it('cannot start a round before the game starts', () => {
-    expect(() => run([startRound()])).toThrow(GameRuleError)
+    expect(() => run([startRound(), showQuestion])).toThrow(GameRuleError)
   })
 
   it('cannot start the game twice', () => {
@@ -195,7 +205,7 @@ describe('starting a game', () => {
   })
 
   it('does not mutate the state it is given', () => {
-    const before = run([startGame(), startRound()])
+    const before = run([startGame(), startRound(), showQuestion])
     const snapshot = structuredClone(before)
     applyEvent(before, reveal('q1-sandwiches'))
     expect(before).toEqual(snapshot)
@@ -204,7 +214,7 @@ describe('starting a game', () => {
 
 describe('starting a round', () => {
   it('ranks answers by points and opens with a face-off', () => {
-    const round = run([startGame(), startRound()]).round!
+    const round = run([startGame(), startRound(), showQuestion]).round!
     expect(round.number).toBe(1)
     expect(round.phase).toBe(RoundPhase.FACEOFF)
     expect(round.question.answers.map((a) => a.points)).toEqual([
@@ -227,9 +237,9 @@ describe('starting a round', () => {
   })
 
   it('cannot start a new round while the current one is being played', () => {
-    expect(() => run([...playingAsA, startRound(makeQuestion('q2'))])).toThrow(
-      GameRuleError,
-    )
+    expect(() =>
+      run([...playingAsA, startRound(makeQuestion('q2')), showQuestion]),
+    ).toThrow(GameRuleError)
   })
 
   it('can start the next round as soon as the bank is awarded', () => {
@@ -240,8 +250,44 @@ describe('starting a round', () => {
       strike(),
       strike(), // failed steal → A keeps the bank
       startRound(makeQuestion('q2')),
+      showQuestion,
     ]
     expect(run(events).round!.number).toBe(2)
+  })
+})
+
+describe('showing the question (D51)', () => {
+  // As the round starts, before the host shows the question.
+  const started = () => run([startGame(), startRound()])
+
+  it('starts each round with the question kept off the TV', () => {
+    expect(started().round!.questionShown).toBe(false)
+    expect(toBoardView(started()).questionText).toBeNull()
+  })
+
+  it('takes no face-off answer, miss or buzz before the host shows it', () => {
+    const state = started()
+    const firstAnswer = state.round!.question.answers[0].id
+    expect(canApply(state, buzz(Team.A))).toBe(false)
+    expect(canApply(state, reveal(firstAnswer))).toBe(false)
+    expect(canApply(state, strike())).toBe(false)
+    expect(canApply(state, faceoffWon(Team.A))).toBe(false)
+    expect(() => run([buzz(Team.A)], state)).toThrow(SHOW_QUESTION_FIRST)
+  })
+
+  it('puts the question up, and opens the face-off, when the host clicks', () => {
+    const state = run([showQuestion], started())
+    expect(state.round!.questionShown).toBe(true)
+    expect(toBoardView(state).questionText).toBe(state.round!.question.text)
+    expect(canApply(state, buzz(Team.A))).toBe(true)
+  })
+
+  it('shows it once, and only in a round', () => {
+    expect(canApply(run([showQuestion], started()), showQuestion)).toBe(false)
+    expect(() => run([showQuestion, showQuestion], started())).toThrow(
+      QUESTION_ALREADY_UP,
+    )
+    expect(canApply(run([startGame()]), showQuestion)).toBe(false)
   })
 })
 
@@ -250,6 +296,7 @@ describe('face-off', () => {
     const round = run([
       startGame(),
       startRound(),
+      showQuestion,
       strike(),
       reveal('q1-blanket'),
     ]).round!
@@ -259,9 +306,9 @@ describe('face-off', () => {
   })
 
   it('cannot be won until an answer is on the board', () => {
-    expect(() => run([startGame(), startRound(), faceoffWon(Team.A)])).toThrow(
-      GameRuleError,
-    )
+    expect(() =>
+      run([startGame(), startRound(), showQuestion, faceoffWon(Team.A)]),
+    ).toThrow(GameRuleError)
   })
 
   it('lets the winner play', () => {
@@ -275,6 +322,7 @@ describe('face-off', () => {
     const round = run([
       startGame(),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       pass,
@@ -284,7 +332,7 @@ describe('face-off', () => {
 })
 
 describe('who answers first in the face-off', () => {
-  const faceoff = [startGame(), startRound()]
+  const faceoff = [startGame(), startRound(), showQuestion]
   const turn = (events: GameEvent[]) => run(events).round!.faceoffTurn
 
   it('is nobody until the host says who answered first', () => {
@@ -308,7 +356,7 @@ describe('who answers first in the face-off', () => {
   it('counts an answer tied with the top one as the top answer', () => {
     const tied = questionWithAnswers(4)
     tied.answers[1] = { ...tied.answers[1], points: tied.answers[0].points }
-    const events = [startGame(), startRound(tied), buzz(Team.A)]
+    const events = [startGame(), startRound(tied), showQuestion, buzz(Team.A)]
     expect(turn([...events, reveal('qn-a1')])).toBeNull()
     expect(turn([...events, reveal('qn-a2')])).toBe(Team.B)
   })
@@ -344,7 +392,7 @@ describe('who answers first in the face-off', () => {
 })
 
 describe('ending the face-off by itself, once who answered is known (D46)', () => {
-  const faceoff = [startGame(), startRound()]
+  const faceoff = [startGame(), startRound(), showQuestion]
   const settled = (events: GameEvent[]) => {
     const round = run(events).round!
     return { phase: round.phase, winner: round.faceoffWinner }
@@ -384,7 +432,7 @@ describe('ending the face-off by itself, once who answered is known (D46)', () =
   it('breaks a tie for the player who answered first', () => {
     const tied = questionWithAnswers(4)
     tied.answers[2] = { ...tied.answers[2], points: tied.answers[1].points }
-    const events = [startGame(), startRound(tied), buzz(Team.A)]
+    const events = [startGame(), startRound(tied), showQuestion, buzz(Team.A)]
     expect(settled([...events, reveal('qn-a1'), reveal('qn-a2')])).toEqual(
       wonBy(Team.A),
     )
@@ -437,6 +485,7 @@ describe('ending the face-off by itself, once who answered is known (D46)', () =
         settled([
           startGame(),
           startRound(tied),
+          showQuestion,
           buzz(Team.A),
           strike(),
           strike(),
@@ -469,6 +518,7 @@ describe('ending the face-off by itself, once who answered is known (D46)', () =
       startGame(config),
       ...roundClearedByA(1),
       startRound(makeQuestion('q2')),
+      showQuestion,
       buzz(Team.B),
       reveal('q2-sandwiches'),
     ])
@@ -478,7 +528,7 @@ describe('ending the face-off by itself, once who answered is known (D46)', () =
 })
 
 describe('a face-off nobody buzzed into (D46)', () => {
-  const faceoff = [startGame(), startRound()]
+  const faceoff = [startGame(), startRound(), showQuestion]
   const over = [
     [...faceoff, reveal('q1-sandwiches')],
     [...faceoff, reveal('q1-blanket'), reveal('q1-drinks')],
@@ -568,6 +618,7 @@ describe('playing the board', () => {
       run([
         startGame(),
         startRound(),
+        showQuestion,
         reveal('q1-sandwiches'),
         faceoffWon(Team.A),
         strike(),
@@ -666,9 +717,9 @@ describe('multipliers and winning', () => {
     const state = run([startGame(config), ...roundClearedByA(1)])
     expect(state.phase).toBe(GamePhase.GAME_OVER)
     expect(state.winner).toBe(Team.A)
-    expect(() => run([startRound(makeQuestion('q2'))], state)).toThrow(
-      GameRuleError,
-    )
+    expect(() =>
+      run([startRound(makeQuestion('q2')), showQuestion], state),
+    ).toThrow(GameRuleError)
   })
 
   it('still allows revealing the rest of the board after the game is won', () => {
@@ -692,6 +743,7 @@ describe('sudden death', () => {
     startGame(config),
     ...roundClearedByA(1),
     startRound(makeQuestion('q2')),
+    showQuestion,
   ]
 
   it('puts only the top answer on the board at the sudden-death multiplier', () => {
@@ -721,7 +773,7 @@ describe('the initial state', () => {
 
 describe('checking whether an action is allowed', () => {
   it('says yes to a legal action and no to an illegal one, without changing anything', () => {
-    const state = run([startGame(), startRound()])
+    const state = run([startGame(), startRound(), showQuestion])
     expect(canApply(state, reveal('q1-sandwiches'))).toBe(true)
     expect(canApply(state, faceoffWon(Team.A))).toBe(false)
     expect(state.round!.revealedIds).toEqual([])
@@ -741,7 +793,7 @@ describe('whose turn it is', () => {
       team,
     )
   }
-  const faceoff = [startGame(), startRound()]
+  const faceoff = [startGame(), startRound(), showQuestion]
   const deciding = [...faceoff, reveal('q1-sandwiches'), faceoffWon(Team.A)]
 
   it('puts both families in the face-off', () => {

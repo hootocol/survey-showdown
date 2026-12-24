@@ -29,6 +29,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, GameEventType, Team } from '../../engine/types'
@@ -69,6 +70,7 @@ async function startSmithsVsJonesesAgain() {
   await user.selectOptions(screen.getByLabelText('Question set'), 'General Fun')
   await user.click(screen.getByRole('button', { name: 'Start game' }))
   await user.click(screen.getByRole('button', { name: 'Start round' }))
+  await user.click(screen.getByRole('button', { name: 'Show question' }))
   return user
 }
 
@@ -488,10 +490,12 @@ describe('host console', () => {
     const user = await startSmithsVsJoneses()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
     await user.selectOptions(
       screen.getByLabelText('Question set'),
       'Holiday Party',
     )
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
     await user.click(screen.getByRole('button', { name: 'Redo' }))
     await user.click(screen.getByRole('button', { name: 'Redo' }))
     expect(
@@ -559,6 +563,7 @@ describe('host console', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Start game' }))
     await user.click(screen.getByRole('button', { name: 'Start round' }))
+    await user.click(screen.getByRole('button', { name: 'Show question' }))
     const status = () => screen.getByRole('status')
     const card = (family: string) =>
       screen.getByRole('group', { name: `${family} score` })
@@ -668,6 +673,7 @@ describe('host console', () => {
       ).toBeInTheDocument()
       // Undone back to the start and started again: the phones that just
       // scanned stay in.
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
       await user.click(screen.getByRole('button', { name: 'Undo' }))
       await user.click(screen.getByRole('button', { name: 'Undo' }))
       await startSmithsVsJonesesAgain()
@@ -781,6 +787,7 @@ describe('host console', () => {
         [
           startGame({ ...DEFAULT_CONFIG, targetScore: 40 }),
           startRound(fruit.questions[0]),
+          showQuestion,
           reveal('f1-a1'),
           faceoffWon(Team.A),
           play,

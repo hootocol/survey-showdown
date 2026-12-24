@@ -7,6 +7,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../engine/testFixtures'
 import type { GameEvent, GameState } from '../engine/types'
 import { DEFAULT_CONFIG, GameEventType, Team } from '../engine/types'
@@ -53,7 +54,7 @@ function host(
   return { ...view, ws, dispatch }
 }
 
-const faceoff = run([startGame(config), startRound()])
+const faceoff = run([startGame(config), startRound(), showQuestion])
 const roomOf = (url: string) => url.match(/\/room\/([^?]+)/)?.[1] ?? ''
 
 describe("the host's phone buzzers (D50)", () => {
@@ -107,7 +108,12 @@ describe("the host's phone buzzers (D50)", () => {
     const { ws, dispatch, rerender, result } = host(faceoff)
     act(() => ws.receive(roomState()))
     const { id } = ws.sent.at(-1) as { id: string }
-    const clicked = run([startGame(config), startRound(), buzz(Team.A)])
+    const clicked = run([
+      startGame(config),
+      startRound(),
+      showQuestion,
+      buzz(Team.A),
+    ])
     rerender({ s: clicked })
     act(() => ws.receive(roomState({ armed: id, live: true })))
     expect(ws.sent.at(-1)).toEqual({ t: 'disarm' })
@@ -124,6 +130,7 @@ describe("the host's phone buzzers (D50)", () => {
       s: run([
         startGame(config),
         startRound(),
+        showQuestion,
         buzz(Team.A),
         strike(),
         strike(),
@@ -142,12 +149,24 @@ describe("the host's phone buzzers (D50)", () => {
     expect(dispatch).not.toHaveBeenCalled()
   })
 
+  it('keeps the buttons off until the host shows the question (D51)', () => {
+    const hidden = run([startGame(config), startRound()])
+    const { ws, rerender } = host(hidden)
+    act(() => ws.receive(roomState()))
+    const arms = () => ws.sent.filter((m) => (m as { t: string }).t === 'arm')
+    expect(arms()).toEqual([])
+    rerender({ s: run([showQuestion], hidden) })
+    expect(arms()).toHaveLength(1)
+  })
+
   it('turns the buttons on again when the host undoes clicking who was first', () => {
     const { ws, rerender } = host(faceoff)
     act(() => ws.receive(roomState()))
     const { id } = ws.sent.at(-1) as { id: string }
     act(() => ws.receive(roomState({ armed: id, live: true })))
-    rerender({ s: run([startGame(config), startRound(), buzz(Team.A)]) })
+    rerender({
+      s: run([startGame(config), startRound(), showQuestion, buzz(Team.A)]),
+    })
     expect(ws.sent.at(-1)).toEqual({ t: 'disarm' })
     act(() => ws.receive(roomState()))
     const before = ws.sent.length

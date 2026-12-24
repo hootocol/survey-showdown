@@ -1,6 +1,6 @@
 import type { SurveyQuestion } from '../surveys/types'
 import { SurveySource } from '../surveys/types'
-import { applyEvent, initialGameState } from './engine'
+import { applyEvent, initialGameState, SHOW_QUESTION } from './engine'
 import type { GameHistory } from './history'
 import { dispatch, emptyHistory } from './history'
 import type { GameConfig, GameEvent, GameState, TeamId } from './types'
@@ -45,6 +45,8 @@ export const startRound = (
   type: GameEventType.START_ROUND,
   question,
 })
+/** The host puts the round's question up on the TV (D51). */
+export const showQuestion = SHOW_QUESTION
 export const reveal = (answerId: string): GameEvent => ({
   type: GameEventType.REVEAL,
   answerId,
@@ -104,6 +106,7 @@ export const gameWonByA = (): GameEvent[] => {
   return [
     startGame(config),
     startRound(),
+    showQuestion,
     reveal('q1-sandwiches'),
     faceoffWon(Team.A),
     play,

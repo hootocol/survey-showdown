@@ -24,6 +24,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../engine/testFixtures'
 import { boardCues, Cue, wentBackwards } from './boardCues'
 
@@ -31,6 +32,7 @@ import { boardCues, Cue, wentBackwards } from './boardCues'
 const opening: GameEvent[] = [
   startGame(),
   startRound(),
+  showQuestion,
   reveal('q1-sandwiches'),
   faceoffWon(Team.A),
   play,
@@ -69,15 +71,15 @@ describe('board cues', () => {
   })
 
   it('celebrates an answer found during the face-off', () => {
-    expect(cuesFor([startGame(), startRound(), reveal('q1-blanket')])).toEqual([
-      { type: Cue.CORRECT },
-    ])
+    expect(
+      cuesFor([startGame(), startRound(), showQuestion, reveal('q1-blanket')]),
+    ).toEqual([{ type: Cue.CORRECT }])
   })
 
   it('marks a face-off miss with a single strike', () => {
-    expect(cuesFor([startGame(), startRound(), strike()])).toEqual([
-      { type: Cue.STRIKE, marks: 1 },
-    ])
+    expect(
+      cuesFor([startGame(), startRound(), showQuestion, strike()]),
+    ).toEqual([{ type: Cue.STRIKE, marks: 1 }])
   })
 
   it('shows as many marks as the family has strikes', () => {
@@ -130,6 +132,7 @@ describe('board cues', () => {
     const events = [
       startGame(config),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       pass,
@@ -176,7 +179,7 @@ describe('board cues', () => {
       reveal('q1-chips'),
     ]
     const nextRound = toBoardView(
-      run([...roundOver, startRound(makeQuestion('q2'))]),
+      run([...roundOver, startRound(makeQuestion('q2')), showQuestion]),
     )
     expect(boardCues(nextRound, toBoardView(run(roundOver)))).toEqual([])
   })
@@ -193,6 +196,7 @@ describe('board cues', () => {
         strike(),
         strike(),
         startRound(makeQuestion('q2')),
+        showQuestion,
       ]),
     )
     // Starting the next round must not cut off the round-win fanfare.

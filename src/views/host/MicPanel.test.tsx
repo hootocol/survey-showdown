@@ -21,6 +21,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../../engine/testFixtures'
 import type { GameEvent } from '../../engine/types'
 import { DEFAULT_CONFIG, GameEventType } from '../../engine/types'
@@ -64,7 +65,7 @@ function mainRound(judge: Judge | null, events: GameEvent[] = []) {
 }
 
 /** The face-off after one miss. */
-const afterAMiss = [startGame(), startRound(), strike()]
+const afterAMiss = [startGame(), startRound(), showQuestion, strike()]
 
 /** The player says `words`, and the mic stops at the pause. */
 async function hear(
@@ -92,14 +93,17 @@ describe('the mic in the main rounds', () => {
       judge,
     }
     const { rerender } = render(
-      <HostGame state={run([startGame(), startRound()])} {...props} />,
+      <HostGame
+        state={run([startGame(), startRound(), showQuestion])}
+        {...props}
+      />,
     )
     await userEvent.setup().click(button('Listen'))
     act(() => speech.last().say('a blanket'))
     // The host says who answered first while the answer is being heard.
     rerender(
       <HostGame
-        state={run([startGame(), startRound(), buzz(Team.A)])}
+        state={run([startGame(), startRound(), showQuestion, buzz(Team.A)])}
         {...props}
       />,
     )
@@ -114,7 +118,7 @@ describe('the mic in the main rounds', () => {
     const speech = installFakeSpeech()
     render(
       <HostGame
-        state={run([startGame(), startRound()])}
+        state={run([startGame(), startRound(), showQuestion])}
         upcoming={null}
         bonusQuestions={null}
         dispatch={vi.fn(() => true)}
@@ -202,7 +206,12 @@ describe('the mic in the main rounds', () => {
       answerId: 'q1-blanket',
     })
     view.unmount()
-    render(<HostGame state={run([startGame(), startRound()])} {...props} />)
+    render(
+      <HostGame
+        state={run([startGame(), startRound(), showQuestion])}
+        {...props}
+      />,
+    )
     expect(screen.getByRole('checkbox', { name: AUTO })).toBeChecked()
   })
 
@@ -273,7 +282,12 @@ describe('the mic in the main rounds', () => {
     // The host clicks an answer meanwhile.
     view.rerender(
       <HostGame
-        state={run([startGame(), startRound(), reveal('q1-chips')])}
+        state={run([
+          startGame(),
+          startRound(),
+          showQuestion,
+          reveal('q1-chips'),
+        ])}
         {...props}
       />,
     )
@@ -293,7 +307,12 @@ describe('the mic in the main rounds', () => {
     await screen.findByRole('button', { name: 'Accept' })
     view.rerender(
       <HostGame
-        state={run([startGame(), startRound(), reveal('q1-chips')])}
+        state={run([
+          startGame(),
+          startRound(),
+          showQuestion,
+          reveal('q1-chips'),
+        ])}
         {...props}
       />,
     )
@@ -309,7 +328,12 @@ describe('the mic in the main rounds', () => {
     // The host clicks an answer before the pause ends the listening.
     view.rerender(
       <HostGame
-        state={run([startGame(), startRound(), reveal('q1-chips')])}
+        state={run([
+          startGame(),
+          startRound(),
+          showQuestion,
+          reveal('q1-chips'),
+        ])}
         {...props}
       />,
     )
@@ -396,7 +420,7 @@ describe('the mic in the main rounds', () => {
     vi.unstubAllGlobals()
     render(
       <HostGame
-        state={run([startGame(), startRound()])}
+        state={run([startGame(), startRound(), showQuestion])}
         upcoming={null}
         bonusQuestions={null}
         dispatch={() => true}

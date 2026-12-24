@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { reveal, startGame, startRound } from '../engine/testFixtures'
+import {
+  reveal,
+  startGame,
+  startRound,
+  showQuestion,
+} from '../engine/testFixtures'
 import { GamePhase } from '../engine/types'
 import { dispatch } from '../engine/history'
 import { saveHistory } from '../engine/persistence'
@@ -16,6 +21,7 @@ describe('useGame', () => {
     act(() => {
       result.current.dispatch(startGame())
       result.current.dispatch(startRound())
+      result.current.dispatch(showQuestion)
       result.current.dispatch(reveal('q1-sandwiches'))
     })
     expect(result.current.state.round!.bank).toBe(40)
@@ -42,6 +48,7 @@ describe('useGame', () => {
       result.current.dispatch(startGame())
       result.current.dispatch(reveal('nope'))
       result.current.dispatch(startRound())
+      result.current.dispatch(showQuestion)
     })
     expect(result.current.error).toBeNull()
   })
@@ -51,6 +58,7 @@ describe('useGame', () => {
     act(() => {
       result.current.dispatch(startGame())
       result.current.dispatch(startRound())
+      result.current.dispatch(showQuestion)
       result.current.dispatch(reveal('q1-sandwiches'))
     })
     act(() => result.current.undo())
@@ -65,6 +73,7 @@ describe('useGame', () => {
     act(() => {
       first.result.current.dispatch(startGame())
       first.result.current.dispatch(startRound())
+      first.result.current.dispatch(showQuestion)
       first.result.current.dispatch(reveal('q1-blanket'))
     })
     first.unmount()
@@ -78,6 +87,7 @@ describe('useGame', () => {
     act(() => {
       result.current.dispatch(startGame())
       result.current.dispatch(startRound())
+      result.current.dispatch(showQuestion)
     })
     // Another tab reveals an answer and saves.
     const other = dispatch(result.current.history, reveal('q1-drinks'))

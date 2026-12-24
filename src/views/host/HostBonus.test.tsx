@@ -28,6 +28,7 @@ async function smithsWinTheGame(
   await user.type(screen.getByLabelText('Points to win'), '20')
   await user.click(button('Start game'))
   await user.click(button('Start round'))
+  await user.click(button('Show question'))
   await user.click(button(/answer 1: batteries/i))
   await user.click(button('Smiths won the face-off'))
   await user.click(button('Play'))

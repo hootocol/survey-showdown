@@ -10,6 +10,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../engine/testFixtures'
 import type { SurveyPack } from '../surveys/types'
 import { SurveySource } from '../surveys/types'
@@ -30,7 +31,11 @@ describe('choosing the next question', () => {
   })
 
   it('skips the question already on the board', () => {
-    const state = run([startGame(), startRound(pack.questions[0])])
+    const state = run([
+      startGame(),
+      startRound(pack.questions[0]),
+      showQuestion,
+    ])
     expect(nextQuestion(pack, state)?.id).toBe('q2')
   })
 
@@ -38,6 +43,7 @@ describe('choosing the next question', () => {
     const state = run([
       startGame(),
       startRound(pack.questions[0]),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,
@@ -46,6 +52,7 @@ describe('choosing the next question', () => {
       strike(),
       strike(),
       startRound(pack.questions[1]),
+      showQuestion,
     ])
     expect(nextQuestion(pack, state)).toBeNull()
   })

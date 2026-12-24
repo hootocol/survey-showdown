@@ -12,6 +12,7 @@ import {
   startGame,
   startRound,
   strike,
+  showQuestion,
 } from '../../engine/testFixtures'
 import { DEFAULT_CONFIG, Team } from '../../engine/types'
 import { Theme } from '../../settings/theme'
@@ -35,7 +36,12 @@ describe('board screen', () => {
 
   it('shows hidden answers as numbers only and revealed answers in full', () => {
     const view = toBoardView(
-      run([startGame(config), startRound(), reveal('q1-blanket')]),
+      run([
+        startGame(config),
+        startRound(),
+        showQuestion,
+        reveal('q1-blanket'),
+      ]),
     )
     render(<BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />)
     const tile = screen.getByLabelText('Answer 2: Blanket, 25 points')
@@ -50,6 +56,7 @@ describe('board screen', () => {
       run([
         startGame(config),
         startRound(),
+        showQuestion,
         reveal('q1-sandwiches'),
         faceoffWon(Team.A),
         play,
@@ -129,6 +136,7 @@ describe('board screen', () => {
     const won = [
       startGame(doubled),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,
@@ -151,6 +159,7 @@ describe('board screen', () => {
     const stolen = [
       startGame(config),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,
@@ -175,7 +184,9 @@ describe('board screen', () => {
       const { container } = render(
         <BoardScreen
           snapshot={{
-            view: toBoardView(run([startGame(config), startRound()])),
+            view: toBoardView(
+              run([startGame(config), startRound(), showQuestion]),
+            ),
             theme,
           }}
         />,
@@ -191,7 +202,9 @@ describe('board screen', () => {
       ...config,
       teamMembers: { A: ['Ann', 'Al'], B: ['Bo', 'Bea'] },
     }
-    const view = toBoardView(run([startGame(named), startRound()]))
+    const view = toBoardView(
+      run([startGame(named), startRound(), showQuestion]),
+    )
     render(<BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />)
     expect(screen.getByLabelText('Smiths: up now')).toHaveTextContent('Ann')
     expect(screen.getByLabelText('Joneses: up now')).toHaveTextContent('Bo')
@@ -201,6 +214,7 @@ describe('board screen', () => {
     const deciding = run([
       startGame(config),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.B),
     ])
@@ -240,7 +254,9 @@ describe('board screen', () => {
     })
 
     it('takes the code away once the round starts, and without the relay', () => {
-      const inRound = toBoardView(run([startGame(config), startRound()]))
+      const inRound = toBoardView(
+        run([startGame(config), startRound(), showQuestion]),
+      )
       const first = render(
         <BoardScreen
           snapshot={{ view: inRound, theme: Theme.CLASSIC, buzzers }}
@@ -264,7 +280,7 @@ describe('board screen', () => {
 
     it('flashes the family whose phone pressed first', () => {
       const view = toBoardView(
-        run([startGame(config), startRound(), buzz(Team.B)]),
+        run([startGame(config), startRound(), showQuestion, buzz(Team.B)]),
       )
       render(
         <BoardScreen
@@ -280,7 +296,9 @@ describe('board screen', () => {
   })
 
   it('shows the question as the face-off starts', () => {
-    const view = toBoardView(run([startGame(config), startRound()]))
+    const view = toBoardView(
+      run([startGame(config), startRound(), showQuestion]),
+    )
     render(<BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />)
     expect(
       screen.getByText('Name something people bring to a picnic'),
@@ -290,7 +308,7 @@ describe('board screen', () => {
   it('lights up the face-off player answering, then the other one (D35)', () => {
     const panel = (name: string) =>
       screen.getByText(name).closest('.family') as HTMLElement
-    const buzzed = [startGame(config), startRound(), buzz(Team.B)]
+    const buzzed = [startGame(config), startRound(), showQuestion, buzz(Team.B)]
     const first = render(
       <BoardScreen
         snapshot={{ view: toBoardView(run(buzzed)), theme: Theme.CLASSIC }}
@@ -314,6 +332,7 @@ describe('board screen', () => {
     const playing = [
       startGame(config),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,
@@ -346,6 +365,7 @@ describe('board screen', () => {
     const playing = [
       startGame(config),
       startRound(),
+      showQuestion,
       reveal('q1-sandwiches'),
       faceoffWon(Team.A),
       play,
@@ -372,7 +392,11 @@ describe('board screen', () => {
   it('sizes the board to the answers: 8 slots for 4–8 answers, 10 for 9 or 10', () => {
     const boardWith = (count: number) => {
       const view = toBoardView(
-        run([startGame(config), startRound(questionWithAnswers(count))]),
+        run([
+          startGame(config),
+          startRound(questionWithAnswers(count)),
+          showQuestion,
+        ]),
       )
       const { container, unmount } = render(
         <BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />,
@@ -407,6 +431,7 @@ describe('board screen', () => {
       run([
         startGame({ ...config, multipliers: [1] }),
         startRound(),
+        showQuestion,
         reveal('q1-sandwiches'),
         faceoffWon(Team.A),
         play,
@@ -415,6 +440,7 @@ describe('board screen', () => {
         strike(),
         strike(),
         startRound(questionWithAnswers(6)),
+        showQuestion,
       ]),
     )
     expect(sd.isSuddenDeath).toBe(true)
@@ -426,7 +452,9 @@ describe('board screen', () => {
 
   it('names the doubled round', () => {
     const doubled = { ...config, multipliers: [2] }
-    const view = toBoardView(run([startGame(doubled), startRound()]))
+    const view = toBoardView(
+      run([startGame(doubled), startRound(), showQuestion]),
+    )
     render(<BoardScreen snapshot={{ view, theme: Theme.CLASSIC }} />)
     expect(screen.getByText('Double points')).toBeInTheDocument()
   })

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toBoardView } from '../engine/boardView'
-import { run, startGame, startRound } from '../engine/testFixtures'
+import {
+  run,
+  startGame,
+  startRound,
+  showQuestion,
+} from '../engine/testFixtures'
 import { Theme } from '../settings/theme'
 import type { BoardSnapshot } from './boardSync'
 import { createBoardSync, createHostSync } from './boardSync'
@@ -9,7 +14,7 @@ const channelName = () => `test-${Math.random()}`
 
 function snapshot(): BoardSnapshot {
   return {
-    view: toBoardView(run([startGame(), startRound()])),
+    view: toBoardView(run([startGame(), startRound(), showQuestion])),
     theme: Theme.HOLIDAY,
   }
 }

@@ -90,6 +90,11 @@ export interface RoundState {
    */
   faceoffTurn: TeamId | null
   /**
+   * The host put the question up on the TV (D51): until then nobody can buzz
+   * in, answer or miss, and the phones' buttons stay off.
+   */
+  questionShown: boolean
+  /**
    * Face-off answers that count toward deciding it: the opening pair's, or,
    * once both missed, from the first answer on the board (D48).
    */
@@ -198,6 +203,8 @@ export interface GameState {
 export const GameEventType = {
   START_GAME: 'startGame',
   START_ROUND: 'startRound',
+  /** The host puts the round's question up on the TV (D51). */
+  SHOW_QUESTION: 'showQuestion',
   REVEAL: 'reveal',
   STRIKE: 'strike',
   FACEOFF_WON: 'faceoffWon',
@@ -223,6 +230,7 @@ export type GameEvent =
       pack?: SurveyPack
     }
   | { type: typeof GameEventType.START_ROUND; question: SurveyQuestion }
+  | { type: typeof GameEventType.SHOW_QUESTION }
   | { type: typeof GameEventType.REVEAL; answerId: string }
   | { type: typeof GameEventType.STRIKE }
   | { type: typeof GameEventType.FACEOFF_WON; team: TeamId }

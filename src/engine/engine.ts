@@ -95,6 +95,8 @@ export function applyEvent(state: GameState, event: GameEvent): GameState {
       return startGame(state, event.config, event.pack)
     case GameEventType.START_ROUND:
       return startRound(state, event.question)
+    case GameEventType.SHOW_QUESTION:
+      return showQuestion(state)
     case GameEventType.REVEAL:
       return reveal(state, event.answerId)
     case GameEventType.STRIKE:
@@ -245,6 +247,7 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
       faceoffMisses: 0,
       playTurns: 0,
       faceoffTurn: null,
+      questionShown: false,
       faceoffAnswers: 0,
       faceoffSteps: { A: 0, B: 0 },
       faceoffWinner: null,
@@ -429,7 +432,23 @@ function requireFaceoffTurn(round: RoundState) {
 export const FACEOFF_OVER = 'The face-off is over: pick who won it'
 
 function requireFaceoffOpen(round: RoundState) {
+  if (!round.questionShown) throw new GameRuleError(SHOW_QUESTION_FIRST)
   if (isFaceoffOver(round)) throw new GameRuleError(FACEOFF_OVER)
+}
+
+export const SHOW_QUESTION_FIRST = 'Show the question first'
+export const QUESTION_ALREADY_UP = 'The question is already up'
+
+/** The host puts the round's question up on the TV (D51). */
+export const SHOW_QUESTION: GameEvent = { type: GameEventType.SHOW_QUESTION }
+
+/** The host puts the question up on the TV: the face-off can start (D51). */
+function showQuestion(state: GameState): GameState {
+  const round = requireRound(state)
+  if (round.phase !== RoundPhase.FACEOFF || round.questionShown) {
+    throw new GameRuleError(QUESTION_ALREADY_UP)
+  }
+  return withRound(state, { ...round, questionShown: true })
 }
 
 /** After a face-off answer: the other player's turn, or nobody's once done. */
@@ -448,6 +467,7 @@ function faceoffBuzz(state: GameState, team: TeamId): GameState {
   const round = requireRound(state)
   if (round.phase !== RoundPhase.FACEOFF)
     throw new GameRuleError('There is no face-off in progress')
+  if (!round.questionShown) throw new GameRuleError(SHOW_QUESTION_FIRST)
   if (round.faceoffTurn !== null || round.faceoffAnswers > 0) {
     throw new GameRuleError(
       'A family can only buzz in before its face-off answer',
