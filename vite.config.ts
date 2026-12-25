@@ -12,5 +12,9 @@ export default defineConfig({
     // `// @vitest-environment jsdom` comment.
     environment: 'node',
     setupFiles: ['./src/test/setup.ts'],
+    // The console tests click through whole games, and each file's first one
+    // also pays for loading the console: under a full parallel run they can
+    // pass Vitest's 5 seconds while taking 1 or 2 alone.
+    testTimeout: 20_000,
   },
 })
