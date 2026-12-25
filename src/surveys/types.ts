@@ -9,6 +9,12 @@ export type SurveySource = (typeof SurveySource)[keyof typeof SurveySource]
 /** A board holds 4 to 10 answers. */
 export const MIN_ANSWERS = 4
 export const MAX_ANSWERS = 10
+/**
+ * Bonus questions are ones most people answer the same way (D54): few answers
+ * and a big top one, so the bonus goal can be reached without a perfect turn.
+ */
+export const BONUS_MAX_ANSWERS = 5
+export const BONUS_MIN_TOP_POINTS = 40
 
 export interface SurveyAnswer {
   id: string

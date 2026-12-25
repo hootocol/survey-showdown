@@ -17,6 +17,19 @@ import { SurveySource } from '../surveys/types'
 import { bonusQuestionsFor, nextQuestion } from './questions'
 import { Team } from '../engine/types'
 
+/** A question whose top answer has `top` points. */
+const questionWithTop = (id: string, top: number) => {
+  const question = makeQuestion(id)
+  return {
+    ...question,
+    // The rest small, so `top` is the top answer.
+    answers: question.answers.map((a, i) => ({
+      ...a,
+      points: i === 0 ? top : 5,
+    })),
+  }
+}
+
 const pack: SurveyPack = {
   id: 'p',
   title: 'Test pack',
@@ -83,6 +96,29 @@ describe('choosing the bonus questions', () => {
       'q5',
       'q6',
     ])
+  })
+
+  it('picks the unplayed questions people agree on most: the biggest top answers (D54)', () => {
+    // Top answers of 40, 55, 30, 60, 45, 50 for q2…q7.
+    const tops = [40, 55, 30, 60, 45, 50]
+    const questions = [
+      makeQuestion('q1'),
+      ...tops.map((top, i) => questionWithTop(`q${i + 2}`, top)),
+    ]
+    expect(
+      bonusQuestionsFor({ ...pack, questions }, won)?.map((q) => q.id),
+    ).toEqual(['q2', 'q3', 'q5', 'q6', 'q7'])
+  })
+
+  it("picks the easiest of a pack's spare bonus questions, in their order (D54)", () => {
+    const bonus = [30, 60, 45, 50, 55, 40].map((top, i) =>
+      questionWithTop(`b${i + 1}`, top),
+    )
+    expect(
+      bonusQuestionsFor({ ...pack, bonusQuestions: bonus }, won)?.map(
+        (q) => q.id,
+      ),
+    ).toEqual(['b2', 'b3', 'b4', 'b5', 'b6'])
   })
 
   it('has none when the pack is too small', () => {

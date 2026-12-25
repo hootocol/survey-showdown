@@ -1,6 +1,12 @@
 import { BONUS_QUESTIONS } from '../engine/types'
 import type { SurveyAnswer, SurveyPack, SurveyQuestion } from './types'
-import { MAX_ANSWERS, MIN_ANSWERS } from './types'
+import { easiestBonus, isBonusShaped } from './bonusFit'
+import {
+  BONUS_MAX_ANSWERS,
+  BONUS_MIN_TOP_POINTS,
+  MAX_ANSWERS,
+  MIN_ANSWERS,
+} from './types'
 
 /** An answer needs at least two respondents (PLAN §6). */
 export const MIN_POINTS = 2
@@ -78,6 +84,17 @@ export function packNotes(pack: SurveyPack): string[] {
   if (bonus > 0 && bonus < BONUS_QUESTIONS) {
     notes.push(
       `Bonus questions are only used when there are at least ${BONUS_QUESTIONS} complete ones (it has ${bonus}).`,
+    )
+  }
+  // The ones that would play, when the set has its own (D54).
+  const playing =
+    bonus >= BONUS_QUESTIONS
+      ? easiestBonus(playablePack(pack).bonusQuestions!)
+      : []
+  const spread = playing.filter((q) => !isBonusShaped(q)).length
+  if (spread > 0) {
+    notes.push(
+      `${spread} bonus question${spread === 1 ? ' has its' : 's have their'} answers spread out (more than ${BONUS_MAX_ANSWERS}, or a top answer under ${BONUS_MIN_TOP_POINTS}): the bonus goal may be out of reach.`,
     )
   }
   return notes

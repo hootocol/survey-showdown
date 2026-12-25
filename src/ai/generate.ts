@@ -3,8 +3,14 @@ import { z } from 'zod'
 import { BONUS_QUESTIONS } from '../engine/types'
 import { createId } from '../surveys/storedPack'
 import type { SurveyPack, SurveyQuestion } from '../surveys/types'
-import { SurveySource } from '../surveys/types'
+import {
+  BONUS_MAX_ANSWERS,
+  BONUS_MIN_TOP_POINTS,
+  MIN_ANSWERS,
+  SurveySource,
+} from '../surveys/types'
 import { ask } from './ask'
+import { easiestBonus } from '../surveys/bonusFit'
 import { AiError, AiMessage } from './errors'
 import type { GeneratedQuestion } from './questions'
 import { isNearDuplicate, toQuestions } from './questions'
@@ -53,12 +59,12 @@ const SYSTEM = `You write survey questions for Survey Showdown, a family party g
 
 For each question:
 - Write it short and clear, as an open prompt ("Name something...", "Tell me a...", "What do people..."). Keep everything family-friendly.
-- Give the answers real people would actually say, most popular first. Use between 4 and 10 answers, and vary the count from question to question: some with 4 or 5, some with 8 to 10.
-- "points" is how many of the 100 people gave that answer: a whole number, at least 2. A question's points add up to 100 or less (rarer answers aren't listed). The top answer usually has 25 to 45.
+- Give the answers real people would actually say, most popular first. For main questions, use between 4 and 10 answers, and vary the count from question to question: some with 4 or 5, some with 8 to 10.
+- "points" is how many of the 100 people gave that answer: a whole number, at least 2. A question's points add up to 100 or less (rarer answers aren't listed). A main question's top answer usually has 25 to 45.
 - Write each answer as it would appear on the board: one to three words.
 - "aliases" are other ways a player might say the same answer: synonyms, singular or plural, everyday or brand names. Give 1 to 4, or none when there's no natural one.
 
-Bonus questions are for the quick-fire bonus round, where a player has seconds per question: make them very short and easy to answer instantly ("Name a fruit"), each with 5 to 8 answers.
+Bonus questions are for the quick-fire bonus round, where a player has seconds per question: make them very short and easy to answer instantly ("Name a fruit"), and ones most people answer the same way, each with ${MIN_ANSWERS} to ${BONUS_MAX_ANSWERS} answers: the top answer has at least ${BONUS_MIN_TOP_POINTS} points, so a good turn can reach the bonus goal.
 
 Never repeat a question the set already has, or ask the same thing in other words.`
 
@@ -113,14 +119,15 @@ export async function generateSet(
     output.bonusQuestions,
     textsOf(questions),
     createId,
-  ).slice(0, BONUS_QUESTIONS)
+  )
   const pack: SurveyPack = {
     id: createId(),
     title: output.title.trim() || about,
     createdAt,
     source: SurveySource.AI,
     questions,
-    bonusQuestions,
+    // The five people agree on most, of those asked for (D54).
+    bonusQuestions: easiestBonus(bonusQuestions),
   }
   if (about) pack.description = about
   return pack
@@ -160,7 +167,7 @@ export async function generateBonus(
     `Write ${BONUS_QUESTIONS + SPARE_BONUS} bonus questions for ${setName(pack)}.${alreadyIn(existing)}`,
     questionsSchema,
   )
-  return usable(output.questions, existing).slice(0, BONUS_QUESTIONS)
+  return easiestBonus(usable(output.questions, existing))
 }
 
 /**

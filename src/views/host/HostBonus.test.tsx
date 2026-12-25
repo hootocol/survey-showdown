@@ -77,20 +77,20 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
       screen.getByRole('heading', { name: /question 1 of 5/i }),
     ).toHaveTextContent("Name a fruit you'd pack in a lunchbox")
 
-    await user.click(button('Apple, 38 points'))
+    await user.click(button('Apple, 50 points'))
     await user.click(button('Pass'))
-    await user.click(button('Hamster, 31 points'))
+    await user.click(button('Hamster, 28 points'))
     await user.click(button('Not on the survey'))
-    await user.click(button('Pepperoni, 42 points'))
+    await user.click(button('Pepperoni, 58 points'))
     // Back to the passed question.
     expect(
       screen.getByRole('heading', { name: /question 2 of 5/i }),
     ).toBeInTheDocument()
-    expect(row(1)).toHaveTextContent('Apple 38')
+    expect(row(1)).toHaveTextContent('Apple 50')
     expect(row(2)).toHaveTextContent('Passed')
     expect(row(4)).toHaveTextContent('Not on the survey 0')
 
-    await user.click(button('Brush teeth, 30 points'))
+    await user.click(button('Brush teeth, 44 points'))
     expect(status()).toHaveTextContent(/turn over player 1's points/i)
   })
 
@@ -109,7 +109,7 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
   it('puts "Not on the survey", Pass and End turn above the answer list', async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (40 seconds)'))
-    const firstAnswer = button('Apple, 38 points')
+    const firstAnswer = button('Apple, 50 points')
     for (const name of ['Not on the survey', 'Pass', 'End turn']) {
       expect(
         button(name).compareDocumentPosition(firstAnswer) &
@@ -121,14 +121,14 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
   it("reveals points one by one, then keeps player 1's answers up until hidden", async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (40 seconds)'))
-    await user.click(button('Apple, 38 points'))
+    await user.click(button('Apple, 50 points'))
     await user.click(button('End turn'))
     expect(status()).toHaveTextContent(/turn over player 1's points/i)
     for (let n = 1; n <= 5; n++) {
       await user.click(button(`Reveal answer ${n}'s points`))
     }
     expect(status()).toHaveTextContent(
-      'Player 1 scored 38. Hide their answers before player 2 comes back.',
+      'Player 1 scored 50. Hide their answers before player 2 comes back.',
     )
     expect(
       screen.queryByRole('button', { name: /start the clock/i }),
@@ -143,14 +143,14 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
     expect(
       screen.getByRole('note', { name: 'Read this to the player' }),
     ).toHaveTextContent(
-      /^Your partner had a tough round: 38 points\. You need 162 to win\..*You've got 50 seconds\./,
+      /^Your partner had a tough round: 50 points\. You need 150 to win\..*You've got 50 seconds\./,
     )
   })
 
   it("asks player 2 to try again when they repeat player 1's answer", async () => {
     const user = await startBonus()
     await user.click(button('Start the clock (40 seconds)'))
-    await user.click(button('Apple, 38 points'))
+    await user.click(button('Apple, 50 points'))
     await user.click(button('End turn'))
     for (let n = 1; n <= 5; n++) {
       await user.click(button(`Reveal answer ${n}'s points`))
@@ -158,7 +158,7 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
     await user.click(button("Hide player 1's answers"))
 
     await user.click(button('Start the clock (50 seconds)'))
-    await user.click(button('Apple, 38 points — player 1 said this'))
+    await user.click(button('Apple, 50 points — player 1 said this'))
     expect(screen.getByRole('alert')).toHaveTextContent(/try again/i)
     expect(
       screen.getByRole('heading', { name: /question 1 of 5/i }),
@@ -220,21 +220,21 @@ describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
     ).toBeInTheDocument()
     await user.click(button('Start the clock (40 seconds)'))
     expect(status()).toHaveTextContent('click what Amy says')
-    await user.click(button('Apple, 38 points'))
+    await user.click(button('Apple, 50 points'))
     await user.click(button('End turn'))
     expect(status()).toHaveTextContent("Turn over Amy's points")
     for (let n = 1; n <= 5; n++) {
       await user.click(button(`Reveal answer ${n}'s points`))
     }
     expect(status()).toHaveTextContent(
-      'Amy scored 38. Hide their answers before Ann comes back.',
+      'Amy scored 50. Hide their answers before Ann comes back.',
     )
     await user.click(button("Hide Amy's answers"))
     expect(status()).toHaveTextContent(
       /^Bring Ann back: Amy's answers are hidden/,
     )
     await user.click(button('Start the clock (50 seconds)'))
-    await user.click(button('Apple, 38 points — Amy said this'))
+    await user.click(button('Apple, 50 points — Amy said this'))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Same as Amy: ask them to try again.',
     )

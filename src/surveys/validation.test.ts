@@ -136,6 +136,31 @@ describe('pack problems', () => {
   })
 })
 
+describe('bonus questions with spread-out answers (D54)', () => {
+  it('notes the ones that would play, so the host can make them easier', () => {
+    const spread = buildQuestion('s', 'Name a fruit', [
+      ['Apple', 30],
+      ['Banana', 25],
+      ['Grape', 15],
+      ['Pear', 10],
+      ['Plum', 5],
+      ['Kiwi', 5],
+    ])
+    const five = ['b1', 'b2', 'b3', 'b4'].map((id) => good(id))
+    expect(packNotes(pack([good('q1')], [...five, spread]))).toEqual([
+      '1 bonus question has its answers spread out (more than 5, or a top answer under 40): the bonus goal may be out of reach.',
+    ])
+    expect(packNotes(pack([good('q1')], [...five, good('b5')]))).toEqual([])
+    expect(
+      packNotes(
+        pack([good('q1')], [...five.slice(1), spread, { ...spread, id: 's2' }]),
+      ),
+    ).toEqual([
+      '2 bonus questions have their answers spread out (more than 5, or a top answer under 40): the bonus goal may be out of reach.',
+    ])
+  })
+})
+
 describe('playable pack', () => {
   it('keeps only complete questions, in order', () => {
     const broken = { ...good('q2'), text: '' }

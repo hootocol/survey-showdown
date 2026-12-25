@@ -181,7 +181,7 @@ export function PackEditor({
       </QuestionList>
       <QuestionList
         heading="Bonus questions"
-        hint={`The bonus round uses ${BONUS_QUESTIONS}. Without ${BONUS_QUESTIONS}, it uses questions not played in the game.`}
+        hint={`The bonus round uses the ${BONUS_QUESTIONS} people agree on most: few answers and a big top one. Without ${BONUS_QUESTIONS}, it uses questions not played in the game.`}
         itemLabel="Bonus question"
         questions={pack.bonusQuestions ?? []}
         onChange={(bonusQuestions) => onChange({ ...pack, bonusQuestions })}

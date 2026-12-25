@@ -1,7 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it } from 'vitest'
 import { BONUS_QUESTIONS } from '../engine/types'
-import { SurveySource } from '../surveys/types'
+import {
+  BONUS_MAX_ANSWERS,
+  BONUS_MIN_TOP_POINTS,
+  MIN_ANSWERS,
+  SurveySource,
+} from '../surveys/types'
 import { AiError, AiMessage } from './errors'
 import { fakeClaude, fruitQuestion, rawReply } from './fakeClaude'
 import { CLAUDE_MODEL } from './ask'
@@ -54,6 +59,52 @@ describe('generating a question set', () => {
     expect(pack.description).toBeUndefined()
   })
 
+  it('asks for bonus questions people mostly agree on: few answers, a big top one (D54)', async () => {
+    const { claude, create } = fakeClaude({
+      title: 'Snack Attack',
+      questions: questions('Name a snack', 6),
+      bonusQuestions: questions('Quick', 7),
+    })
+    await generateSet(claude, { topic: 'snacks', count: 6 }, NOW)
+    const { system } = (
+      create.mock.calls[0] as unknown as [{ system: string }]
+    )[0]
+    expect(system).toContain(
+      `each with ${MIN_ANSWERS} to ${BONUS_MAX_ANSWERS} answers`,
+    )
+    expect(system).toContain(
+      `the top answer has at least ${BONUS_MIN_TOP_POINTS}`,
+    )
+  })
+
+  it('keeps the five bonus questions people agree on most, wherever Claude put them (D54)', async () => {
+    // The first five spread out (top 30); the two spares have big top answers.
+    const big = (text: string) => {
+      const q = fruitQuestion(text)
+      return {
+        ...q,
+        answers: q.answers.map((a, i) => (i === 0 ? { ...a, points: 55 } : a)),
+      }
+    }
+    const { claude } = fakeClaude({
+      title: 'Snack Attack',
+      questions: questions('Name a snack', 6),
+      bonusQuestions: [
+        ...questions('Quick', 5),
+        big('Name a big one topic98'),
+        big('Name another big one topic99'),
+      ],
+    })
+    const pack = await generateSet(claude, { topic: 'snacks', count: 6 }, NOW)
+    expect(pack.bonusQuestions!.map((q) => q.text)).toEqual([
+      'Quick 1 topic0',
+      'Quick 2 topic1',
+      'Quick 3 topic2',
+      'Name a big one topic98',
+      'Name another big one topic99',
+    ])
+  })
+
   it("doesn't reuse a main question as a bonus question", async () => {
     const { claude } = fakeClaude({
       title: 'T',
@@ -83,6 +134,38 @@ describe('generating a question set', () => {
     expect(prompt()).toContain('Name a fruit')
     expect(prompt()).toContain('2 more questions')
     expect(more.map((q) => q.text)).toEqual(['Name a pet'])
+  })
+
+  it('keeps the fresh five people agree on most, of the seven asked for (D54)', async () => {
+    const big = (text: string) => {
+      const q = fruitQuestion(text)
+      return {
+        ...q,
+        answers: q.answers.map((a, i) => (i === 0 ? { ...a, points: 55 } : a)),
+      }
+    }
+    const { claude } = fakeClaude({
+      questions: [
+        ...questions('Quick', 5),
+        big('Name a big one topic98'),
+        big('Name another big one topic99'),
+      ],
+    })
+    const pack = {
+      id: 'p',
+      title: 'Mine',
+      createdAt: NOW,
+      source: SurveySource.AI,
+      questions: [await oneQuestion('Name a fruit')],
+    }
+    const bonus = await generateBonus(claude, pack)
+    expect(bonus.map((q) => q.text)).toEqual([
+      'Quick 1 topic0',
+      'Quick 2 topic1',
+      'Quick 3 topic2',
+      'Name a big one topic98',
+      'Name another big one topic99',
+    ])
   })
 
   it("writes new bonus questions that don't repeat the set's questions", async () => {

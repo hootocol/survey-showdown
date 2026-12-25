@@ -1,5 +1,6 @@
 import type { GameState } from '../engine/types'
 import { BONUS_QUESTIONS } from '../engine/types'
+import { easiestBonus } from '../surveys/bonusFit'
 import type { SurveyPack, SurveyQuestion } from '../surveys/types'
 
 /** The first question in the pack that hasn't been played (or isn't on the board now). */
@@ -12,21 +13,19 @@ export function nextQuestion(
 }
 
 /**
- * The bonus round's questions: the pack's own bonus list, or else questions not
- * yet played in this game. Null when the pack can't supply enough.
+ * The bonus round's questions: from the pack's own bonus list, or else from
+ * questions not yet played in this game. Null when the pack can't supply enough.
  */
 export function bonusQuestionsFor(
   pack: SurveyPack,
   state: GameState,
 ): SurveyQuestion[] | null {
   if ((pack.bonusQuestions?.length ?? 0) >= BONUS_QUESTIONS) {
-    return pack.bonusQuestions!.slice(0, BONUS_QUESTIONS)
+    return easiestBonus(pack.bonusQuestions!)
   }
   const played = playedQuestionIds(state)
   const unplayed = pack.questions.filter((q) => !played.has(q.id))
-  return unplayed.length >= BONUS_QUESTIONS
-    ? unplayed.slice(0, BONUS_QUESTIONS)
-    : null
+  return unplayed.length >= BONUS_QUESTIONS ? easiestBonus(unplayed) : null
 }
 
 /** Questions used in this game, including the one on the board now. */

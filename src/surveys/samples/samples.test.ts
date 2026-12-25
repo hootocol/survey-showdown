@@ -1,5 +1,10 @@
-import { BONUS_QUESTIONS } from '../../engine/types'
-import { MAX_ANSWERS, MIN_ANSWERS } from '../types'
+import { BONUS_QUESTIONS, DEFAULT_CONFIG } from '../../engine/types'
+import {
+  BONUS_MAX_ANSWERS,
+  BONUS_MIN_TOP_POINTS,
+  MAX_ANSWERS,
+  MIN_ANSWERS,
+} from '../types'
 import { describe, expect, it } from 'vitest'
 import { packProblems, questionProblems } from '../validation'
 import { SAMPLE_PACKS } from './index'
@@ -27,6 +32,27 @@ describe('sample survey packs', () => {
         expect(packProblems(pack)).toEqual([])
         for (const q of [...pack.questions, ...(pack.bonusQuestions ?? [])]) {
           expect(questionProblems(q)).toEqual([])
+        }
+      })
+
+      it('has bonus questions people mostly agree on, so the goal is reachable (D54)', () => {
+        const bonus = pack.bonusQuestions ?? []
+        expect(bonus).toHaveLength(BONUS_QUESTIONS)
+        // Every top answer alone would reach the goal.
+        const tops = bonus.map((q) =>
+          Math.max(...q.answers.map((a) => a.points)),
+        )
+        expect(tops.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(
+          DEFAULT_CONFIG.bonusTarget,
+        )
+        for (const q of bonus) {
+          expect(q.answers.length, q.text).toBeLessThanOrEqual(
+            BONUS_MAX_ANSWERS,
+          )
+          expect(
+            Math.max(...q.answers.map((a) => a.points)),
+            q.text,
+          ).toBeGreaterThanOrEqual(BONUS_MIN_TOP_POINTS)
         }
       })
 
