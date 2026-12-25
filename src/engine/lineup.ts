@@ -7,7 +7,8 @@ const CAPTAIN = 0
 
 /**
  * Who answers now, by name, following the show's order (D34): each round's
- * face-off goes to each family's next member in line; when both miss, one
+ * face-off goes to each family's next member in line, after the last of its
+ * own sent up in the face-off before (D52); when both miss, one
  * player at a time, back and forth (D48). The family in control answers down
  * its line from the member after the last of its own sent up in the face-off
  * (its opening player, or the last sent up one at a time), moving on after
@@ -20,9 +21,11 @@ export function upNow(
 ): Partial<Record<TeamId, string>> {
   if (!round) return {}
   const members = config.teamMembers
-  // Round 1's face-off is each family's first member, round 2's the second…
-  // then each family's players sent up one at a time after (D48).
-  const last = (team: TeamId) => round.number - 1 + round.faceoffSteps[team]
+  // Each round's face-off goes to the member after the last of each family's
+  // sent up in the round before's (D52), then to its players sent up one at a
+  // time after (D48).
+  const last = (team: TeamId) =>
+    round.faceoffFrom[team] + round.faceoffSteps[team]
   const at = (team: TeamId, place: number): Partial<Record<TeamId, string>> => {
     const line = members[team]
     return line.length === 0 ? {} : { [team]: line[place % line.length] }

@@ -19,6 +19,7 @@ import {
   questionWithAnswers,
   run,
   startBonus,
+  startClock,
   startGame,
 } from './testFixtures'
 import type { GameEvent } from './types'
@@ -337,6 +338,61 @@ describe("player 2's turn", () => {
     ])
     expect(bonus.duplicates).toBe(0)
     expect(bonus.entries[1][2].status).toBe(BonusEntryStatus.ANSWERED)
+  })
+
+  describe("player 1's words said again (D53)", () => {
+    /** Player 2 on question 3, after player 1 answered it with `p1`. */
+    const p2On3 = (p1: GameEvent) => [
+      ...bonusP1Answering(),
+      ...bonusP1Answers().map((event, i) => (i === 2 ? p1 : event)),
+      ...revealAll,
+      nextPlayer,
+      startClock(2_000_000),
+      bonusAnswer('b1-blanket'),
+      bonusAnswer('b2-sandwiches'),
+    ]
+    const expectRepeat = (events: GameEvent[]) => {
+      const bonus = bonusOf(events)
+      expect(bonus.duplicates).toBe(1)
+      expect(bonus.tryAgain).toBe(true)
+      expect(bonus.entries[1][2].status).toBe(BonusEntryStatus.EMPTY)
+    }
+
+    it('rejects an off-survey answer player 1 gave', () => {
+      expectRepeat([
+        ...p2On3(bonusAnswer(null, 'Frisbee')),
+        bonusAnswer(null, 'a frisbee'),
+      ])
+      const other = bonusOf([
+        ...p2On3(bonusAnswer(null, 'Frisbee')),
+        bonusAnswer(null, 'Kites'),
+      ])
+      expect(other.duplicates).toBe(0)
+      expect(other.entries[1][2].status).toBe(BonusEntryStatus.ANSWERED)
+    })
+
+    it('rejects the same words however the judge ruled on each', () => {
+      // Off the survey for player 1, matched for player 2…
+      expectRepeat([
+        ...p2On3(bonusAnswer(null, 'Sandwiches')),
+        bonusAnswer('b3-sandwiches', 'sandwiches'),
+      ])
+      // …and the other way round.
+      expectRepeat([
+        ...p2On3(bonusAnswer('b3-sandwiches', 'Sandwiches')),
+        bonusAnswer(null, 'a sandwich'),
+      ])
+    })
+
+    it("ignores words that aren't a string", () => {
+      const event = {
+        type: GameEventType.BONUS_ANSWER,
+        answerId: null,
+        text: 42,
+      } as unknown as GameEvent
+      const bonus = bonusOf([...p2On3(bonusAnswer(null, 'Frisbee')), event])
+      expect(bonus.entries[1][2].status).toBe(BonusEntryStatus.ANSWERED)
+    })
   })
 
   it('wins when the two players reach the target together', () => {

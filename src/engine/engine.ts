@@ -223,6 +223,14 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
   }
   assertPlayableQuestion(question)
   const number = state.completedRounds.length + 1
+  // Each face-off sends the next in line after the last who went up (D52).
+  const before = state.round
+  const faceoffFrom = before
+    ? {
+        A: before.faceoffFrom.A + before.faceoffSteps.A + 1,
+        B: before.faceoffFrom.B + before.faceoffSteps.B + 1,
+      }
+    : { A: 0, B: 0 }
   const { multipliers, suddenDeathMultiplier } = state.config
   const isSuddenDeath = number > multipliers.length
   // Stable sort keeps entry order for ties.
@@ -250,6 +258,7 @@ function startRound(state: GameState, question: SurveyQuestion): GameState {
       questionShown: false,
       faceoffAnswers: 0,
       faceoffSteps: { A: 0, B: 0 },
+      faceoffFrom,
       faceoffWinner: null,
       controllingTeam: null,
       awardedTo: null,

@@ -1,6 +1,5 @@
 import { BonusPlayer, bonusPlayer } from '../bonusPlayer'
 import type { Judge } from '../../ai/heard'
-import { HeardKind } from '../../ai/heard'
 import { CLOCK_WARNING_SECONDS, useCountdown } from '../../clock/countdown'
 import {
   bonusClockEndsAt,
@@ -22,7 +21,7 @@ import {
 } from '../../engine/types'
 import { speechSupported } from '../../speech/useSpeech'
 import { bonusIntro } from './bonusIntro'
-import type { HeardAnswer, Suggestion } from './MicPanel'
+import { suggestBonus } from './bonusSuggest'
 import { MicPanel } from './MicPanel'
 
 interface HostBonusProps {
@@ -204,44 +203,6 @@ export function HostBonus({ state, dispatch, judge = null }: HostBonusProps) {
   )
 }
 
-/** Claude's call on a heard answer, as what gets recorded (the summary goes on the board: D24). */
-function suggestBonus(
-  heard: HeardAnswer,
-  /** Player 1's answer to this question, for player 2's turn. */
-  firstPlayersAnswer: string | null,
-  /** Player 1, as the host knows them. */
-  firstPlayer: string,
-): Suggestion {
-  switch (heard.kind) {
-    case HeardKind.PASS:
-      return { text: 'a pass.', event: { type: GameEventType.BONUS_PASS } }
-    case HeardKind.NONE:
-      return {
-        text: `“${heard.summary}”, not on the survey.`,
-        event: {
-          type: GameEventType.BONUS_ANSWER,
-          answerId: null,
-          text: heard.summary,
-        },
-      }
-    case HeardKind.ANSWER: {
-      const { answer } = heard
-      const repeat =
-        answer.id === firstPlayersAnswer
-          ? `: the same as ${firstPlayer}, so they try again`
-          : ''
-      return {
-        text: `“${heard.summary}”, counted as ${answer.text}${repeat}.`,
-        event: {
-          type: GameEventType.BONUS_ANSWER,
-          answerId: answer.id,
-          text: heard.summary,
-        },
-      }
-    }
-  }
-}
-
 function AnswerControls({
   state,
   bonus,
@@ -260,6 +221,13 @@ function AnswerControls({
 }) {
   const question = bonus.questions[bonus.current]
   const firstPlayersAnswer = firstPlayersAnswerId(bonus)
+  // Player 1's words off the survey, for the host to call a repeat (D53): their
+  // survey answers are marked in the list below instead.
+  const first = bonus.player > 0 ? bonus.entries[0][bonus.current] : null
+  const firstOffSurvey =
+    first?.status === BonusEntryStatus.ANSWERED && first.answerId === null
+      ? first.text
+      : ''
   // The host picks what was said; the board shows the survey's words (D24).
   const record = (answerId: string | null) =>
     dispatch({ type: GameEventType.BONUS_ANSWER, answerId })
@@ -274,9 +242,7 @@ function AnswerControls({
         question={question}
         bonus
         moment={state}
-        suggest={(heard) =>
-          suggestBonus(heard, firstPlayersAnswer, playerName(bonus, 0))
-        }
+        suggest={(heard) => suggestBonus(heard, bonus, playerName(bonus, 0))}
         dispatch={dispatch}
         hands={
           handsFree
@@ -303,6 +269,21 @@ function AnswerControls({
         >
           {NOT_ON_SURVEY}
         </button>
+        {firstOffSurvey && (
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              dispatch({
+                type: GameEventType.BONUS_ANSWER,
+                answerId: null,
+                text: firstOffSurvey,
+              })
+            }
+          >
+            Same as {playerName(bonus, 0)}: “{firstOffSurvey}”
+          </button>
+        )}
         <button
           type="button"
           className="button"

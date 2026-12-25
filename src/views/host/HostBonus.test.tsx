@@ -45,7 +45,11 @@ async function startBonus() {
 /** The host's record of one answer: the table row for question `n`. */
 const row = (n: number) => screen.getByRole('row', { name: `Question ${n}` })
 
-describe('bonus round on the host console', () => {
+// Each test clicks through a whole game first; under a full parallel run the
+// first one, which also pays for loading the console, can pass 5 seconds.
+const WHOLE_GAME_MS = 20_000
+
+describe('bonus round on the host console', { timeout: WHOLE_GAME_MS }, () => {
   it('is offered to the winning family once the game is won', async () => {
     await smithsWinTheGame()
     expect(status()).toHaveTextContent('Smiths win the game!')

@@ -152,6 +152,33 @@ describe("who's up (D34: the show's turn order)", () => {
     expect(up(at(...won, pass))).toEqual({ A: 'Ann' })
   })
 
+  it("starts the next round's face-off after the last of each family's players sent up, not the same ones again", () => {
+    // Round 1: Ann and Bo miss, Al gets one up, Bea misses: A wins it.
+    const round1 = [
+      startRound(),
+      showQuestion,
+      buzz(Team.A),
+      strike(),
+      strike(),
+      reveal('q1-chips'),
+      strike(),
+      play,
+      strike(),
+      strike(),
+      strike(),
+      strike(),
+    ]
+    // Round 2: Al and Bea already went, so Amy and Bo (B wraps round).
+    expect(up(at(...round1, startRound(makeQuestion('q2'))))).toEqual({
+      A: 'Amy',
+      B: 'Bo',
+    })
+    // A round 1 whose face-off ended with the opening pair: the next in line.
+    expect(
+      up(at(...roundWonByA('q1'), startRound(makeQuestion('q2')))),
+    ).toEqual({ A: 'Al', B: 'Bea' })
+  })
+
   it('counts a try that beats the first answer just once', () => {
     // Ann and Bo miss; Al gets one up; Bea beats it: B wins. Passed to A,
     // whose last was Al: Amy.

@@ -1,3 +1,4 @@
+import { sameAnswer } from './sameAnswer'
 import type { SurveyAnswer, SurveyQuestion } from '../surveys/types'
 import { assertPlayableQuestion } from './questionRules'
 import type { BonusEntry, BonusState, GameConfig, GameState } from './types'
@@ -42,6 +43,23 @@ export function bonusClockEndsAt(
     return null
   }
   return bonus.clockStartedAt + config.bonusSeconds[bonus.player] * 1000
+}
+
+/**
+ * Player 2 said what player 1 said to this question: the same survey answer,
+ * or the same words, on the survey or off it (D53). Then they try again.
+ */
+export function repeatsFirstPlayer(
+  bonus: BonusState,
+  answerId: string | null,
+  text?: unknown,
+): boolean {
+  if (bonus.player === 0) return false
+  const first = bonus.entries[0][bonus.current]
+  if (first.status !== BonusEntryStatus.ANSWERED) return false
+  if (answerId !== null && answerId === first.answerId) return true
+  // The same words, however the judge ruled on each turn.
+  return typeof text === 'string' && sameAnswer(text, first.text)
 }
 
 /** Player 2's view of the current question: player 1's survey answer to it, if any. */
@@ -138,7 +156,7 @@ export function answer(
     throw new GameRuleError('That answer is not on this question')
   }
 
-  if (match && match.id === firstPlayersAnswerId(bonus)) {
+  if (repeatsFirstPlayer(bonus, match?.id ?? null, text)) {
     // Same as player 1's answer: "try again", nothing recorded.
     return withBonus(
       state,

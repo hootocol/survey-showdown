@@ -105,6 +105,12 @@ export interface RoundState {
    * counts on from them.
    */
   faceoffSteps: Record<TeamId, number>
+  /**
+   * Where in each family's line this round's face-off starts: the member after
+   * the last of its own sent up in the round before's (D52). Round 1's is the
+   * first in line.
+   */
+  faceoffFrom: Record<TeamId, number>
   faceoffWinner: TeamId | null
   controllingTeam: TeamId | null
   awardedTo: TeamId | null
